@@ -57,9 +57,17 @@ export default async function SecurityPage({
         <Section
           id="security-email"
           eyebrow="Email"
-          title="Verified email"
+          title="Sign-in email"
           description={`You sign in with ${account.email}.`}
         >
+          {/* The overview's "Confirm your sign-in email" points here. Signing in sends no
+              new link; the service sends one when sign-up is submitted again. */}
+          {!account.emailConfirmed && (
+            <Callout tone="attention">
+              This address is not confirmed yet. Open the link in the email we sent, or sign up
+              again with the same address for a new one.
+            </Callout>
+          )}
           {/* The service cannot change a sign-in address yet, so no form is offered for it. */}
           <Callout tone="neutral">
             Changing your sign-in email is not available in the console yet. To move to a new

@@ -128,6 +128,26 @@ describe("signup Server Action", () => {
     expect(mocks.cookieSet).not.toHaveBeenCalled();
   });
 
+  it("tells an unverified address how a new link is really sent when none went out", async () => {
+    // There is no "request a new link" action after signing in: the service sends a new
+    // link only when sign-up is submitted again, a few times an hour.
+    const signUp = vi.fn().mockResolvedValue({
+      data: null,
+      error: {
+        status: 409,
+        code: "account_exists",
+        message: "already",
+        details: { confirmed: false, confirmation_resent: false },
+      },
+    });
+    mocks.createServerAzureClient.mockResolvedValue({ signUp });
+
+    const result = await signup(INITIAL_SIGNUP_STATE, signupFormData());
+
+    expect(result.message).not.toMatch(/sign in to request/iu);
+    expect(result.message).toMatch(/submit this form again in an hour/u);
+  });
+
   it("rejects invalid input before creating an Azure client", async () => {
     const formData = signupFormData();
     formData.delete(LEGAL_CONSENT_FIELD_NAME);

@@ -76,7 +76,9 @@ function existingAccountState(error: unknown): SignupActionState | null {
   if (!confirmed) {
     message = confirmationResent
       ? "This email is already registered but not yet verified. We've sent you a new confirmation link — check your inbox."
-      : "This email is already registered but not yet verified. Sign in to request a new confirmation link.";
+      : // The service sends a new link only when sign-up is submitted again, a few times an
+        // hour; signing in does not send one.
+        "This email is already registered but not yet verified, and a confirmation link went to it recently. Check your inbox, or submit this form again in an hour for a new link.";
   }
   return {
     status: "exists",

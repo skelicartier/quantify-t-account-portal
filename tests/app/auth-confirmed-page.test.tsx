@@ -56,6 +56,9 @@ describe("ConfirmedPage", () => {
       "/forgot-password",
     );
     expect(screen.queryByText(/verified/u)).not.toBeInTheDocument();
+    // Signing in sends no new link; signing up again with the same address does.
+    expect(document.body.textContent).not.toMatch(/sign in to get a new one/iu);
+    expect(document.body.textContent).toMatch(/sign up again with the same email/iu);
   });
 
   it("carries a plan chosen on the website into the sign-in link and says it", async () => {

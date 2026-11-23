@@ -50,6 +50,30 @@ describe("the Security page's email section", () => {
     expect(screen.getByText(/Help, then Support/u)).toBeVisible();
   });
 
+  it("tells an address that is not confirmed yet how to get a new link", async () => {
+    // The overview's "Confirm your sign-in email" points here, and the page said nothing.
+    mocks.requireCurrentAccount.mockResolvedValue({
+      email: "owner@example.test",
+      emailConfirmed: false,
+    });
+
+    render(await SecurityPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getByText(/is not confirmed yet/u)).toBeVisible();
+    expect(screen.getByText(/sign up again with the same address/u)).toBeVisible();
+  });
+
+  it("says nothing about confirming an address that is confirmed", async () => {
+    mocks.requireCurrentAccount.mockResolvedValue({
+      email: "owner@example.test",
+      emailConfirmed: true,
+    });
+
+    render(await SecurityPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.queryByText(/is not confirmed yet/u)).not.toBeInTheDocument();
+  });
+
   it("promises no email change anywhere else on the page", async () => {
     render(await SecurityPage({ searchParams: Promise.resolve({}) }));
 

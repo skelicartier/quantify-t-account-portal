@@ -88,7 +88,7 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     return (
       <AuthShell
         title="This link is invalid or has expired"
-        description="Confirmation links work once, for a day. Sign in to get a new one, or reset your password."
+        description="Confirmation links work once, for a day. If this one was already used, sign in. For a new link, sign up again with the same email, or reset your password."
       >
         <Actions>
           {/* The address is often confirmed already, so sign-in keeps a waiting handoff. */}
