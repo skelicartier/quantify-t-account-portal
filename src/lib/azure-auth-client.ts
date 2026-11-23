@@ -94,6 +94,12 @@ export { ACCOUNT_API_TIMEOUT_MS };
  * The service keys on the PAIR of what it observed and what is claimed here, so a forged value
  * cannot spend anybody else's budget — see `source_key` in the service's throttle module.
  *
+ * That is ALL the service uses it for today. It believes the address (and a browser agent) as
+ * the person's own, for the sign-in record, the session row and the new-sign-in email, only
+ * when the call also presents the portal key (`x-qt-portal-key`, see `trust_portal_headers`),
+ * and this console sends no portal key and no agent. So those still name the console's own
+ * server address and agent for every console sign-in, not the person's.
+ *
  * Read through a dynamic import so this module stays usable outside a request: every path that
  * has no headers — a test, a build-time render — simply forwards nothing, and the service falls
  * back to what it observes.
