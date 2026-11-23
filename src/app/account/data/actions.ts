@@ -19,6 +19,7 @@ import {
   INITIAL_ACCOUNT_LIFECYCLE_STATE,
   exactConfirmation,
   singleFormValue,
+  singlePasswordValue,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
 import { requireMutationAssurance } from "@/lib/dal/assurance-guard";
@@ -66,7 +67,8 @@ async function verifiedSession(): Promise<{ accessToken: string; email: string }
 }
 
 async function authorizedLifecycleMutation(formData: FormData, expectedConfirmation: string) {
-  const currentPassword = singleFormValue(formData, "currentPassword");
+  // Read as typed: a password's own spaces are part of it.
+  const currentPassword = singlePasswordValue(formData, "currentPassword");
   const confirmation = singleFormValue(formData, "confirmation");
   const revision = singleFormValue(formData, "revision", { allowEmpty: true });
   if (!currentPassword) {

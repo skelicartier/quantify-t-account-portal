@@ -1,3 +1,5 @@
+import { EXISTING_PASSWORD_MAXIMUM_LENGTH } from "@/lib/auth/password-policy";
+
 export const ACCOUNT_EXPORT_CONFIRMATION = "EXPORT MY DATA";
 export const ACCOUNT_DELETION_CONFIRMATION = "DELETE MY ACCOUNT";
 export const ACCOUNT_DELETION_CANCEL_CONFIRMATION = "KEEP MY ACCOUNT";
@@ -41,6 +43,19 @@ export function singleFormValue(
   const value = values[0].trim();
   if (value) return value;
   return allowEmpty ? "" : null;
+}
+
+/**
+ * A password field, exactly as typed. Never trimmed: sign-up, sign-in and the service keep
+ * leading and trailing spaces as part of the password, so trimming here would make a check
+ * fail for ever for such a password. Bounded like the Security page's current-password
+ * field, so the two surfaces accept the same input.
+ */
+export function singlePasswordValue(formData: FormData, field: string): string | null {
+  const values = formData.getAll(field);
+  if (values.length !== 1 || typeof values[0] !== "string") return null;
+  const value = values[0];
+  return value.length > 0 && value.length <= EXISTING_PASSWORD_MAXIMUM_LENGTH ? value : null;
 }
 
 export function exactConfirmation(value: string | null, expected: string): boolean {

@@ -101,6 +101,42 @@ it("queues an account export after current-password reauthentication", async () 
   expect(mocks.revalidatePath).toHaveBeenCalledWith("/account/data");
 });
 
+it.each([
+  ["export", () => requestAccountExport],
+  ["deletion", () => requestAccountDeletion],
+  ["cancel", () => cancelAccountDeletion],
+] as const)(
+  "checks a password with leading or trailing spaces exactly as typed (%s)",
+  async (label, action) => {
+    // A password is stored with its spaces: sign-up, sign-in and the service never trim it.
+    // Trimming it here made the check fail for ever for such a password.
+    const password = "  correct horse battery ";
+    const confirmation =
+      label === "export"
+        ? ACCOUNT_EXPORT_CONFIRMATION
+        : label === "deletion"
+          ? ACCOUNT_DELETION_CONFIRMATION
+          : ACCOUNT_DELETION_CANCEL_CONFIRMATION;
+
+    await action()(
+      INITIAL_ACCOUNT_LIFECYCLE_STATE,
+      form({ currentPassword: password, confirmation, requestId: "request-1" }),
+    );
+
+    expect(mocks.verifyCurrentPassword).toHaveBeenCalledWith("user@example.test", password);
+  },
+);
+
+it("still refuses an empty password field before checking anything", async () => {
+  const result = await requestAccountExport(
+    INITIAL_ACCOUNT_LIFECYCLE_STATE,
+    form({ currentPassword: "" }),
+  );
+
+  expect(result.status).toBe("error");
+  expect(mocks.verifyCurrentPassword).not.toHaveBeenCalled();
+});
+
 it("allows the initial empty lifecycle revision", async () => {
   mocks.fetchAccountApiAccountLifecycle.mockResolvedValue({ ...lifecycle, revision: "" });
 
