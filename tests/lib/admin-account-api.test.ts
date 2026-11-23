@@ -560,6 +560,29 @@ describe("Account API client", () => {
     );
   });
 
+  it("reads a me answer that carries fields this console does not know yet", async () => {
+    // A new field on `me` used to fail every read: the desktop sign-in page went to the root
+    // error page and every Administration page failed, until the console was redeployed.
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ...mePayload,
+        session: { source: "portal" },
+        user: { ...mePayload.user, display_name: "Owner" },
+        role: { ...mePayload.role, since: "2026-01-01" },
+      }),
+    );
+
+    const result = await fetchAccountApiMe("bearer-token", {
+      environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+      fetcher,
+    });
+
+    expect(result.user.email).toBe("owner@example.test");
+    expect(result.role.effective).toBe("owner");
+    expect(result).not.toHaveProperty("session");
+    expect(result.user).not.toHaveProperty("display_name");
+  });
+
   it("calls /me with the server-side bearer token and no-store fetch", async () => {
     const fetcher = vi.fn<TestFetcher>(async () => jsonResponse(mePayload));
 
@@ -1442,6 +1465,22 @@ describe("Account API client", () => {
     );
   });
 
+  it("reads a handoff answer that carries a field this console does not know yet", async () => {
+    // The service ships on its own schedule. A field it adds must not stop every desktop
+    // sign-in until the console is redeployed; the field is dropped, never shown.
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({ ...handoffAnswer, ip_address: "203.0.113.9" }),
+    );
+
+    const result = await fetchAccountApiHandoff("bearer-token", HANDOFF, {
+      environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+      fetcher,
+    });
+
+    expect(result.status).toBe("pending");
+    expect(result).not.toHaveProperty("ip_address");
+  });
+
   it("fails closed on a malformed handoff id or an answer with a secret in it", async () => {
     const fetcher = vi.fn<TestFetcher>(async () =>
       jsonResponse({ ...handoffAnswer, challenge: "c".repeat(43) }),
@@ -1462,6 +1501,22 @@ describe("Account API client", () => {
       }),
     ).rejects.toBeInstanceOf(AccountApiUnavailableError);
   });
+
+  it.each(["challenge", "code_challenge", "verifier", "code_verifier"])(
+    "still refuses an answer that names the handoff's %s, though other new fields are read",
+    async (secret) => {
+      const fetcher = vi.fn<TestFetcher>(async () =>
+        jsonResponse({ ...handoffAnswer, [secret]: "c".repeat(43) }),
+      );
+
+      await expect(
+        fetchAccountApiHandoff("bearer-token", HANDOFF, {
+          environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+          fetcher,
+        }),
+      ).rejects.toBeInstanceOf(AccountApiUnavailableError);
+    },
+  );
 
   it("posts JSON with a generated idempotency key supplied by server code", async () => {
     const fetcher = vi.fn<TestFetcher>(async () =>

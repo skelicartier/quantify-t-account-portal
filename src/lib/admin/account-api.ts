@@ -246,34 +246,32 @@ const accountApiErrorSchema = z
   })
   .passthrough();
 
-export const accountApiMeSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    user: z
-      .object({
-        user_id: z.guid(),
-        email: z.string().email().max(254),
-        is_active: z.boolean(),
-        // Access is by application: pending, approved or declined, read from the database the
-        // way the access gate reads it. Optional so a console ahead of the service still reads
-        // an older `me`; `.strict()` means it must be declared, or every `me` read fails.
-        access_status: z.string().max(16).optional(),
-      })
-      .strict(),
-    role: z
-      .object({
-        effective: roleSchema,
-        database: nullableRoleSchema,
-        legacy: nullableRoleSchema,
-        mismatch: z.string().min(1).max(96),
-        break_glass: z.boolean(),
-      })
-      .strict(),
-    capabilities: z.array(z.string().min(1).max(96)).max(64),
-    environment: z.string().min(1).max(64),
-  })
-  .strict();
+// Not `.strict()`: the service ships on its own schedule, and a field it adds to `me` used to
+// fail every read until the console was redeployed. That sent the desktop sign-in page to the
+// root error page and closed every Administration page. Each field the console acts on is
+// still named and typed; an unknown one is dropped, never passed on.
+export const accountApiMeSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user: z.object({
+    user_id: z.guid(),
+    email: z.string().email().max(254),
+    is_active: z.boolean(),
+    // Access is by application: pending, approved or declined, read from the database the
+    // way the access gate reads it. Optional so a console ahead of the service still reads
+    // an older `me`.
+    access_status: z.string().max(16).optional(),
+  }),
+  role: z.object({
+    effective: roleSchema,
+    database: nullableRoleSchema,
+    legacy: nullableRoleSchema,
+    mismatch: z.string().min(1).max(96),
+    break_glass: z.boolean(),
+  }),
+  capabilities: z.array(z.string().min(1).max(96)).max(64),
+  environment: z.string().min(1).max(64),
+});
 
 // A profile created before the versioned write path exists carries version 0; that is a
 // readable profile, not a malformed one, and the compare-and-swap still works from 0.
@@ -2638,21 +2636,30 @@ export async function fetchAccountApiMe(
 
 const HANDOFF_ID_PATTERN = /^[A-Za-z0-9_-]{32,128}$/u;
 
-/** A browser→desktop sign-in request as the console may see it: never the challenge. */
-export const accountApiHandoffSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    status: z.enum(["pending", "approved", "denied", "redeemed", "expired"]),
-    user_code: z.string().min(1).max(16),
-    device_name: z.string().max(120),
-    client: z.string().max(16),
-    intent: z.enum(["login", "signup"]),
-    created_at: z.string().max(64),
-    expires_at: z.string().max(64),
-    approved_at: z.string().max(64).nullable(),
-  })
-  .strict();
+/**
+ * A browser→desktop sign-in request as the console may see it: never the challenge.
+ *
+ * Not `.strict()`, so a field the service adds is dropped instead of stopping every desktop
+ * sign-in until the console is redeployed. The PKCE secrets are the exception, named here so
+ * an answer that carries one still fails closed: the console must never hold them.
+ */
+const absentSecret = z.never().optional();
+export const accountApiHandoffSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  status: z.enum(["pending", "approved", "denied", "redeemed", "expired"]),
+  user_code: z.string().min(1).max(16),
+  device_name: z.string().max(120),
+  client: z.string().max(16),
+  intent: z.enum(["login", "signup"]),
+  created_at: z.string().max(64),
+  expires_at: z.string().max(64),
+  approved_at: z.string().max(64).nullable(),
+  challenge: absentSecret,
+  code_challenge: absentSecret,
+  verifier: absentSecret,
+  code_verifier: absentSecret,
+});
 
 export type AccountApiHandoff = z.infer<typeof accountApiHandoffSchema>;
 
