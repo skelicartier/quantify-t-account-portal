@@ -5,6 +5,7 @@
  * Stores JWT in httpOnly cookies and provides user/session management.
  */
 
+import { ACCOUNT_API_TIMEOUT_MS } from "@/lib/account-api-timeout";
 import type { SignupConsentMetadata } from "@/lib/auth/consent";
 import type { PlanIntentBody } from "@/lib/auth/plan-intent";
 
@@ -78,6 +79,8 @@ export class AzureAuthError extends Error {
 /** The header the Account API reads to learn who a proxied call is acting for. */
 export const CLIENT_ADDRESS_HEADER = "X-QT-Client-Address";
 
+export { ACCOUNT_API_TIMEOUT_MS };
+
 /**
  * The address of the person this request is being made for.
  *
@@ -129,12 +132,19 @@ export class AzureAuthClient {
     // client, and a header that has to be remembered at every one of them is a header that
     // will be missing from the next one somebody adds.
     const caller = await callerAddress();
-    const init2: RequestInit = caller
-      ? {
-          ...init,
-          headers: { ...(init.headers as Record<string, string>), [CLIENT_ADDRESS_HEADER]: caller },
-        }
-      : init;
+    const init2: RequestInit = {
+      ...(caller
+        ? {
+            ...init,
+            headers: {
+              ...(init.headers as Record<string, string>),
+              [CLIENT_ADDRESS_HEADER]: caller,
+            },
+          }
+        : init),
+      // A stalled service fails as unreachable instead of holding the request open.
+      signal: init.signal ?? AbortSignal.timeout(ACCOUNT_API_TIMEOUT_MS),
+    };
     try {
       res = await fetch(this.endpoint(path), init2);
     } catch (error) {

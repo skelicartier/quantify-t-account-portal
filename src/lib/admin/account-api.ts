@@ -17,6 +17,7 @@ import {
   type AdminCouponUpdateBody,
 } from "@/lib/admin/coupons";
 import { ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/admin/role-labels";
+import { ACCOUNT_API_TIMEOUT_MS } from "@/lib/account-api-timeout";
 import {
   ACCESS_DECISIONS,
   ACCESS_REASON_MAX,
@@ -2561,6 +2562,8 @@ async function fetchAccountApiJson(
       method,
       cache: "no-store",
       headers,
+      // A stalled service fails as unavailable instead of holding the page open.
+      signal: AbortSignal.timeout(ACCOUNT_API_TIMEOUT_MS),
     };
     if (body !== undefined) {
       requestInit.body = body;
