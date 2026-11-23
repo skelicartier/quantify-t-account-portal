@@ -267,11 +267,14 @@ describe("spending a recovery token", () => {
   });
 
   it("still reports a genuinely dead token as dead", async () => {
+    // The service answers a used, expired or forged token with a 400. The console's own
+    // password rule is stricter than the service's, so a 400 here can only be the token, and
+    // the person has to be told to ask for a new email rather than to try again.
     mocks.resetPassword.mockRejectedValue(
       new AzureAuthError({
         status: 400,
-        code: "invalid_token",
-        message: "expired",
+        code: "malformed_request",
+        message: "invalid or expired token",
         correlationId: null,
         details: {},
       }),
@@ -280,6 +283,25 @@ describe("spending a recovery token", () => {
     const state = await resetPassword(IDLE, resetForm());
 
     expect(state.message).not.toMatch(/too many/iu);
+    expect(state.message).toBe(
+      "This recovery link is invalid or has expired. Request a new recovery email.",
+    );
+  });
+
+  it("keeps calling a service fault a fault, not a dead link", async () => {
+    mocks.resetPassword.mockRejectedValue(
+      new AzureAuthError({
+        status: 503,
+        code: "upstream_unavailable",
+        message: "down",
+        correlationId: null,
+        details: {},
+      }),
+    );
+
+    const state = await resetPassword(IDLE, resetForm());
+
+    expect(state.message).toMatch(/temporarily unavailable/u);
   });
 });
 

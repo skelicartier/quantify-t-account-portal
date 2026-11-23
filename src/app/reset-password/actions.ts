@@ -4,7 +4,7 @@ import { clearRecoveryAuthorization } from "@/lib/auth/recovery-authorization";
 import { parseResetPasswordFormData, type ResetPasswordActionState } from "@/lib/auth/recovery";
 import { rateLimitMessage, rateLimitWaitSeconds } from "@/lib/auth/rate-limit";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
-import { AzureAuthClient } from "@/lib/azure-auth-client";
+import { AzureAuthClient, AzureAuthError } from "@/lib/azure-auth-client";
 import { getAzureAuthConfig } from "@/lib/azure-auth-config";
 
 const EMPTY_FIELD_ERRORS: ResetPasswordActionState["fieldErrors"] = {
@@ -29,6 +29,19 @@ const SUCCESS_STATE: ResetPasswordActionState = {
   message: "Password updated. You can now sign in with your new password.",
   fieldErrors: EMPTY_FIELD_ERRORS,
 };
+
+/**
+ * The service's answer to a used, expired or forged recovery token: a 400. Its only other
+ * 400 is a password shorter than its own minimum, which the console's stricter rule has
+ * already refused, so a 400 here means the link. Matched by name as well as by class, the
+ * way the rate-limit check does, because a second copy of the class can reach this module
+ * from another bundle.
+ */
+function isRefusedRecoveryToken(error: unknown): boolean {
+  const named =
+    error instanceof AzureAuthError || (error instanceof Error && error.name === "AzureAuthError");
+  return named && (error as { status?: unknown }).status === 400;
+}
 
 export async function resetPassword(
   _previousState: ResetPasswordActionState,
@@ -59,6 +72,9 @@ export async function resetPassword(
     if (wait !== null) {
       return { status: "error", message: rateLimitMessage(wait), fieldErrors: EMPTY_FIELD_ERRORS };
     }
+    // A dead link is told as one, so the person asks for a new email instead of retrying a
+    // token that cannot work and spending the attempts budget on it.
+    if (isRefusedRecoveryToken(error)) return INVALID_RECOVERY_STATE;
     return SERVICE_ERROR_STATE;
   }
 }
