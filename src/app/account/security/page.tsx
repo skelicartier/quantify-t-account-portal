@@ -68,7 +68,7 @@ export default async function SecurityPage({
           id="security-passkeys"
           eyebrow="Passkey"
           title="Passkeys"
-          description="Opened by your fingerprint, face or device PIN; asked for in every new session."
+          description="Opened by your fingerprint, face or device PIN; asked for in every new session. It guards this console only: keep your password private too."
         >
           <PasskeyPanel
             passkeys={passkeys?.passkeys ?? []}

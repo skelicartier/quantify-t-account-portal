@@ -52,9 +52,9 @@ async function readAuthorisations(accessToken: string): Promise<BrokerAuthorisat
 }
 
 export const getBrokerConnections = cache(async (): Promise<BrokerConnectionsView> => {
-  // Read is AAL2-gated too, not only the writes. The fingerprints and the order history are
-  // not secrets, but they say which brokerage accounts a person holds — and that is exactly
-  // what someone reading a walked-away-from session would want.
+  // The read asks for the passkey too, not only the writes. The fingerprints and the order
+  // history are not secrets, but they say which brokerage accounts a person holds. This is
+  // the console's door only: the Account API serves the same read to any session today.
   await requireSatisfiedAssurance();
 
   const azure = await createServerAzureClient();

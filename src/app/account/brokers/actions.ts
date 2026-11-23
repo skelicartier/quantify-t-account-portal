@@ -38,9 +38,10 @@ import { createServerAzureClient } from "@/lib/supabase/server";
  * These are the highest-consequence writes a customer can make in this console: the value
  * they submit can place orders against real money. Three properties hold across all three:
  *
- *  1. **AAL2 first.** Gated through `requireMutationAssurance`, the same guard the password
- *     and TOTP changes use. A session someone walked away from should not be able to attach
- *     a live trading credential.
+ *  1. **The passkey first.** Gated through `requireMutationAssurance`, the same guard the
+ *     password change uses, so a session that still owes its passkey cannot attach a live
+ *     trading credential from this console. That is the console's own check: the Account
+ *     API answers these routes for any session of the account today, passkey or not.
  *  2. **The secret is forwarded, never stored or logged here.** It goes from the request
  *     body into the Account API call in one step. Nothing in this file writes it to a
  *     variable that outlives the call, returns it, or puts it in an action state — the

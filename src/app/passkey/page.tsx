@@ -37,7 +37,7 @@ export default async function PasskeyPage({ searchParams }: PasskeyPageProps) {
   return (
     <AuthShell
       title="Confirm it is you"
-      description={`Signed in as ${account.email}. Use your fingerprint, face or device PIN to open the console.`}
+      description={`Signed in as ${account.email}. This console asks for your passkey before it opens: use your fingerprint, face or device PIN.`}
     >
       <div className="auth-actions">
         <PasskeyConfirm label="Use passkey" href={nextPath} />
