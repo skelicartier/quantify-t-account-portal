@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
@@ -47,12 +48,12 @@ function Outcome({ state, slot }: { state: AdminSecretActionState; slot: string 
  * The write controls for one credential.
  *
  * The field starts empty on every page load and is never filled from a response — there is
- * no response that could fill it. It is uncontrolled and keeps its key across a failed
- * submission, so a rejected save leaves the sixty-four characters the provider showed once
- * exactly where the operator typed them; the browser is already holding that text, and
- * clearing it would put nothing new anywhere while costing a key. A save that succeeds
- * clears the form, because a credential has no business sitting in an input after it has
- * been stored.
+ * no response that could fill it. It is uncontrolled, and the form is sent without React's
+ * automatic reset (see `useKeptForm`), so a rejected save leaves the sixty-four characters
+ * the provider showed once exactly where the operator typed them; the browser is already
+ * holding that text, and clearing it would put nothing new anywhere while costing a key. A
+ * save that succeeds clears the form, because a credential has no business sitting in an
+ * input after it has been stored.
  */
 export function AdminSecretControls({
   slot,
@@ -75,11 +76,9 @@ export function AdminSecretControls({
     restoreAction,
     INITIAL_ADMIN_SECRET_STATE,
   );
-  const setForm = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (setState.status === "success" && setState.slot === slot) setForm.current?.reset();
-  }, [setState, slot]);
+  const setForm = useKeptForm(setState, submitSet);
+  const revokeForm = useKeptForm(revokeState, submitRevoke);
+  const restoreForm = useKeptForm(restoreState, submitRestore);
 
   const multi = kind === "multi";
   const locked = disabledReason !== null;
@@ -89,7 +88,12 @@ export function AdminSecretControls({
     <div className="stack">
       {locked && <p className="field__error">{disabledReason}</p>}
 
-      <form action={submitSet} ref={setForm} className="form">
+      <form
+        action={submitSet}
+        key={`set-${setForm.key}`}
+        onSubmit={setForm.onSubmit}
+        className="form"
+      >
         <input type="hidden" name="slot" value={slot} />
         {currentFingerprint && !multi && (
           <input type="hidden" name="expectedFingerprint" value={currentFingerprint} />
@@ -150,7 +154,12 @@ export function AdminSecretControls({
       <Outcome state={setState} slot={slot} />
 
       {keyCount > 0 && (
-        <form action={submitRevoke} className="form">
+        <form
+          action={submitRevoke}
+          key={`revoke-${revokeForm.key}`}
+          onSubmit={revokeForm.onSubmit}
+          className="form"
+        >
           <input type="hidden" name="slot" value={slot} />
           {currentFingerprint && (
             <input type="hidden" name="expectedFingerprint" value={currentFingerprint} />
@@ -174,7 +183,12 @@ export function AdminSecretControls({
       )}
       <Outcome state={revokeState} slot={slot} />
 
-      <form action={submitRestore} className="form">
+      <form
+        action={submitRestore}
+        key={`restore-${restoreForm.key}`}
+        onSubmit={restoreForm.onSubmit}
+        className="form"
+      >
         <input type="hidden" name="slot" value={slot} />
         <fieldset className="fieldset" disabled={locked || restorePending}>
           <Checkbox

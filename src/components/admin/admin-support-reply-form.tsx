@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field, Textarea } from "@/components/ui/field";
@@ -24,20 +25,17 @@ type AdminSupportReplyFormProps = {
 /**
  * The desk's reply box.
  *
- * Uncontrolled and cleared only on success. A reply that failed to send is the one thing
- * on this page nobody wants to retype: the browser is already holding the text, and
- * clearing it would cost an answer somebody just wrote to save nothing.
+ * Uncontrolled and cleared only on success: the form is sent without React's automatic
+ * reset (see `useKeptForm`). A reply that failed to send is the one thing on this page
+ * nobody wants to retype: the browser is already holding the text, and clearing it would
+ * cost an answer somebody just wrote to save nothing.
  */
 export function AdminSupportReplyForm({ conversationId, action }: AdminSupportReplyFormProps) {
   const [state, submit, pending] = useActionState(action, INITIAL_ADMIN_SUPPORT_STATE);
-  const form = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.status === "success") form.current?.reset();
-  }, [state]);
+  const form = useKeptForm(state, submit);
 
   return (
-    <form className="stack" action={submit} ref={form}>
+    <form className="stack" action={submit} key={form.key} onSubmit={form.onSubmit}>
       <input type="hidden" name="conversationId" value={conversationId} />
       <Field
         id={`support-reply-${conversationId}`}

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field, Textarea } from "@/components/ui/field";
@@ -33,9 +34,16 @@ export function AdminUserAccessForm({ userId, current, action }: AdminUserAccess
   const fieldId = `access-reason-${userId}`;
   const canApprove = current !== "approved";
   const canDecline = current !== "declined";
+  // A refused decision keeps the reason that was typed for it.
+  const form = useKeptForm(state, formAction);
 
   return (
-    <form className="stack stack--tight" action={formAction}>
+    <form
+      className="stack stack--tight"
+      action={formAction}
+      key={form.key}
+      onSubmit={form.onSubmit}
+    >
       <input type="hidden" name="userId" value={userId} />
       <Field
         id={fieldId}

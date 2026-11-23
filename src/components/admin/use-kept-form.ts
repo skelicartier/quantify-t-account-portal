@@ -3,7 +3,10 @@
 import { startTransition, useState, type FormEvent } from "react";
 
 type KeptForm = {
-  /** Put on the `<form>`: it changes after a success, which remounts the fields empty. */
+  /**
+   * Put on the `<form>`: it changes after a success, which remounts the fields empty. Two
+   * kept forms side by side in one parent need a prefix each, or their keys collide.
+   */
   key: number;
   /** Put on the `<form>` beside `action`. */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;

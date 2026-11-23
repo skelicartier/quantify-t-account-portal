@@ -3,9 +3,12 @@ import userEvent from "@testing-library/user-event";
 
 import { AdminStaffRoleForm } from "@/components/admin/admin-staff-role-form";
 import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
+import { AdminSupportReplyForm } from "@/components/admin/admin-support-reply-form";
+import { AdminUserAccessForm } from "@/components/admin/admin-user-access-form";
 import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
 import type { AdminStaffActionState } from "@/lib/admin/staff-input";
 import type { AdminSupportActionState } from "@/lib/admin/support-input";
+import type { AdminUserAccessState } from "@/lib/admin/user-access";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 
 /**
@@ -138,6 +141,62 @@ describe("AdminSupportManageForm after a submit", () => {
     await waitFor(() => expect(submissions).toHaveLength(2));
     expect(submissions[1]?.get("status")).toBe("pending");
     expect(submissions[1]?.get("priority")).toBe("urgent");
+  });
+});
+
+describe("AdminSupportReplyForm after a submit", () => {
+  const REPLY = "Thanks for the report. The fix ships tonight; restart the app tomorrow.";
+
+  it("keeps the reply in the box when it could not be sent, as the message says", async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async () => ({
+      status: "error" as const,
+      message: "The support desk is unreachable right now. Nothing was sent.",
+    }));
+
+    render(<AdminSupportReplyForm conversationId="c-1" action={action} />);
+    const box = screen.getByRole("textbox", { name: "Reply to the customer" });
+    await user.type(box, REPLY);
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/still in the box/i);
+    expect(box).toHaveValue(REPLY);
+  });
+
+  it("empties the box once the reply is sent", async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async () => ({
+      status: "success" as const,
+      message: "Sent. The customer sees it in the app and here.",
+    }));
+
+    render(<AdminSupportReplyForm conversationId="c-1" action={action} />);
+    await user.type(screen.getByRole("textbox", { name: "Reply to the customer" }), REPLY);
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/^Sent\./);
+    expect(screen.getByRole("textbox", { name: "Reply to the customer" })).toHaveValue("");
+  });
+});
+
+describe("AdminUserAccessForm after a submit", () => {
+  it("keeps the decline reason when the decision is refused, and sends the button pressed", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminUserAccessState, data: FormData) => {
+      submissions.push(data);
+      return { status: "error" as const, message: "Access decisions are unavailable right now." };
+    });
+
+    render(<AdminUserAccessForm userId={ACCOUNT_A} current="pending" action={action} />);
+    const reason = screen.getByRole("textbox", { name: "Reason" });
+    await user.type(reason, "Company email could not be verified.");
+    await user.click(screen.getByRole("button", { name: "Decline" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(reason).toHaveValue("Company email could not be verified.");
+    expect(submissions[0]?.get("decision")).toBe("declined");
+    expect(submissions[0]?.get("reason")).toBe("Company email could not be verified.");
   });
 });
 
