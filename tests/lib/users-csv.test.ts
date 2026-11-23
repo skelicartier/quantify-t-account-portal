@@ -61,3 +61,18 @@ describe("users CSV", () => {
     );
   });
 });
+
+describe("csvCell in a spreadsheet that splits on semicolons", () => {
+  it("quotes a value with a semicolon in it, so it stays one cell and cannot start a formula", () => {
+    expect(csvCell("x;=1+1")).toBe('"x;=1+1"');
+    expect(csvCell("a;=cmd|' /C calc'!A0")).toBe(`"a;=cmd|' /C calc'!A0"`);
+  });
+
+  it("quotes a value with a tab inside it for the same reason", () => {
+    expect(csvCell("x\t=1+1")).toBe('"x\t=1+1"');
+  });
+
+  it("leaves an ordinary value alone", () => {
+    expect(csvCell("Priya")).toBe("Priya");
+  });
+});

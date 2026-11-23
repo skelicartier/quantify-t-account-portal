@@ -21,11 +21,16 @@ export type AdminUserSummary = AccountApiAdminUsers["users"][number];
  * One CSV cell. Quotes are doubled and the whole value quoted whenever it could confuse
  * a parser; values that a spreadsheet would evaluate as a formula (leading =, +, -, @,
  * tab or carriage return) are prefixed with an apostrophe so exported text stays text.
+ *
+ * A semicolon or a tab is quoted as well. Excel in a locale whose list separator is ";"
+ * splits an unquoted comma file at every semicolon, so a sign-up name like `x;=1+1`
+ * became a second cell starting with "=". Inside quotes it stays one cell that starts
+ * with the name.
  */
 export function csvCell(value: string | number | boolean | null | undefined): string {
   let text = value === null || value === undefined ? "" : String(value);
   if (/^[=+\-@\t\r]/u.test(text)) text = `'${text}`;
-  if (/[",\r\n]/u.test(text)) text = `"${text.replace(/"/gu, '""')}"`;
+  if (/[",;\t\r\n]/u.test(text)) text = `"${text.replace(/"/gu, '""')}"`;
   return text;
 }
 
