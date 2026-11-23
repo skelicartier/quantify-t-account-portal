@@ -56,6 +56,8 @@ describe("account profile forms", () => {
     expect(screen.getByLabelText("Phone")).toHaveValue("+1 415 555 0100");
     expect(screen.getByLabelText("Country")).toHaveValue("United States");
     expect(screen.getByLabelText("Verified email")).toBeDisabled();
+    // The console cannot change the sign-in address yet, so the hint must not promise it.
+    expect(screen.getByText(/not offered in the console yet/u)).toBeVisible();
     expect(screen.getByRole("button", { name: "Save profile" })).toBeEnabled();
     expect(container.querySelector('input[name="profileVersion"]')).toHaveValue("4");
   });

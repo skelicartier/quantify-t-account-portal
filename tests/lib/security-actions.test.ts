@@ -205,22 +205,28 @@ describe("password change action", () => {
 });
 
 describe("source-locked security actions", () => {
-  it("keeps Azure email change unavailable after reauthentication", async () => {
+  // The service has no email-change route. The action used to check the password (a real
+  // sign-in, each time) and then say "temporarily unavailable, try again" for ever, so it
+  // worked only as a password check. It now says plainly that the change is not offered
+  // here, and checks nothing.
+  it("says an email change is not offered here, without checking any password", async () => {
     const result = await changeEmail(INITIAL_EMAIL_CHANGE_STATE, emailForm());
 
-    expect(mocks.verifyCurrentPassword).toHaveBeenCalledWith(CURRENT_EMAIL, CURRENT_PASSWORD);
+    expect(mocks.verifyCurrentPassword).not.toHaveBeenCalled();
+    expect(mocks.createServerAzureClient).not.toHaveBeenCalled();
     expect(result.status).toBe("error");
-    expect(result.message).toContain("temporarily unavailable");
+    expect(result.message).toMatch(/not available in the console yet/u);
+    expect(result.message).not.toMatch(/try again/iu);
   });
 
-  it("still rejects the already-verified address before reauthentication", async () => {
-    const result = await changeEmail(
+  it("answers a wrong password the same way, so it cannot be used to test one", async () => {
+    const wrong = await changeEmail(
       INITIAL_EMAIL_CHANGE_STATE,
-      emailForm({ email: CURRENT_EMAIL }),
+      emailForm({ currentPassword: "not-the-password" }),
     );
+    const right = await changeEmail(INITIAL_EMAIL_CHANGE_STATE, emailForm());
 
-    expect(result.status).toBe("error");
-    expect(result.fieldErrors.email[0]).toContain("already your verified email");
+    expect(wrong).toEqual(right);
     expect(mocks.verifyCurrentPassword).not.toHaveBeenCalled();
   });
 

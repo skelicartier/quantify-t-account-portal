@@ -403,11 +403,15 @@ export function analyzePortalAuthLifecycle({
     // Every change to the account's credentials or factors reauthenticates before it
     // mutates anything, enrollment included: adding a factor raises the required level
     // for every session of the account, so it is not a self-authorizing operation.
+    // The email change is closed (the service has no route for it): it must check no
+    // password and touch nothing, or it is a password check that changes nothing.
     securityReauthenticatesBeforeMutation:
       passwordVerifyIndex >= 0 &&
       passwordVerifyIndex < passwordUpdateIndex &&
-      emailVerifyIndex >= 0 &&
+      emailVerifyIndex < 0 &&
       emailUpdateIndex < 0 &&
+      callIndex(emailCalls, "createServerAzureClient") < 0 &&
+      changeEmailBody.getText().includes("source-locked") &&
       removalVerifyIndex >= 0 &&
       removalUnenrollIndex < 0 &&
       enrollmentVerifyIndex < 0 &&
@@ -435,10 +439,6 @@ export function analyzePortalAuthLifecycle({
     // answer. Ordering alone would pass for an action that discards the decision.
     securityActionsRequireAssurance:
       refusesUnsatisfiedDecision(changePasswordBody, ["verifyCurrentPassword", "updatePassword"]) &&
-      refusesUnsatisfiedDecision(changeEmailBody, [
-        "createServerAzureClient",
-        "verifyCurrentPassword",
-      ]) &&
       refusesUnsatisfiedDecision(startEnrollmentBody, ["createServerAzureClient"]) &&
       refusesUnsatisfiedDecision(confirmEnrollmentBody, ["createServerAzureClient"]) &&
       refusesUnsatisfiedDecision(removeFactorBody, [
@@ -448,10 +448,6 @@ export function analyzePortalAuthLifecycle({
       callPrecedesAll(passwordCalls, "requireMutationAssurance", [
         "verifyCurrentPassword",
         "updatePassword",
-      ]) &&
-      callPrecedesAll(emailCalls, "requireMutationAssurance", [
-        "createServerAzureClient",
-        "verifyCurrentPassword",
       ]) &&
       callPrecedesAll(startEnrollmentCalls, "requireMutationAssurance", [
         "createServerAzureClient",

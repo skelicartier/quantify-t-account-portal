@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { changeEmail, changePassword } from "@/app/account/security/actions";
-import { EmailChangeForm } from "@/components/account/email-change-form";
+import { changePassword } from "@/app/account/security/actions";
 import { PasskeyPanel } from "@/components/account/passkey-panel";
 import { PasswordChangeForm } from "@/components/account/password-change-form";
 import { PageHeader } from "@/components/shell/page-header";
@@ -36,7 +35,7 @@ export default async function SecurityPage({
         eyebrow="Account"
         title="Security"
         titleId="security-heading"
-        description="Your password, your email and your passkey. Each change asks for your current password."
+        description="Your password and your passkey. Each change asks for your current password."
       />
 
       <div className="page-content">
@@ -58,10 +57,14 @@ export default async function SecurityPage({
         <Section
           id="security-email"
           eyebrow="Email"
-          title="Change verified email"
-          description="Changes only once both the current and the new inbox confirm."
+          title="Verified email"
+          description={`You sign in with ${account.email}.`}
         >
-          <EmailChangeForm currentEmail={account.email} action={changeEmail} />
+          {/* The service cannot change a sign-in address yet, so no form is offered for it. */}
+          <Callout tone="neutral">
+            Changing your sign-in email is not available in the console yet. To move to a new
+            address, write to support from Help, then Support, in the desktop app.
+          </Callout>
         </Section>
 
         <Section

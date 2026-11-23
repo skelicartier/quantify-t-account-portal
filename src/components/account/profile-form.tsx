@@ -104,7 +104,7 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
           <Field
             id="profile-email"
             label="Verified email"
-            hint="Change your sign-in address from Security; it needs a separate confirmation."
+            hint="Changing your sign-in address is not offered in the console yet; Security says how to ask for it."
           >
             <Input id="profile-email" value={profile.email ?? "Unavailable"} readOnly disabled />
           </Field>

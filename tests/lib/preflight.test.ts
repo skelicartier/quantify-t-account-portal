@@ -74,11 +74,8 @@ const TASK7_SECURITY_ACTIONS = `
     await authClient.updatePassword(accessToken, parsed.data.password);
   }
   export async function changeEmail() {
-    const { decision } = await requireMutationAssurance();
-    if (decision !== "satisfied") return EMAIL_SERVICE_ERROR;
-    const azure = await createServerAzureClient();
-    const verification = await verifyCurrentPassword(caller.email, parsed.data.currentPassword);
-    return EMAIL_SERVICE_ERROR; // Azure email-change confirmation is source-locked.
+    await requireSameOriginServerAction();
+    return EMAIL_NOT_OFFERED; // Changing the sign-in email is source-locked.
   }
   export async function startTotpEnrollment() {
     const { decision, assurance } = await requireMutationAssurance();
@@ -560,11 +557,22 @@ describe("preflight audit", () => {
       "a security action that refuses an owed factor but proceeds on an unreadable one",
       {
         securityActions: TASK7_SECURITY_ACTIONS.replace(
-          '    if (decision !== "satisfied") return EMAIL_SERVICE_ERROR;',
-          '    if (decision === "challenge-required") return EMAIL_CHALLENGE_ERROR;',
+          '    if (decision !== "satisfied") return PASSWORD_SERVICE_ERROR;',
+          '    if (decision === "challenge-required") return PASSWORD_CHALLENGE_ERROR;',
         ),
       },
       "securityActionsRequireAssurance",
+    ],
+    [
+      "an email change that checks a password though it can change nothing",
+      {
+        securityActions: TASK7_SECURITY_ACTIONS.replace(
+          "    return EMAIL_NOT_OFFERED; // Changing the sign-in email is source-locked.",
+          `    const verification = await verifyCurrentPassword(caller.email, parsed.data.currentPassword);
+    return EMAIL_NOT_OFFERED; // Changing the sign-in email is source-locked.`,
+        ),
+      },
+      "securityReauthenticatesBeforeMutation",
     ],
     [
       "a profile mutation whose refusal sits after the write",
@@ -586,7 +594,7 @@ describe("preflight audit", () => {
       "a security action that asks for the decision and discards it",
       {
         securityActions: TASK7_SECURITY_ACTIONS.replace(
-          '    if (decision !== "satisfied") return EMAIL_SERVICE_ERROR;\n',
+          '    if (decision !== "satisfied") return PASSWORD_SERVICE_ERROR;\n',
           "",
         ),
       },

@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import {
   INITIAL_TOTP_ENROLLMENT_STATE,
   parseCurrentPasswordFormData,
-  parseEmailChangeFormData,
   parseFactorRemovalFormData,
   parsePasswordChangeFormData,
   parseTotpCodeFormData,
@@ -44,21 +43,11 @@ const PASSWORD_REAUTHENTICATION_ERROR: PasswordChangeActionState = {
   },
 };
 
-const EMAIL_SERVICE_ERROR: EmailChangeActionState = {
+const EMAIL_NOT_OFFERED: EmailChangeActionState = {
   status: "error",
-  message: "Email changes are temporarily unavailable. Please try again.",
+  message:
+    "Changing your sign-in email is not available in the console yet. To move to a new address, write to support from Help, then Support, in the desktop app.",
   fieldErrors: { currentPassword: [], email: [] },
-};
-
-const EMAIL_CHALLENGE_ERROR: EmailChangeActionState = {
-  ...EMAIL_SERVICE_ERROR,
-  message: CHALLENGE_REQUIRED_MESSAGE,
-};
-
-const EMAIL_REAUTHENTICATION_ERROR: EmailChangeActionState = {
-  status: "error",
-  message: "Check the highlighted fields and try again.",
-  fieldErrors: { currentPassword: ["That password is not correct."], email: [] },
 };
 
 const TOTP_SERVICE_ERROR: TotpEnrollmentState = {
@@ -169,52 +158,25 @@ export async function changePassword(
   }
 }
 
+/**
+ * Changing the sign-in email is source-locked: the service has no route for it yet. So
+ * this answers that plainly, the same way for every submission, before anything is read.
+ * It used to check the password first (a real sign-in, each time) and then say
+ * "temporarily unavailable, try again" for ever, which made it a password check and
+ * nothing else. The Security page no longer offers the form; the action stays so a page
+ * loaded before that change still gets an honest answer.
+ */
 export async function changeEmail(
   _previousState: EmailChangeActionState,
-  formData: FormData,
+  _formData: FormData,
 ): Promise<EmailChangeActionState> {
-  const parsed = parseEmailChangeFormData(formData);
-  if (!parsed.success) return parsed.state;
-
   try {
     await requireSameOriginServerAction();
-    const { decision } = await requireMutationAssurance();
-    if (decision === "challenge-required") return EMAIL_CHALLENGE_ERROR;
-    if (decision !== "satisfied") return EMAIL_SERVICE_ERROR;
-
-    const azure = await createServerAzureClient();
-    const caller = await verifiedCaller(azure);
-    if (!caller) return EMAIL_SERVICE_ERROR;
-
-    if (caller.email === parsed.data.email) {
-      return {
-        status: "error",
-        message: "Check the highlighted fields and try again.",
-        fieldErrors: {
-          currentPassword: [],
-          email: ["That is already your verified email address."],
-        },
-      };
-    }
-
-    const verification = await verifyCurrentPassword(caller.email, parsed.data.currentPassword);
-    if (verification === "rejected") return EMAIL_REAUTHENTICATION_ERROR;
-    if (verification !== "verified") return EMAIL_SERVICE_ERROR;
-
-    // Azure email-change confirmation is source-locked until the Account API owns the
-    // current/new-address confirmation state in Azure SQL.
-    return EMAIL_SERVICE_ERROR;
   } catch {
-    return EMAIL_SERVICE_ERROR;
+    // Refused from another origin: the answer below is the same.
   }
-
-  refreshSecurityRoutes();
-  return {
-    status: "success",
-    message:
-      "Confirm the change from both your current and new inboxes. The address only changes after both links are used.",
-    fieldErrors: { currentPassword: [], email: [] },
-  };
+  // The change stays source-locked until the service can confirm it from both inboxes.
+  return EMAIL_NOT_OFFERED;
 }
 
 /**
