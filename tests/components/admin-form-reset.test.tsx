@@ -515,3 +515,30 @@ describe("AdminReleaseManager publish form after a submit", () => {
     expect(screen.queryByText(/this release installs itself/i)).not.toBeInTheDocument();
   });
 });
+
+describe("AdminNotificationManager editor after a refused save", () => {
+  it("keeps the selects and the Active box showing what the next save sends", async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async () => ({
+      status: "error" as const,
+      message: "Check the notice and try again.",
+    }));
+    render(<AdminNotificationManager document={notificationDocument} action={action} />);
+    await user.click(screen.getByRole("button", { name: "Edit Scheduled maintenance" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Severity" }), "warning");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Display" }), "popup");
+    await user.click(screen.getByRole("checkbox", { name: "Active" }));
+    await user.click(screen.getByRole("button", { name: "Save notification" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    expect(screen.getByRole("combobox", { name: "Severity" })).toHaveValue("warning");
+    expect(screen.getByRole("combobox", { name: "Display" })).toHaveValue("popup");
+    expect(screen.getByRole("checkbox", { name: "Active" })).not.toBeChecked();
+    const data = action.mock.calls[0] as unknown as [unknown, FormData];
+    expect(JSON.parse(String(data[1].get("notification")))).toMatchObject({
+      severity: "warning",
+      display: "popup",
+      active: false,
+    });
+  });
+});

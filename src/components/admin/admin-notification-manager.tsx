@@ -4,6 +4,7 @@ import { Copy, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { RecipientPicker, type RecipientAccount } from "@/components/admin/recipient-picker";
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
@@ -103,6 +104,10 @@ function NotificationEditor({
   );
   const [emails, setEmails] = useState(initial.target.emails.join("\n"));
   const [state, formAction, pending] = useActionState(action, INITIAL_NOTIFICATION_STATE);
+  // Every field here is controlled, so a refused save must not let React reset the selects
+  // and boxes behind the state's back: they would show defaults while the hidden payload
+  // still carried the draft. A save closes the editor, so there is nothing to clear.
+  const form = useKeptForm(state, formAction);
   const set = <K extends keyof NotificationInput>(key: K, value: NotificationInput[K]) =>
     setNote((current) => ({ ...current, [key]: value }));
   const selectors = (value: string) => [...new Set(value.split(/[\s,;]+/u).filter(Boolean))];
@@ -116,7 +121,12 @@ function NotificationEditor({
   };
 
   return (
-    <form action={formAction} className="card card--important">
+    <form
+      action={formAction}
+      key={form.key}
+      onSubmit={form.onSubmit}
+      className="card card--important"
+    >
       <div className="section__header">
         <div>
           <p className="quiet">{note.id ? "Editing" : "Draft"}</p>
