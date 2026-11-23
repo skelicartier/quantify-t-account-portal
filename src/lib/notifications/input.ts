@@ -1,13 +1,12 @@
 import { z } from "zod";
 
+import { refuseUnsafeContent } from "@/lib/notifications/email-input";
+
 export const NOTIFICATION_DOCUMENT_BYTE_LIMIT = 1_048_576;
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .refine((value) => !/<[^>]*>|javascript\s*:|\x00/iu.test(value));
+// The service's own content rule, shared with email: it refuses link schemes and script
+// tags in a notice's title, body and button labels, and nothing else.
+const text = (max: number) => z.string().trim().max(max).superRefine(refuseUnsafeContent);
 const timestamp = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
 const httpsUrl = z.union([
   z.literal(""),

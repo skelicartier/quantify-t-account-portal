@@ -449,3 +449,68 @@ it("refuses a compose key that is not one the composer makes", async () => {
   expect((await enqueueAdminEmail(INITIAL_NOTIFICATION_STATE, repeated)).status).toBe("error");
   expect(mocks.enqueueAccountApiAdminNotificationEmail).not.toHaveBeenCalled();
 });
+
+it.each([
+  "Update your profile: open the console",
+  "Your metadata: unchanged",
+  "P/E < 15 and yield > 3%",
+])("queues ordinary wording the service accepts (%s)", async (body) => {
+  const result = await enqueueAdminEmail(
+    INITIAL_NOTIFICATION_STATE,
+    emailForm({
+      subject: "Maintenance window",
+      body,
+      scheduled_at: "",
+      target: { mode: "all", user_ids: [], emails: [] },
+    }),
+  );
+  expect(result.status).toBe("success");
+});
+
+it("names the field and the word when the text reads as a link scheme", async () => {
+  const result = await enqueueAdminEmail(
+    INITIAL_NOTIFICATION_STATE,
+    emailForm({
+      subject: "Maintenance window",
+      body: "Market data: delayed 15 minutes",
+      scheduled_at: "",
+      target: { mode: "all", user_ids: [], emails: [] },
+    }),
+  );
+  expect(result.status).toBe("error");
+  expect(result.message).toMatch(/body/iu);
+  expect(result.message).toMatch(/"data:"/u);
+  expect(mocks.enqueueAccountApiAdminNotificationEmail).not.toHaveBeenCalled();
+});
+
+it("names the address that is not one", async () => {
+  const result = await enqueueAdminEmail(
+    INITIAL_NOTIFICATION_STATE,
+    emailForm({
+      subject: "Maintenance window",
+      body: "A maintenance window is scheduled.",
+      scheduled_at: "",
+      target: { mode: "selected", user_ids: [], emails: ["owner@example.test", "not-an-address"] },
+    }),
+  );
+  expect(result.status).toBe("error");
+  expect(result.message).toMatch(/not-an-address/u);
+});
+
+it("saves a notice that compares numbers with < and >", async () => {
+  const result = await saveAdminNotification(
+    INITIAL_NOTIFICATION_STATE,
+    form({ ...notification, body: "Alert when P/E < 15 and yield > 3%." }),
+  );
+  expect(result.status).toBe("success");
+});
+
+it("refuses a notice the service would refuse, and says which field", async () => {
+  const result = await saveAdminNotification(
+    INITIAL_NOTIFICATION_STATE,
+    form({ ...notification, title: "See data: the new feed" }),
+  );
+  expect(result.status).toBe("error");
+  expect(result.message).toMatch(/title/iu);
+  expect(mocks.updateAccountApiAdminNotifications).not.toHaveBeenCalled();
+});

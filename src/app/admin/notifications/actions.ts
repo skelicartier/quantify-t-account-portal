@@ -26,6 +26,25 @@ import {
 
 const failure = (message: string): NotificationActionState => ({ status: "error", message });
 
+const NOTICE_FIELD_NAMES: Record<string, string> = { title: "The title", body: "The message" };
+
+/** The first thing wrong with the notice, said about the field it is in. */
+function noticeInputProblem(
+  issue: { code: string; path: PropertyKey[]; message: string } | undefined,
+): string {
+  const [field, index, part] = issue?.path ?? [];
+  if (issue?.code === "custom") {
+    const label =
+      typeof field === "string" && NOTICE_FIELD_NAMES[field]
+        ? NOTICE_FIELD_NAMES[field]
+        : field === "actions" && typeof index === "number" && part === "label"
+          ? `The label of action ${index + 1}`
+          : undefined;
+    if (label) return `${label} ${issue.message}`;
+  }
+  return "Check the content, recipients, HTTPS links, and schedule.";
+}
+
 export async function saveAdminNotification(
   _previous: NotificationActionState,
   formData: FormData,
@@ -48,7 +67,7 @@ export async function saveAdminNotification(
     return failure("Check the notification fields and try again.");
   }
   const parsed = notificationInputSchema.safeParse(value);
-  if (!parsed.success) return failure("Check the content, recipients, HTTPS links, and schedule.");
+  if (!parsed.success) return failure(noticeInputProblem(parsed.error.issues[0]));
 
   try {
     await requireSameOriginServerAction();

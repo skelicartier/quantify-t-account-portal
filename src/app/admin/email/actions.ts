@@ -47,6 +47,36 @@ function composeKey(formData: FormData): string | null | undefined {
   return value;
 }
 
+const EMAIL_FIELD_NAMES: Record<string, string> = { subject: "The subject", body: "The body" };
+
+/**
+ * The first thing wrong with the draft, said about the field it is in. "Check the subject,
+ * body, recipients, and schedule" left the operator to guess which, and an address typo
+ * among a hundred recipients was not findable from it. Everything quoted back here is the
+ * operator's own text, never the service's.
+ */
+function emailInputProblem(
+  issue: { code: string; path: PropertyKey[]; message: string } | undefined,
+  value: unknown,
+): string {
+  const [field, list, index] = issue?.path ?? [];
+  const label = typeof field === "string" ? EMAIL_FIELD_NAMES[field] : undefined;
+  if (issue && label) {
+    if (issue.code === "custom") return `${label} ${issue.message}`;
+    if (issue.code === "too_small") return `${label} is empty.`;
+    if (issue.code === "too_big") return `${label} is too long.`;
+  }
+  if (field === "target" && list === "emails" && typeof index === "number") {
+    const typed = (value as { target?: { emails?: unknown[] } }).target?.emails?.[index];
+    if (typeof typed === "string") {
+      return `"${typed.slice(0, 254)}" is not an email address. Correct or remove it.`;
+    }
+  }
+  if (field === "target") return "Choose at least one recipient.";
+  if (field === "scheduled_at") return "The schedule is not a time the queue can use.";
+  return "Check the subject, body, recipients, and schedule.";
+}
+
 export async function enqueueAdminEmail(
   _previous: NotificationEmailActionState,
   formData: FormData,
@@ -72,7 +102,7 @@ export async function enqueueAdminEmail(
     return failure("Check the email fields and try again.");
   }
   const parsed = notificationEmailInputSchema.safeParse(value);
-  if (!parsed.success) return failure("Check the subject, body, recipients, and schedule.");
+  if (!parsed.success) return failure(emailInputProblem(parsed.error.issues[0], value));
 
   try {
     await requireSameOriginServerAction();
