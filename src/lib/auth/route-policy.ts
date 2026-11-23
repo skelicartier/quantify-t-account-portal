@@ -23,6 +23,22 @@ export function isProtectedPortalPath(pathname: string): boolean {
   );
 }
 
+/**
+ * The request header the proxy sets to the address the browser asked for, so the passkey
+ * door can send the session back there. Always the proxy's own value: one the browser sends
+ * under this name is replaced, and the page treats it as a `next` to sanitise, never as
+ * anything to trust.
+ */
+export const RETURN_PATH_HEADER = "x-qt-return-path";
+
+/** The page asked for, without the router's own cache-busting `_rsc` marker. */
+export function returnPathFor(requestUrl: URL): string {
+  const search = new URLSearchParams(requestUrl.search);
+  search.delete("_rsc");
+  const query = search.toString();
+  return query ? `${requestUrl.pathname}?${query}` : requestUrl.pathname;
+}
+
 export function buildLoginRedirectUrl(requestUrl: URL): URL {
   const destination = new URL("/login", requestUrl.origin);
   if (isProtectedPortalPath(requestUrl.pathname)) {

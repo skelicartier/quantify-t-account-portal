@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
@@ -20,6 +20,8 @@ import {
 } from "@/lib/auth/assurance";
 import { AzureAuthClient } from "@/lib/azure-auth-client";
 import { getAzureAuthConfig } from "@/lib/azure-auth-config";
+import { sanitizeNextPath } from "@/lib/auth/login";
+import { RETURN_PATH_HEADER } from "@/lib/auth/route-policy";
 import type { PasskeyListItem, PasskeyState } from "@/lib/passkeys/state";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -188,12 +190,32 @@ export function passkeyChallengePath(nextPath?: string | null): string {
  * keep serving every authenticated page.
  *
  * `nextPath` is the page the session was on, for a page that has to survive the hop
- * through the door (the desktop sign-in request would otherwise be lost).
+ * through the door (the desktop sign-in request would otherwise be lost). Without one, the
+ * address the proxy saw asked for is used, so a deep link (Brokers, say) opens after the
+ * passkey instead of the overview.
  */
 export async function requireSatisfiedAssurance(nextPath?: string): Promise<AssuranceState> {
   const assurance = await getCurrentAssurance();
-  if (assurance.challengeRequired) redirect(passkeyChallengePath(nextPath));
+  if (assurance.challengeRequired) {
+    redirect(passkeyChallengePath(nextPath ?? (await requestedConsolePath())));
+  }
   return assurance;
+}
+
+/**
+ * The console page this request asked for, as the proxy recorded it, or null. Only a value
+ * that is already one of the console's own pages is kept: anything the sanitiser would
+ * change (another site, the passkey door, a page outside the console) is dropped, so the
+ * door falls back to the overview.
+ */
+async function requestedConsolePath(): Promise<string | null> {
+  try {
+    const requested = (await headers()).get(RETURN_PATH_HEADER);
+    if (!requested) return null;
+    return sanitizeNextPath(requested) === requested ? requested : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

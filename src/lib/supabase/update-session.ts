@@ -8,8 +8,17 @@ export type RefreshedSession = {
   user: { id: string; email: string } | null;
 };
 
-export async function updateSession(request: NextRequest): Promise<RefreshedSession> {
-  const response = NextResponse.next({ request });
+/**
+ * `requestHeaders`, when given, are the headers the page receives in place of the browser's
+ * own (the proxy adds the address that was asked for).
+ */
+export async function updateSession(
+  request: NextRequest,
+  requestHeaders?: Headers,
+): Promise<RefreshedSession> {
+  const response = NextResponse.next({
+    request: requestHeaders ? { headers: requestHeaders } : request,
+  });
   const config = getAzureAuthConfig();
 
   function clearAuthCookies(): void {

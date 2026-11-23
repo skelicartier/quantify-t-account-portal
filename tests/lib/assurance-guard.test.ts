@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
   return {
     AccountApiRequestError,
     cookieValues: new Map<string, string>(),
+    headerValues: new Map<string, string>(),
     refreshSession: vi.fn(),
     fetchAccountApiPasskeys: vi.fn(),
     createServerAzureClient: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("next/headers", () => ({
     get: (name: string) =>
       mocks.cookieValues.has(name) ? { name, value: mocks.cookieValues.get(name) } : undefined,
   }),
+  headers: async () => new Headers([...mocks.headerValues]),
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 // `cache` memoises per request in the server runtime; under test every call is its own request.
@@ -165,6 +167,7 @@ function installClient(
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.cookieValues.clear();
+  mocks.headerValues.clear();
   mocks.heartbeatCurrentAccountApiSession.mockResolvedValue(true);
   mocks.fetchAccountApiPasskeys.mockResolvedValue(passkeysAnswer());
 });
@@ -204,6 +207,34 @@ describe("assurance enforcement on protected routes", () => {
     await expect(requireSatisfiedAssurance(connectPath)).rejects.toThrowError(
       `NEXT_REDIRECT:/passkey?next=${encodeURIComponent(connectPath)}`,
     );
+  });
+
+  it("keeps the page the proxy saw requested when no path is named, so a deep link survives the door", async () => {
+    // Signing in with next=/account/brokers used to land on Brokers, which sent the session
+    // to a bare /passkey, which then opened the overview instead of Brokers.
+    installClient();
+    mocks.fetchAccountApiPasskeys.mockResolvedValue(
+      passkeysAnswer({ enrolled: true, passkeys: 1, verified: false }),
+    );
+    mocks.headerValues.set("x-qt-return-path", "/account/brokers?tab=orders");
+
+    await expect(requireCurrentAccount()).rejects.toThrowError(
+      `NEXT_REDIRECT:/passkey?next=${encodeURIComponent("/account/brokers?tab=orders")}`,
+    );
+  });
+
+  it.each([
+    ["another site", "https://evil.test/account"],
+    ["the passkey door itself", "/passkey?next=/account"],
+    ["a page outside the console", "/login"],
+  ])("ignores a requested path that is %s", async (_label, requested) => {
+    installClient();
+    mocks.fetchAccountApiPasskeys.mockResolvedValue(
+      passkeysAnswer({ enrolled: true, passkeys: 1, verified: false }),
+    );
+    mocks.headerValues.set("x-qt-return-path", requested);
+
+    await expect(requireSatisfiedAssurance()).rejects.toThrowError(/^NEXT_REDIRECT:\/passkey$/u);
   });
 
   it("serves the account again once the session has proved the passkey", async () => {

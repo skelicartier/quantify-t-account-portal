@@ -6,6 +6,8 @@ import {
   buildLoginRedirectUrl,
   isProtectedAdminPath,
   isProtectedPortalPath,
+  RETURN_PATH_HEADER,
+  returnPathFor,
 } from "@/lib/auth/route-policy";
 import { getAzureAuthConfig } from "@/lib/azure-auth-config";
 import { copyResponseCookies, updateSession } from "@/lib/supabase/update-session";
@@ -14,7 +16,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (!isProtectedPortalPath(request.nextUrl.pathname)) return NextResponse.next();
 
   try {
-    const { response, user } = await updateSession(request);
+    // The page learns which address was asked for, so a session sent to the passkey door
+    // comes back to it rather than to the overview.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(RETURN_PATH_HEADER, returnPathFor(request.nextUrl));
+    const { response, user } = await updateSession(request, requestHeaders);
     if (user) {
       // Everything under /admin is asked for once, here, before any of it renders: an
       // account without the admin entry capability gets nothing of the admin area.
