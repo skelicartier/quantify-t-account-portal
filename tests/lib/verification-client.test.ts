@@ -101,7 +101,9 @@ describe("the session a password check signs in", () => {
 
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(signOut).toHaveBeenCalledWith("isolated-token", "isolated-refresh");
-    expect(signOut.mock.invocationCallOrder[0]).toBeGreaterThan(signIn.mock.invocationCallOrder[0]);
+    expect(signOut.mock.invocationCallOrder[0]).toBeGreaterThan(
+      signIn.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
+    );
   });
 
   it("is ended even when the answer is not the caller's own account", async () => {

@@ -208,9 +208,14 @@ describe("source-locked security actions", () => {
   // The service has no email-change route. The action used to check the password (a real
   // sign-in, each time) and then say "temporarily unavailable, try again" for ever, so it
   // worked only as a password check. It now says plainly that the change is not offered
-  // here, and checks nothing.
+  // here, and checks nothing. It is called the way a form's action state calls it.
+  const submitEmailChange = changeEmail as (
+    state: typeof INITIAL_EMAIL_CHANGE_STATE,
+    formData: FormData,
+  ) => ReturnType<typeof changeEmail>;
+
   it("says an email change is not offered here, without checking any password", async () => {
-    const result = await changeEmail(INITIAL_EMAIL_CHANGE_STATE, emailForm());
+    const result = await submitEmailChange(INITIAL_EMAIL_CHANGE_STATE, emailForm());
 
     expect(mocks.verifyCurrentPassword).not.toHaveBeenCalled();
     expect(mocks.createServerAzureClient).not.toHaveBeenCalled();
@@ -220,11 +225,11 @@ describe("source-locked security actions", () => {
   });
 
   it("answers a wrong password the same way, so it cannot be used to test one", async () => {
-    const wrong = await changeEmail(
+    const wrong = await submitEmailChange(
       INITIAL_EMAIL_CHANGE_STATE,
       emailForm({ currentPassword: "not-the-password" }),
     );
-    const right = await changeEmail(INITIAL_EMAIL_CHANGE_STATE, emailForm());
+    const right = await submitEmailChange(INITIAL_EMAIL_CHANGE_STATE, emailForm());
 
     expect(wrong).toEqual(right);
     expect(mocks.verifyCurrentPassword).not.toHaveBeenCalled();

@@ -164,12 +164,10 @@ export async function changePassword(
  * It used to check the password first (a real sign-in, each time) and then say
  * "temporarily unavailable, try again" for ever, which made it a password check and
  * nothing else. The Security page no longer offers the form; the action stays so a page
- * loaded before that change still gets an honest answer.
+ * loaded before that change still gets an honest answer. It reads neither the previous
+ * state nor the form, so it takes neither.
  */
-export async function changeEmail(
-  _previousState: EmailChangeActionState,
-  _formData: FormData,
-): Promise<EmailChangeActionState> {
+export async function changeEmail(): Promise<EmailChangeActionState> {
   try {
     await requireSameOriginServerAction();
   } catch {
