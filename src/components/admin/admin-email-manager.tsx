@@ -14,6 +14,7 @@ import { ShortId } from "@/components/ui/short-id";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AccountApiAdminNotificationEmailQueue } from "@/lib/admin/account-api";
+import { newDraftKey } from "@/lib/admin/draft-key";
 import { isoToUtcInput, utcInputToIso } from "@/lib/admin/utc-datetime";
 import { formatNumber } from "@/lib/format";
 import {
@@ -103,7 +104,7 @@ export function AdminEmailManager({ queue, action, now }: Props) {
       setComposeKey(null);
     },
     prepare: (formData) => {
-      const key = composeKey ?? crypto.randomUUID();
+      const key = composeKey ?? newDraftKey();
       if (key !== composeKey) setComposeKey(key);
       formData.set("composeKey", key);
     },

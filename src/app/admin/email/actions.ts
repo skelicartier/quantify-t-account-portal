@@ -14,6 +14,7 @@ import {
   hasAdminPortalAccess,
   hasFreshPrivilegedAssurance,
 } from "@/lib/admin/access";
+import { DRAFT_KEY_PATTERN } from "@/lib/admin/draft-key";
 import { getCurrentAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import {
@@ -30,8 +31,6 @@ const failure = (message: string): NotificationEmailActionState => ({
   message,
 });
 
-const COMPOSE_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-
 /**
  * The composer's key for this draft, made once in the browser and sent with every attempt
  * at it. Used as the idempotency key, so a retry of a draft the service already queued is
@@ -42,7 +41,7 @@ function composeKey(formData: FormData): string | null | undefined {
   const values = formData.getAll("composeKey");
   if (values.length === 0) return undefined;
   const value = values[0];
-  if (values.length > 1 || typeof value !== "string" || !COMPOSE_KEY_PATTERN.test(value)) {
+  if (values.length > 1 || typeof value !== "string" || !DRAFT_KEY_PATTERN.test(value)) {
     return null;
   }
   return value;
