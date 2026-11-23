@@ -83,12 +83,31 @@ const plainText = (max: number) =>
       "Remove < and > and any control characters from this field.",
     );
 
+/**
+ * Plain text that may run over several lines: the description is typed into a textarea,
+ * and nobody reads the Enter between two sentences as a control character. Line endings
+ * are made `\n` and allowed; every other control character, and markup, is still refused.
+ */
+const multilineText = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replace(/\r\n?/gu, "\n").trim())
+    .pipe(
+      z
+        .string()
+        .max(max)
+        .refine(
+          (value) => !/[<>]/u.test(value) && !hasControlCharacter(value.replaceAll("\n", "")),
+          "Remove < and > and any control characters from this field.",
+        ),
+    );
+
 export const releaseManifestSchema = z
   .object({
     name: plainText(80).refine((value) => value.length > 0),
     title: plainText(120),
     version,
-    description: plainText(2000).refine((value) => value.length > 0),
+    description: multilineText(2000).refine((value) => value.length > 0),
     features: z.array(plainText(200).refine((value) => value.length > 0)).max(20),
     severity: z.enum(RELEASE_SEVERITIES),
     channel: z.enum(RELEASE_CHANNELS),

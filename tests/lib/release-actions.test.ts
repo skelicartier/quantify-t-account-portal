@@ -167,6 +167,30 @@ describe("publishing a release", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/releases");
   });
 
+  it("publishes a description written over two lines", async () => {
+    const result = await publishRelease(
+      INITIAL_RELEASE_ACTION_STATE,
+      publishForm({ description: "Charts draw twice as fast.\r\nGeopolitics data is new." }),
+    );
+
+    expect(result.status).toBe("success");
+    const [, manifest] = mocks.publishReleaseManifest.mock.calls[0]!;
+    expect(manifest).toMatchObject({
+      description: "Charts draw twice as fast.\nGeopolitics data is new.",
+    });
+  });
+
+  it("still refuses markup and other control characters in the description", async () => {
+    for (const description of ["Faster <b>charts</b>", "Faster\u0007charts", "Faster\u0000"]) {
+      const result = await publishRelease(
+        INITIAL_RELEASE_ACTION_STATE,
+        publishForm({ description }),
+      );
+      expect(result.status).toBe("error");
+    }
+    expect(mocks.publishReleaseManifest).not.toHaveBeenCalled();
+  });
+
   it("never sends a signature, whatever the form carried", async () => {
     const form = publishForm();
     form.set("signature", "deadbeef");

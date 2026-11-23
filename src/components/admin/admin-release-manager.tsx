@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card } from "@/components/ui/card";
@@ -69,9 +70,17 @@ function PublishForm({
   const [forceUpdate, setForceUpdate] = useState(false);
   const [floor, setFloor] = useState("");
   const mandatory = forceUpdate || floor.trim().length > 0;
+  // A refused publish keeps all twenty fields and the Require box as they were, so the
+  // box and the warning under it say what the next press sends. A publish clears both.
+  const form = useKeptForm(state, formAction, {
+    onSuccess: () => {
+      setForceUpdate(false);
+      setFloor("");
+    },
+  });
 
   return (
-    <form className="form" action={formAction}>
+    <form className="form" action={formAction} key={form.key} onSubmit={form.onSubmit}>
       <fieldset className="fieldset">
         <legend className="fieldset__legend">This build</legend>
         <div className="form-grid">

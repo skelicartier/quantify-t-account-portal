@@ -3,17 +3,20 @@ import userEvent from "@testing-library/user-event";
 
 import { AdminEmailManager } from "@/components/admin/admin-email-manager";
 import { AdminNotificationManager } from "@/components/admin/admin-notification-manager";
+import { AdminReleaseManager } from "@/components/admin/admin-release-manager";
 import { AdminStaffRoleForm } from "@/components/admin/admin-staff-role-form";
 import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
 import { AdminSupportReplyForm } from "@/components/admin/admin-support-reply-form";
 import { AdminUserAccessForm } from "@/components/admin/admin-user-access-form";
 import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
 import type { AccountApiAdminNotificationEmailQueue } from "@/lib/admin/account-api";
+import type { ReleaseCatalogue } from "@/lib/admin/release-api";
 import type { AdminStaffActionState } from "@/lib/admin/staff-input";
 import type { AdminSupportActionState } from "@/lib/admin/support-input";
 import type { AdminUserAccessState } from "@/lib/admin/user-access";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 import type { NotificationEmailActionState } from "@/lib/notifications/email-input";
+import type { ReleaseActionState } from "@/lib/releases/release-input";
 import { notificationDocument } from "../fixtures/notifications";
 
 /**
@@ -424,5 +427,91 @@ describe("Admin schedule fields labelled UTC", () => {
       starts_at: "2026-11-24T10:00:00.000Z",
       expires_at: "2026-11-24T20:30:00.000Z",
     });
+  });
+});
+
+describe("AdminReleaseManager publish form after a submit", () => {
+  const catalogue: ReleaseCatalogue = {
+    signingConfigured: true,
+    currentVersion: "1.3.0",
+    entries: [],
+    manifests: {},
+  };
+
+  it("keeps every field, and the Require box as it reads, when a publish is refused", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const publish = vi.fn(async (_state: ReleaseActionState, data: FormData) => {
+      submissions.push(data);
+      return {
+        status: "error" as const,
+        message: "Every platform URL needs its SHA-256 checksum.",
+      };
+    });
+
+    render(
+      <AdminReleaseManager
+        catalogue={catalogue}
+        publish={publish}
+        rollback={vi.fn()}
+        setDisabled={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByRole("textbox", { name: "Version" }), "1.4.0");
+    await user.type(screen.getByRole("textbox", { name: "Description" }), "Faster charts.");
+    await user.type(
+      screen.getByRole("textbox", { name: "Download page" }),
+      "https://www.quantifyterminal.com/download",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Windows installer" }),
+      "https://releases.example.test/qt-1.4.0.exe",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Windows installer SHA-256" }), "abc");
+    await user.click(screen.getByRole("checkbox", { name: /require this update/i }));
+    await user.type(screen.getByRole("textbox", { name: /type the version/i }), "1.4.0");
+    await user.click(screen.getByRole("button", { name: "Sign and publish" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/checksum/i);
+
+    expect(screen.getByRole("textbox", { name: "Version" })).toHaveValue("1.4.0");
+    expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue("Faster charts.");
+    expect(screen.getByRole("textbox", { name: "Windows installer SHA-256" })).toHaveValue("abc");
+    expect(screen.getByRole("checkbox", { name: /require this update/i })).toBeChecked();
+    expect(screen.getByText(/this release installs itself/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sign and publish" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    expect(submissions[1]?.get("force_update")).toBe("on");
+  });
+
+  it("clears the form and the Require box together after a publish", async () => {
+    const user = userEvent.setup();
+    const publish = vi.fn(async () => ({
+      status: "success" as const,
+      message: "1.4.0 published.",
+    }));
+
+    render(
+      <AdminReleaseManager
+        catalogue={catalogue}
+        publish={publish}
+        rollback={vi.fn()}
+        setDisabled={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByRole("textbox", { name: "Version" }), "1.4.0");
+    await user.type(screen.getByRole("textbox", { name: "Description" }), "Faster charts.");
+    await user.type(
+      screen.getByRole("textbox", { name: "Download page" }),
+      "https://www.quantifyterminal.com/download",
+    );
+    await user.click(screen.getByRole("checkbox", { name: /require this update/i }));
+    await user.type(screen.getByRole("textbox", { name: /type the version/i }), "1.4.0");
+    await user.click(screen.getByRole("button", { name: "Sign and publish" }));
+    expect(await screen.findByText("1.4.0 published.")).toBeInTheDocument();
+
+    expect(screen.getByRole("textbox", { name: "Version" })).toHaveValue("");
+    expect(screen.getByRole("checkbox", { name: /require this update/i })).not.toBeChecked();
+    expect(screen.queryByText(/this release installs itself/i)).not.toBeInTheDocument();
   });
 });
