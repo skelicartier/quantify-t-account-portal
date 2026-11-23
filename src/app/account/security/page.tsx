@@ -27,7 +27,10 @@ export default async function SecurityPage({
   const passkeys = await getCurrentPasskeys();
   const now = requestNow();
   const { notice } = await searchParams;
-  const noticeMessage = typeof notice === "string" ? NOTICES[notice] : undefined;
+  // Own keys only: `notice` comes from the URL, and an inherited name such as `__proto__`
+  // would otherwise hand the callout an object and take the page down.
+  const noticeMessage =
+    typeof notice === "string" && Object.hasOwn(NOTICES, notice) ? NOTICES[notice] : undefined;
 
   return (
     <>
