@@ -14,6 +14,7 @@ import { AccountBilling } from "@/components/account/account-billing";
 import { AccountSubscription } from "@/components/account/account-subscription";
 import { AccountAccessHeldError, getCurrentAccessHold } from "@/lib/dal/access";
 import { getBilling, getInvoices, getPublicPricing } from "@/lib/dal/billing";
+import { requireSatisfiedAssurance } from "@/lib/dal/assurance-guard";
 import { requireCurrentSubscription, type AccountSubscriptionView } from "@/lib/dal/subscription";
 import { requestNow } from "@/lib/request-time";
 
@@ -24,6 +25,9 @@ const TITLE = "Subscription";
 const TITLE_ID = "account-subscription-heading";
 
 export default async function AccountSubscriptionPage() {
+  // The passkey door comes before the hold: a client navigation renders this page without
+  // the account layout, so the layout's check does not run for it.
+  await requireSatisfiedAssurance();
   // A plan is part of the product. A held account has none to read yet, and says so.
   const hold = await getCurrentAccessHold();
   if (hold) return <AccessHoldPage title={TITLE} titleId={TITLE_ID} hold={hold} />;

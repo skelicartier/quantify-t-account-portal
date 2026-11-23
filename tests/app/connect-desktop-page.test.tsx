@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   cancelDesktopConnect: vi.fn(),
   logout: vi.fn(),
   getCurrentAccessHold: vi.fn(),
+  requireSatisfiedAssurance: vi.fn(),
   redirect: vi.fn((destination: string): never => {
     throw new Error(`NEXT_REDIRECT:${destination}`);
   }),
@@ -14,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/admin/access", () => ({
   getDesktopConnectIdentity: mocks.getDesktopConnectIdentity,
+}));
+vi.mock("@/lib/dal/assurance-guard", () => ({
+  requireSatisfiedAssurance: mocks.requireSatisfiedAssurance,
 }));
 vi.mock("@/lib/admin/account-api", async () => {
   const actual =
@@ -78,6 +82,22 @@ describe("ConnectDesktopPage", () => {
     });
     mocks.fetchAccountApiHandoff.mockResolvedValue(pending);
     mocks.getCurrentAccessHold.mockResolvedValue(null);
+    mocks.requireSatisfiedAssurance.mockResolvedValue({ challengeRequired: false });
+  });
+
+  it("sends a session that owes its passkey to the passkey door before showing the request", async () => {
+    // A password alone must not be able to sign a desktop app in to an account that has a
+    // passkey: the door is asked first, with this request as the way back.
+    mocks.requireSatisfiedAssurance.mockImplementationOnce(async (nextPath: string) =>
+      mocks.redirect(`/passkey?next=${encodeURIComponent(nextPath)}`),
+    );
+
+    await expect(page({ handoff: HANDOFF })).rejects.toThrow(
+      `NEXT_REDIRECT:/passkey?next=${encodeURIComponent(PATH)}`,
+    );
+    expect(mocks.requireSatisfiedAssurance).toHaveBeenCalledWith(PATH);
+    expect(mocks.fetchAccountApiHandoff).not.toHaveBeenCalled();
+    expect(mocks.connectDesktop).not.toHaveBeenCalled();
   });
 
   it("takes the status from me when it carries one, without another read", async () => {

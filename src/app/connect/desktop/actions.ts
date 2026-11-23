@@ -16,6 +16,7 @@ import {
   parseDesktopConnectParams,
   type DesktopConnectActionState,
 } from "@/lib/auth/desktop-connect";
+import { passkeyChallengePath, requireMutationAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -45,9 +46,15 @@ type Decision = "approve" | "deny";
 
 /**
  * Answers the waiting app's request on the Account API. A missing or ended console
- * session goes back through sign-in and returns here; every other failure is reported in
- * place so the visitor can retry. Nothing is ever redirected to the app: it learns the
+ * session goes back through sign-in and returns here, and a session that still owes its
+ * passkey goes through the passkey door and returns here; every other failure is reported
+ * in place so the visitor can retry. Nothing is ever redirected to the app: it learns the
  * outcome by polling.
+ *
+ * Approving is asked the same question as every account write, because it signs a
+ * computer in as this account: the Account API approves on any session today, so this is
+ * the only place a password alone is stopped from doing it. Cancelling signs nothing in
+ * and is left open.
  */
 async function decide(formData: FormData, decision: Decision): Promise<DesktopConnectActionState> {
   const handoff = parseDesktopConnectParams(formData);
@@ -56,17 +63,24 @@ async function decide(formData: FormData, decision: Decision): Promise<DesktopCo
 
   let result: AccountApiHandoff | null = null;
   let signedOut = false;
+  let owesPasskey = false;
   try {
     const azure = await createServerAzureClient();
     const accessToken = azure.getAccessToken()?.trim();
+    const options = { idempotencyKey: randomUUID() };
     if (!accessToken) {
       signedOut = true;
+    } else if (decision === "deny") {
+      result = await denyAccountApiHandoff(accessToken, handoff.handoff, options);
     } else {
-      const options = { idempotencyKey: randomUUID() };
-      result =
-        decision === "approve"
-          ? await approveAccountApiHandoff(accessToken, handoff.handoff, options)
-          : await denyAccountApiHandoff(accessToken, handoff.handoff, options);
+      const assurance = (await requireMutationAssurance()).decision;
+      if (assurance === "challenge-required") {
+        owesPasskey = true;
+      } else if (assurance !== "satisfied") {
+        return SERVICE_STATE;
+      } else {
+        result = await approveAccountApiHandoff(accessToken, handoff.handoff, options);
+      }
     }
   } catch (error) {
     // Access is by application: approving a desktop sign-in calls the service's admission
@@ -88,6 +102,8 @@ async function decide(formData: FormData, decision: Decision): Promise<DesktopCo
     }
   }
 
+  // Outside the try: `redirect` signals by throwing, and the catch above would swallow it.
+  if (owesPasskey) redirect(passkeyChallengePath(nextPath));
   if (signedOut || result === null) redirect(loginPathForDesktopConnect(nextPath));
   if (decision === "approve") {
     return { status: "connected", message: null, userCode: result.user_code };

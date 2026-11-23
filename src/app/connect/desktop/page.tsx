@@ -25,6 +25,7 @@ import {
   parseDesktopConnectParams,
 } from "@/lib/auth/desktop-connect";
 import { getCurrentAccessHold } from "@/lib/dal/access";
+import { requireSatisfiedAssurance } from "@/lib/dal/assurance-guard";
 import { requestNow } from "@/lib/request-time";
 
 export const metadata: Metadata = {
@@ -90,6 +91,10 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
 
   const nextPath = desktopConnectPath(handoff);
   const { accessToken, me } = await getDesktopConnectIdentity(nextPath);
+  // Approving signs a computer in as this account, so a session that still owes its
+  // passkey goes through the passkey door first, like every account page, and comes back
+  // to this same request. No layout covers this page, so it asks for itself.
+  await requireSatisfiedAssurance(nextPath);
 
   let request: AccountApiHandoff | null = null;
   let unavailable = false;

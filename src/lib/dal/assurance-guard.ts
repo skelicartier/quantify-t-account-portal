@@ -172,13 +172,27 @@ export const getCurrentPasskeys = cache(async (): Promise<CurrentPasskeys | null
 });
 
 /**
+ * The passkey door, carrying the page to return to once the passkey is proved. The door
+ * sanitises `next` itself, so a value that is not one of the console's own pages lands on
+ * the account overview instead.
+ */
+export function passkeyChallengePath(nextPath?: string | null): string {
+  return nextPath
+    ? `${PASSKEY_CHALLENGE_PATH}?next=${encodeURIComponent(nextPath)}`
+    : PASSKEY_CHALLENGE_PATH;
+}
+
+/**
  * Refuse a protected route when this session still owes its passkey. Without this,
  * adding a passkey would be decoration: the session the password step created would
  * keep serving every authenticated page.
+ *
+ * `nextPath` is the page the session was on, for a page that has to survive the hop
+ * through the door (the desktop sign-in request would otherwise be lost).
  */
-export async function requireSatisfiedAssurance(): Promise<AssuranceState> {
+export async function requireSatisfiedAssurance(nextPath?: string): Promise<AssuranceState> {
   const assurance = await getCurrentAssurance();
-  if (assurance.challengeRequired) redirect(PASSKEY_CHALLENGE_PATH);
+  if (assurance.challengeRequired) redirect(passkeyChallengePath(nextPath));
   return assurance;
 }
 

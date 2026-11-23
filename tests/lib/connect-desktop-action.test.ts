@@ -2,6 +2,7 @@ const mocks = vi.hoisted(() => ({
   createServerAzureClient: vi.fn(),
   approveAccountApiHandoff: vi.fn(),
   denyAccountApiHandoff: vi.fn(),
+  requireMutationAssurance: vi.fn(),
   redirect: vi.fn((destination: string): never => {
     throw new Error(`NEXT_REDIRECT:${destination}`);
   }),
@@ -10,6 +11,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createServerAzureClient: mocks.createServerAzureClient,
 }));
+vi.mock("@/lib/dal/assurance-guard", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/dal/assurance-guard")>(
+    "@/lib/dal/assurance-guard",
+  );
+  return { ...actual, requireMutationAssurance: mocks.requireMutationAssurance };
+});
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/admin/account-api", async () => {
   const actual =
@@ -56,6 +63,41 @@ describe("connectDesktop", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.createServerAzureClient.mockResolvedValue({ getAccessToken: () => "console-token" });
+    mocks.requireMutationAssurance.mockResolvedValue({ decision: "satisfied" });
+  });
+
+  it("never approves for a session that owes its passkey, and sends it to the door and back", async () => {
+    mocks.requireMutationAssurance.mockResolvedValue({ decision: "challenge-required" });
+    mocks.approveAccountApiHandoff.mockResolvedValue(approved);
+
+    await expect(connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm())).rejects.toThrow(
+      `NEXT_REDIRECT:/passkey?next=${encodeURIComponent(PATH)}`,
+    );
+    expect(mocks.approveAccountApiHandoff).not.toHaveBeenCalled();
+  });
+
+  it("never approves when what the session owes could not be read", async () => {
+    mocks.requireMutationAssurance.mockResolvedValue({ decision: "unavailable" });
+    mocks.approveAccountApiHandoff.mockResolvedValue(approved);
+
+    const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
+
+    expect(result).toEqual({
+      status: "error",
+      message: "The connection could not be completed. Please try again.",
+    });
+    expect(mocks.approveAccountApiHandoff).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("still lets a session that owes its passkey cancel a request, which signs nothing in", async () => {
+    mocks.requireMutationAssurance.mockResolvedValue({ decision: "challenge-required" });
+    mocks.denyAccountApiHandoff.mockResolvedValue({ ...approved, status: "denied" });
+
+    const result = await cancelDesktopConnect(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
+
+    expect(result).toEqual({ status: "cancelled", message: null });
+    expect(mocks.denyAccountApiHandoff).toHaveBeenCalled();
   });
 
   it("approves the request on the Account API and reports the code, never redirecting", async () => {

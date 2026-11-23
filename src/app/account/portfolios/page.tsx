@@ -11,12 +11,16 @@ import { PortfolioAccounts } from "@/components/account/portfolio-accounts";
 import { PageHeader } from "@/components/shell/page-header";
 import { Callout } from "@/components/ui/callout";
 import { getCurrentAccessHold } from "@/lib/dal/access";
+import { requireSatisfiedAssurance } from "@/lib/dal/assurance-guard";
 import { getPortfolios } from "@/lib/dal/portfolios";
 
 export const metadata: Metadata = { title: "Portfolios" };
 export const dynamic = "force-dynamic";
 
 export default async function PortfoliosPage() {
+  // The passkey door is asked here, not only in the account layout: a client navigation
+  // renders this page without the layout, and the layout's check does not run for it.
+  await requireSatisfiedAssurance();
   const hold = await getCurrentAccessHold();
   if (hold) return <AccessHoldPage title="Portfolios" titleId="portfolios-heading" hold={hold} />;
 

@@ -18,17 +18,18 @@ import {
   EMPTY_PORTFOLIO_FIELD_ERRORS,
   type PortfolioActionState,
 } from "@/lib/account/portfolio-input";
+import { requireMutationAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
 /**
  * Opening, renaming, re-defaulting and closing a portfolio.
  *
- * These are lower-consequence than the broker actions beside them — a portfolio holds no
- * credential and none of this can place an order — so they are same-origin gated but not
- * AAL2 gated. Asking for an authenticator code to rename a book would train people to
- * produce one for something that does not warrant it, which is how the prompt stops being a
- * signal on the writes that do.
+ * Same-origin gated, and refused for a session that still owes its passkey, like every
+ * other account write. Nothing extra is asked of a session that has proved it (or of an
+ * account with no passkey): the passkey is asked once, at the door, not per rename. Without
+ * the check, a session that every page sends to the passkey door could still post these
+ * actions directly.
  *
  * Every refusal the service makes is surfaced verbatim. They are the interesting ones here
  * ("still holds positions or history", "an account keeps at least one portfolio") and they
@@ -53,6 +54,13 @@ const ok = (message: string): PortfolioActionState => ({
 /** The gate, in one place so a fifth action cannot be written without it. */
 async function authorize(): Promise<{ accessToken: string } | PortfolioActionState> {
   await requireSameOriginServerAction();
+  const { decision } = await requireMutationAssurance();
+  if (decision === "challenge-required") {
+    return failure("Confirm with your passkey before changing your portfolios.");
+  }
+  if (decision !== "satisfied") {
+    return failure("Portfolios are temporarily unavailable. Please try again.");
+  }
   const azure = await createServerAzureClient();
   const accessToken = azure.getAccessToken();
   if (!accessToken) return failure("Sign in again to manage your portfolios.");

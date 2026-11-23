@@ -19,6 +19,10 @@ vi.mock("@/lib/dal/access", async () => {
   return { ...actual, getCurrentAccessHold: mocks.getCurrentAccessHold };
 });
 vi.mock("@/lib/dal/account", () => ({ getCurrentAccount: vi.fn() }));
+// A session that owes nothing: the passkey door is tested in passkey-door-pages.test.tsx.
+vi.mock("@/lib/dal/assurance-guard", () => ({
+  requireSatisfiedAssurance: vi.fn(async () => ({ challengeRequired: false })),
+}));
 vi.mock("@/lib/dal/brokers", () => ({ getBrokerConnections: mocks.getBrokerConnections }));
 vi.mock("@/lib/dal/portfolios", () => ({ getPortfolios: mocks.getPortfolios }));
 vi.mock("@/lib/dal/overnight", () => ({

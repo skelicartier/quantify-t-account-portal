@@ -7,6 +7,7 @@ import {
   type OvernightTab,
 } from "@/components/account/account-overnight";
 import { getCurrentAccessHold } from "@/lib/dal/access";
+import { requireSatisfiedAssurance } from "@/lib/dal/assurance-guard";
 import { getOvernightBrief, getOvernightMornings } from "@/lib/dal/overnight";
 import { requestNow } from "@/lib/request-time";
 
@@ -20,6 +21,9 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 export default async function OvernightPage({ searchParams }: { searchParams: SearchParams }) {
+  // The passkey door is asked here, not only in the account layout: a client navigation
+  // renders this page without the layout, and the layout's check does not run for it.
+  await requireSatisfiedAssurance();
   const params = await searchParams;
   const requestedTab = first(params.tab);
   const tab: OvernightTab = OVERNIGHT_TABS.some((entry) => entry.key === requestedTab)

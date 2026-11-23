@@ -67,6 +67,7 @@ import {
   getCurrentAssurance,
   getCurrentPasskeys,
   requireMutationAssurance,
+  requireSatisfiedAssurance,
 } from "@/lib/dal/assurance-guard";
 
 function profileRow() {
@@ -191,6 +192,18 @@ describe("assurance enforcement on protected routes", () => {
 
     await expect(guard()).rejects.toThrowError("NEXT_REDIRECT:/passkey");
     expect(mocks.heartbeatCurrentAccountApiSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page a session was on when it sends it to the passkey door", async () => {
+    installClient();
+    mocks.fetchAccountApiPasskeys.mockResolvedValue(
+      passkeysAnswer({ enrolled: true, passkeys: 1, verified: false }),
+    );
+    const connectPath = "/connect/desktop?handoff=c2VjcmV0LWhhbmRvZmYtaWQtZnJvbS10aGUtYXBw";
+
+    await expect(requireSatisfiedAssurance(connectPath)).rejects.toThrowError(
+      `NEXT_REDIRECT:/passkey?next=${encodeURIComponent(connectPath)}`,
+    );
   });
 
   it("serves the account again once the session has proved the passkey", async () => {
@@ -325,7 +338,9 @@ describe("what the service's answer means", () => {
     installClient({ accessToken: null });
     mocks.cookieValues.set("qt-refresh", "refresh-token");
     mocks.refreshSession.mockResolvedValue({ access_token: "renewed-token" });
-    mocks.fetchAccountApiPasskeys.mockResolvedValue(passkeysAnswer({ enrolled: true, passkeys: 1 }));
+    mocks.fetchAccountApiPasskeys.mockResolvedValue(
+      passkeysAnswer({ enrolled: true, passkeys: 1 }),
+    );
 
     await expect(getCurrentAssurance()).resolves.toMatchObject({ challengeRequired: true });
     expect(mocks.refreshSession).toHaveBeenCalledWith(null, "refresh-token");
@@ -360,7 +375,9 @@ describe("assurance enforcement on mutations", () => {
 
   it("refuses a mutation from a session that owes its passkey", async () => {
     installClient();
-    mocks.fetchAccountApiPasskeys.mockResolvedValue(passkeysAnswer({ enrolled: true, passkeys: 1 }));
+    mocks.fetchAccountApiPasskeys.mockResolvedValue(
+      passkeysAnswer({ enrolled: true, passkeys: 1 }),
+    );
 
     await expect(requireMutationAssurance()).resolves.toMatchObject({
       decision: "challenge-required",
