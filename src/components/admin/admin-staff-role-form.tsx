@@ -43,7 +43,7 @@ export function AdminStaffRoleForm({ action }: AdminStaffRoleFormProps) {
   // A refusal keeps the id, the reason and the role exactly as they were, so what the
   // button says is what the next press sends; a success clears the form and the role
   // together.
-  const form = useKeptForm(state, submit, () => setRole("support"));
+  const form = useKeptForm(state, submit, { onSuccess: () => setRole("support") });
 
   return (
     <form className="stack" action={submit} key={form.key} onSubmit={form.onSubmit}>

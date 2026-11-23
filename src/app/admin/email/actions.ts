@@ -30,14 +30,34 @@ const failure = (message: string): NotificationEmailActionState => ({
   message,
 });
 
+const COMPOSE_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+/**
+ * The composer's key for this draft, made once in the browser and sent with every attempt
+ * at it. Used as the idempotency key, so a retry of a draft the service already queued is
+ * answered from that first attempt instead of queueing it again. Absent from a form sent
+ * before the page hydrated, which then gets a key of its own; anything else is refused.
+ */
+function composeKey(formData: FormData): string | null | undefined {
+  const values = formData.getAll("composeKey");
+  if (values.length === 0) return undefined;
+  const value = values[0];
+  if (values.length > 1 || typeof value !== "string" || !COMPOSE_KEY_PATTERN.test(value)) {
+    return null;
+  }
+  return value;
+}
+
 export async function enqueueAdminEmail(
   _previous: NotificationEmailActionState,
   formData: FormData,
 ): Promise<NotificationEmailActionState> {
   const revision = notificationEmailRevisionSchema.safeParse(formData.get("revision"));
   const raw = formData.get("email");
+  const key = composeKey(formData);
   if (
     !revision.success ||
+    key === null ||
     typeof raw !== "string" ||
     Buffer.byteLength(raw, "utf8") > NOTIFICATION_EMAIL_QUEUE_BODY_BYTE_LIMIT ||
     formData.getAll("revision").length !== 1 ||
@@ -75,7 +95,7 @@ export async function enqueueAdminEmail(
     await enqueueAccountApiAdminNotificationEmail(
       accessToken,
       { ...parsed.data, expected_revision: revision.data },
-      { idempotencyKey: `portal-${randomUUID()}` },
+      { idempotencyKey: `portal-email-${key ?? randomUUID()}` },
     );
     revalidatePath("/admin/email");
     return { status: "success", message: "Email queued." };

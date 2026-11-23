@@ -1,15 +1,18 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { AdminEmailManager } from "@/components/admin/admin-email-manager";
 import { AdminStaffRoleForm } from "@/components/admin/admin-staff-role-form";
 import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
 import { AdminSupportReplyForm } from "@/components/admin/admin-support-reply-form";
 import { AdminUserAccessForm } from "@/components/admin/admin-user-access-form";
 import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
+import type { AccountApiAdminNotificationEmailQueue } from "@/lib/admin/account-api";
 import type { AdminStaffActionState } from "@/lib/admin/staff-input";
 import type { AdminSupportActionState } from "@/lib/admin/support-input";
 import type { AdminUserAccessState } from "@/lib/admin/user-access";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
+import type { NotificationEmailActionState } from "@/lib/notifications/email-input";
 
 /**
  * React 19 calls `form.reset()` after every function action, on a refusal as much as on a
@@ -280,5 +283,75 @@ describe("AdminSupportManageForm across a live refresh", () => {
     await waitFor(() => expect(submissions).toHaveLength(1));
     expect(submissions[0]?.has("assigneeId")).toBe(true);
     expect(submissions[0]?.get("assigneeId")).toBe("");
+  });
+});
+
+describe("AdminEmailManager after a submit", () => {
+  const queue: AccountApiAdminNotificationEmailQueue = {
+    ok: true,
+    correlation_id: "qt-email-queue",
+    revision: "email-queue-revision-123456",
+    generated_at: "2026-09-05T01:00:00Z",
+    quota: { daily_limit: 25, queued_24h: 0, queue_limit: 500 },
+    jobs: [],
+  };
+
+  async function compose(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole("textbox", { name: "Subject" }), "Scheduled maintenance");
+    await user.type(screen.getByRole("textbox", { name: "Body" }), "Tonight from 22:00 UTC.");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Recipients" }), "active");
+  }
+
+  it("clears the composer once the email is queued, so a second press cannot send it again", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: NotificationEmailActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "success" as const, message: "Email queued." };
+    });
+
+    render(<AdminEmailManager queue={queue} action={action} />);
+    await compose(user);
+    await user.click(screen.getByRole("button", { name: "Queue email" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Email queued.");
+
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Body" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Recipients" })).toHaveValue("all");
+
+    // The next email is a new compose, with a key of its own.
+    await compose(user);
+    await user.click(screen.getByRole("button", { name: "Queue email" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    const first = submissions[0]?.get("composeKey");
+    const second = submissions[1]?.get("composeKey");
+    expect(first).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(second).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(second).not.toBe(first);
+  });
+
+  it("keeps the draft, its recipients and its key after a refusal", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: NotificationEmailActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "error" as const, message: "Email could not be queued." };
+    });
+
+    render(<AdminEmailManager queue={queue} action={action} />);
+    await compose(user);
+    await user.click(screen.getByRole("button", { name: "Queue email" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Scheduled maintenance");
+    expect(screen.getByRole("combobox", { name: "Recipients" })).toHaveValue("active");
+    await user.click(screen.getByRole("button", { name: "Queue email" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    // A retry of the same draft is the same request, so the service can answer it once.
+    expect(submissions[1]?.get("composeKey")).toBe(submissions[0]?.get("composeKey"));
+    expect(JSON.parse(String(submissions[1]?.get("email")))).toMatchObject({
+      subject: "Scheduled maintenance",
+      target: { mode: "active" },
+    });
   });
 });

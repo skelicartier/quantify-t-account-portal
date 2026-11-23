@@ -425,3 +425,27 @@ it("records receipts using only the current bearer identity", async () => {
   expect((await acknowledgeNotification(INITIAL_NOTIFICATION_STATE, data)).status).toBe("error");
   expect(mocks.recordAccountApiNotificationReceipt).toHaveBeenCalledTimes(1);
 });
+
+it("uses the composer's own key, so a retried draft is one email rather than two", async () => {
+  const data = emailForm();
+  data.set("composeKey", "0f5c2a8e-3b1d-4c6f-9a7e-5d2b8c4f1a63");
+
+  expect((await enqueueAdminEmail(INITIAL_NOTIFICATION_STATE, data)).status).toBe("success");
+  expect(mocks.enqueueAccountApiAdminNotificationEmail).toHaveBeenCalledWith(
+    "server-token",
+    expect.anything(),
+    { idempotencyKey: "portal-email-0f5c2a8e-3b1d-4c6f-9a7e-5d2b8c4f1a63" },
+  );
+});
+
+it("refuses a compose key that is not one the composer makes", async () => {
+  const data = emailForm();
+  data.set("composeKey", "../../not-a-key");
+  expect((await enqueueAdminEmail(INITIAL_NOTIFICATION_STATE, data)).status).toBe("error");
+
+  const repeated = emailForm();
+  repeated.append("composeKey", "0f5c2a8e-3b1d-4c6f-9a7e-5d2b8c4f1a63");
+  repeated.append("composeKey", "1a6d3b9f-4c2e-4d7a-8b8f-6e3c9d5a2b74");
+  expect((await enqueueAdminEmail(INITIAL_NOTIFICATION_STATE, repeated)).status).toBe("error");
+  expect(mocks.enqueueAccountApiAdminNotificationEmail).not.toHaveBeenCalled();
+});

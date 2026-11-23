@@ -4,6 +4,7 @@ import { Send } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { RecipientPicker, type RecipientAccount } from "@/components/admin/recipient-picker";
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
@@ -87,6 +88,25 @@ export function AdminEmailManager({ queue, action, now }: Props) {
   const [accounts, setAccounts] = useState<RecipientAccount[]>([]);
   const [emails, setEmails] = useState("");
   const [state, formAction, pending] = useActionState(action, INITIAL_NOTIFICATION_EMAIL_STATE);
+  // One key per compose. Made when the draft is first sent and kept across a refusal, so
+  // a retry of the same draft is the same request and the service answers it once; a new
+  // one is made after the email is queued, when the composer has been cleared for the next.
+  const [composeKey, setComposeKey] = useState<string | null>(null);
+  // A queued email clears the composer. Left filled, it read as not sent, and a second
+  // press queued the same broadcast to every account again.
+  const form = useKeptForm(state, formAction, {
+    onSuccess: () => {
+      setEmail(blank);
+      setAccounts([]);
+      setEmails("");
+      setComposeKey(null);
+    },
+    prepare: (formData) => {
+      const key = composeKey ?? crypto.randomUUID();
+      if (key !== composeKey) setComposeKey(key);
+      formData.set("composeKey", key);
+    },
+  });
   const selectors = (value: string) => [...new Set(value.split(/[\s,;]+/u).filter(Boolean))];
   const set = <K extends keyof NotificationEmailInput>(key: K, value: NotificationEmailInput[K]) =>
     setEmail((current) => ({ ...current, [key]: value }));
@@ -110,7 +130,7 @@ export function AdminEmailManager({ queue, action, now }: Props) {
         eyebrow="New email"
         description="Plain text only. Links must use HTTPS."
       >
-        <form action={formAction} className="form">
+        <form action={formAction} key={form.key} onSubmit={form.onSubmit} className="form">
           <input type="hidden" name="revision" value={queue.revision} />
           <input type="hidden" name="email" value={JSON.stringify(payload)} />
           <fieldset className="fieldset" disabled={pending || quotaFull}>

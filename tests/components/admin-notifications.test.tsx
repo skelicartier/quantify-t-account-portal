@@ -243,6 +243,35 @@ it("picks email recipients from the directory search instead of raw account ids"
   expect(JSON.parse(String(data[1].get("email")))).toMatchObject({
     target: { mode: "selected", user_ids: ["9d3f5b71-4c6e-4a8b-9c0d-1e3f5a7b9c33"], emails: [] },
   });
+  // A queued email clears the composer, picked recipients included.
+  expect(await screen.findByRole("status")).toHaveTextContent("Email queued.");
+  expect(screen.queryByRole("list", { name: "Selected accounts" })).not.toBeInTheDocument();
+});
+
+it("takes a picked recipient off the list again", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      jsonResponse({
+        accounts: [
+          {
+            id: "9d3f5b71-4c6e-4a8b-9c0d-1e3f5a7b9c33",
+            email: "priya@example.test",
+            name: "Priya Natarajan",
+            active: true,
+          },
+        ],
+        has_more: false,
+      }),
+    ),
+  );
+  render(<AdminEmailManager queue={emailQueue} action={vi.fn()} />);
+
+  await user.selectOptions(screen.getByRole("combobox", { name: "Recipients" }), "selected");
+  await user.type(screen.getByRole("searchbox", { name: "Accounts" }), "pri");
+  await user.click(await screen.findByRole("button", { name: /Priya Natarajan/u }));
+  expect(screen.getByRole("list", { name: "Selected accounts" })).toBeInTheDocument();
 
   await user.click(
     screen.getByRole("button", { name: "Remove Priya Natarajan (priya@example.test)" }),

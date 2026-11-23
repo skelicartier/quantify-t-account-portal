@@ -30,12 +30,17 @@ type KeptForm = {
  * during render (against the previous state, not in an effect, so a second success clears
  * again), changes `key` so the form remounts with its fields at their defaults, and calls
  * `onSuccess` so the state that mirrors a field can go back at the same moment.
+ * `prepare` may add to what is sent, just before it goes.
  */
 export function useKeptForm<State extends { status: string }>(
   state: State,
   dispatch: (formData: FormData) => void,
-  onSuccess?: (state: State) => void,
+  options: {
+    onSuccess?: (state: State) => void;
+    prepare?: (formData: FormData) => void;
+  } = {},
 ): KeptForm {
+  const { onSuccess, prepare } = options;
   const [seen, setSeen] = useState(state);
   const [generation, setGeneration] = useState(0);
   if (seen !== state) {
@@ -52,6 +57,7 @@ export function useKeptForm<State extends { status: string }>(
       event.preventDefault();
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
       const formData = new FormData(event.currentTarget, submitter);
+      prepare?.(formData);
       startTransition(() => dispatch(formData));
     },
   };
