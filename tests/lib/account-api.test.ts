@@ -276,6 +276,37 @@ describe("Account API client", () => {
     });
   });
 
+  it.each(["first%last@example.com", "a!b@example.com", "user@münchen.de"])(
+    "reads /me for an account whose own address %s is valid but unusual",
+    async (email) => {
+      const fetcher = vi.fn<TestFetcher>(async () =>
+        jsonResponse({ ...mePayload, user: { ...mePayload.user, email } }),
+      );
+
+      const result = await fetchAccountApiMe("bearer-token", {
+        environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+        fetcher,
+      });
+
+      expect(result.user.email).toBe(email);
+    },
+  );
+
+  it("still refuses a /me whose address is not an address at all", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({ ...mePayload, user: { ...mePayload.user, email: "no-at-sign" } }),
+    );
+
+    await expect(
+      fetchAccountApiMe("bearer-token", {
+        environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+        fetcher,
+      }),
+    ).rejects.toBeInstanceOf(AccountApiUnavailableError);
+    consoleError.mockRestore();
+  });
+
   it("reads and mutates account lifecycle state with endpoint-only export downloads", async () => {
     const exportPayload = {
       ok: true,

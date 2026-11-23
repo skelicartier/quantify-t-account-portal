@@ -255,7 +255,14 @@ export const accountApiMeSchema = z.object({
   correlation_id: correlationSchema,
   user: z.object({
     user_id: z.guid(),
-    email: z.string().email().max(254),
+    // The caller's own address, read for display. Not `.email()`: zod's pattern refuses
+    // valid addresses the service accepts (`first%last@…`, an IDN domain), and an account
+    // created through an older client with one could then never read its own `me`.
+    email: z
+      .string()
+      .min(3)
+      .max(254)
+      .refine((value) => value.includes("@")),
     is_active: z.boolean(),
     // Access is by application: pending, approved or declined, read from the database the
     // way the access gate reads it. Optional so a console ahead of the service still reads
