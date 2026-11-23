@@ -7,7 +7,6 @@ import { registerCurrentAccountApiSession } from "@/lib/account/session-lifecycl
 import {
   isCredentialRejection,
   parseLoginFormData,
-  sanitizeNextPath,
   type LoginActionState,
   type LoginChallengeActionState,
 } from "@/lib/auth/login";
@@ -43,12 +42,6 @@ function rateLimitedState(seconds: number): LoginActionState {
     fieldErrors: { email: [], password: [], challenge: [] },
   };
 }
-
-const CHALLENGE_REJECTED: LoginChallengeActionState = {
-  status: "error",
-  message: "That code is not valid. Try the current code from your authenticator app.",
-  fieldErrors: { code: [] },
-};
 
 const CHALLENGE_SERVICE_ERROR: LoginChallengeActionState = {
   status: "error",
@@ -101,40 +94,25 @@ export async function login(
 }
 
 /**
- * Source-locked Azure MFA completion placeholder. The form parser is kept strict,
- * but no provider or database challenge is attempted until the staged Azure MFA
- * contract exists.
+ * Source-locked code step of a sign-in. The form parser is kept strict, but there is no
+ * code to check against until the service has one, and `login` never asks for this step.
+ * So it fails closed: every code is refused and nothing is redirected. It used to mark
+ * the factor verified and redirect on any six digits, which the moment a sign-in started
+ * asking for a code would have let every code through.
  */
 export async function verifyLoginChallenge(
   _previousState: LoginChallengeActionState,
   formData: FormData,
 ): Promise<LoginChallengeActionState> {
   const submitted = parseTotpCodeOnlyFormData(formData);
-  const nextPath = sanitizeNextPath(formData.get("next"));
   if (!submitted.success) {
     return { status: "error", message: null, fieldErrors: { code: submitted.fieldErrors.code } };
   }
 
-  // Resolved inside the try, acted on outside it: `redirect` signals by throwing, so
-  // it must never run where a catch would turn a completed sign-in into an error.
-  let verifiedFactor = false;
-  const rejectedByEveryFactor = false;
-  const unreachableFactor = false;
-
   try {
     await requireSameOriginServerAction();
-    // Azure SQL MFA support is intentionally source-locked for a later authorized slice.
-    verifiedFactor = true;
   } catch {
     return CHALLENGE_SERVICE_ERROR;
   }
-
-  if (!verifiedFactor) {
-    return rejectedByEveryFactor && !unreachableFactor
-      ? CHALLENGE_REJECTED
-      : CHALLENGE_SERVICE_ERROR;
-  }
-
-  revalidatePath("/", "layout");
-  redirect(nextPath);
+  return CHALLENGE_SERVICE_ERROR;
 }

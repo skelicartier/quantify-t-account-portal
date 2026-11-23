@@ -100,22 +100,27 @@ describe("Azure login", () => {
 });
 
 describe("source-locked login challenge verification", () => {
-  it("validates the code, keeps same-origin protection, and redirects to an account path", async () => {
-    await expect(
-      verifyLoginChallenge(INITIAL_LOGIN_CHALLENGE_STATE, challengeForm()),
-    ).rejects.toThrowError("NEXT_REDIRECT:/account/security");
+  // There is no code to check against yet, so this step used to accept every code and
+  // redirect as if it had been verified. It refuses every code instead, until a real
+  // verifier exists: a sign-in that asked for a code must never pass on any six digits.
+  it("refuses a well-formed code, keeps same-origin protection, and never redirects", async () => {
+    const state = await verifyLoginChallenge(INITIAL_LOGIN_CHALLENGE_STATE, challengeForm());
 
+    expect(state.status).toBe("error");
+    expect(state.message).toMatch(/temporarily unavailable/u);
     expect(mocks.requireSameOriginServerAction).toHaveBeenCalledOnce();
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("sanitizes a hostile challenge destination before redirecting", async () => {
-    await expect(
-      verifyLoginChallenge(
-        INITIAL_LOGIN_CHALLENGE_STATE,
-        challengeForm("123456", "https://evil.test/"),
-      ),
-    ).rejects.toThrowError("NEXT_REDIRECT:/account");
+  it("refuses whatever destination the form names", async () => {
+    const state = await verifyLoginChallenge(
+      INITIAL_LOGIN_CHALLENGE_STATE,
+      challengeForm("123456", "https://evil.test/"),
+    );
+
+    expect(state.status).toBe("error");
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it("rejects malformed codes before any origin or provider work", async () => {
