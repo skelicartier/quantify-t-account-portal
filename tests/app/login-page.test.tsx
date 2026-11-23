@@ -98,4 +98,20 @@ describe("LoginPage", () => {
       LoginPage({ searchParams: Promise.resolve({ plan: "terminal-pro" }) }),
     ).rejects.toThrow("NEXT_REDIRECT:/account/welcome?plan=terminal-pro");
   });
+
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
+    "draws no notice for ?notice=%s, a name every object has but no notice does",
+    async (notice) => {
+      render(await LoginPage({ searchParams: Promise.resolve({ notice }) }));
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(document.querySelector(".callout")).toBeNull();
+    },
+  );
+
+  it("still draws a notice the page knows", async () => {
+    render(await LoginPage({ searchParams: Promise.resolve({ notice: "email-confirmed" }) }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Your email address is confirmed.");
+  });
 });

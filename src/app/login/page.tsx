@@ -75,7 +75,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const parameters = await searchParams;
   const requestedPath = first(parameters.next);
   const noticeKey = first(parameters.notice);
-  const notice = noticeKey ? NOTICES[noticeKey] : undefined;
+  // Own keys only: `constructor`, `__proto__` and the like are on every object literal and
+  // would draw an empty notice.
+  const notice = noticeKey && Object.hasOwn(NOTICES, noticeKey) ? NOTICES[noticeKey] : undefined;
   // The plan chosen on the website, checked against the allow-lists; anything else is dropped.
   const requestedIntent = planIntentFromSearchParams(parameters);
   // Where a successful sign-in lands: a page the visitor was headed for, else the chosen
