@@ -742,6 +742,24 @@ describe("preflight audit", () => {
       },
       "serverActionsRequireSameOrigin",
     ],
+    [
+      "a Server Action whose same-file gate never checks the origin",
+      {
+        serverActions: {
+          ...TASK7_LIFECYCLE_SOURCES.serverActions,
+          "src/app/account/brokers/actions.ts": `
+            async function authorize() {
+              return { accessToken: "token" };
+            }
+            export async function connectBroker() {
+              const gate = await authorize();
+              await mutate(gate);
+            }
+          `,
+        },
+      },
+      "serverActionsRequireSameOrigin",
+    ],
   ])("rejects %s", (_label, overrides, relationship) => {
     const evidence = analyzePortalAuthLifecycle({
       ...TASK7_LIFECYCLE_SOURCES,
@@ -749,6 +767,29 @@ describe("preflight audit", () => {
     });
 
     expect(evidence?.[relationship as keyof typeof evidence]).toBe(false);
+  });
+
+  it("accepts a Server Action gated by a same-file helper that checks the origin", () => {
+    // The brokers, portfolios, passkey and releases actions share one gate per file; a rule
+    // that needed the call in every exported body could not list them, so it left them out.
+    const evidence = analyzePortalAuthLifecycle({
+      ...TASK7_LIFECYCLE_SOURCES,
+      serverActions: {
+        ...TASK7_LIFECYCLE_SOURCES.serverActions,
+        "src/app/account/brokers/actions.ts": `
+          async function authorize() {
+            await requireSameOriginServerAction();
+            return { accessToken: "token" };
+          }
+          export async function connectBroker() {
+            const gate = await authorize();
+            await mutate(gate);
+          }
+        `,
+      },
+    });
+
+    expect(evidence?.serverActionsRequireSameOrigin).toBe(true);
   });
 
   it("accepts the complete Task 7 relationship set", () => {

@@ -18,16 +18,24 @@ type HeaderRule = {
   headers: Array<{ key: string; value: string }>;
 };
 
+/**
+ * Every "use server" file in the console. A test finds them on disk and fails when this list
+ * falls behind, so a new action file cannot go unchecked.
+ */
 export const SAME_ORIGIN_SERVER_ACTION_PATHS = [
   "src/app/account/actions.ts",
+  "src/app/account/brokers/actions.ts",
   "src/app/account/data/actions.ts",
   "src/app/account/notifications/actions.ts",
+  "src/app/account/portfolios/actions.ts",
   "src/app/account/preferences/actions.ts",
   "src/app/account/profile/actions.ts",
   "src/app/account/security/actions.ts",
+  "src/app/account/security/passkey-actions.ts",
   "src/app/admin/access/actions.ts",
   "src/app/admin/email/actions.ts",
   "src/app/admin/notifications/actions.ts",
+  "src/app/admin/releases/actions.ts",
   "src/app/admin/reports/actions.ts",
   "src/app/admin/secrets/actions.ts",
   "src/app/admin/support/actions.ts",
@@ -77,23 +85,6 @@ function functionBody(file: ts.SourceFile, name: string): ts.Block | null {
   }
   visit(file);
   return result;
-}
-
-function exportedAsyncFunctionBodies(file: ts.SourceFile): ts.Block[] {
-  const bodies: ts.Block[] = [];
-  function visit(node: ts.Node): void {
-    if (
-      ts.isFunctionDeclaration(node) &&
-      node.body &&
-      node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) &&
-      node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    ) {
-      bodies.push(node.body);
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(file);
-  return bodies;
 }
 
 function callName(call: ts.CallExpression): string | null {
@@ -258,16 +249,83 @@ function hasPortalSessionLifecycleHooks({
   );
 }
 
+type ExportedAction = { name: string; body: ts.Node };
+
+function isExported(node: ts.Node): boolean {
+  return Boolean(
+    ts.canHaveModifiers(node) &&
+    ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
+  );
+}
+
+function isAsync(node: ts.Node): boolean {
+  return Boolean(
+    ts.canHaveModifiers(node) &&
+    ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword),
+  );
+}
+
+/** The file's exported async functions, declared or assigned to an exported const. */
+function exportedActions(file: ts.SourceFile): ExportedAction[] {
+  const actions: ExportedAction[] = [];
+  for (const statement of file.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.body && isExported(statement)) {
+      if (isAsync(statement))
+        actions.push({ name: statement.name?.text ?? "", body: statement.body });
+      continue;
+    }
+    if (ts.isVariableStatement(statement) && isExported(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        const value = declaration.initializer;
+        if (
+          value &&
+          (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) &&
+          isAsync(value) &&
+          ts.isIdentifier(declaration.name)
+        ) {
+          actions.push({ name: declaration.name.text, body: value.body });
+        }
+      }
+    }
+  }
+  return actions;
+}
+
+/**
+ * The exported actions in `source` that never call `guard`, directly or through a function
+ * declared in the same file (a shared gate such as `authorize`, two levels deep at most).
+ * Accepting the helper is what lets a file with one gate per file be checked at all.
+ */
+export function exportedActionsWithout(source: string, guard: string): string[] {
+  const file = sourceFile(source);
+  const helpers = new Map<string, ts.Block>();
+  for (const statement of file.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+      helpers.set(statement.name.text, statement.body);
+    }
+  }
+  function reaches(body: ts.Node, depth: number): boolean {
+    return callsWithin(body).some((call) => {
+      const name = callName(call);
+      if (name === guard) return true;
+      const helper = name === null ? undefined : helpers.get(name);
+      return helper !== undefined && depth > 0 && reaches(helper, depth - 1);
+    });
+  }
+  return exportedActions(file)
+    .filter((action) => !reaches(action.body, 2))
+    .map((action) => action.name);
+}
+
 function hasSameOriginServerActionCoverage(
   serverActions: Readonly<Record<string, string | null>>,
 ): boolean {
   return SAME_ORIGIN_SERVER_ACTION_PATHS.every((path) => {
     const source = serverActions[path];
     if (!source) return false;
-    const bodies = exportedAsyncFunctionBodies(sourceFile(source));
     return (
-      bodies.length > 0 &&
-      bodies.every((body) => callIndex(callsWithin(body), "requireSameOriginServerAction") >= 0)
+      exportedActions(sourceFile(source)).length > 0 &&
+      exportedActionsWithout(source, "requireSameOriginServerAction").length === 0
     );
   });
 }
