@@ -354,4 +354,18 @@ describe("AdminSupportConversation", () => {
     expect(screen.queryByText(/button spins/i)).not.toBeInTheDocument();
     expect(screen.queryByText(ACCOUNT_ID)).not.toBeInTheDocument();
   });
+
+  it("speaks of a conversation, not an account, and leads back to the queue", () => {
+    render(<AdminSupportConversation access={{ status: "not-found", me, assurance }} now={NOW} />);
+
+    expect(
+      screen.getByRole("heading", { name: "This conversation is not available to you" }),
+    ).toBeVisible();
+    expect(screen.queryByText(/account record/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Return to the queue" })).toHaveAttribute(
+      "href",
+      "/admin/support",
+    );
+    expect(screen.queryByRole("link", { name: "Return to users" })).not.toBeInTheDocument();
+  });
 });

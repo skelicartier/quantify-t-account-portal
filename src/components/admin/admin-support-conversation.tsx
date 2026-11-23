@@ -53,6 +53,17 @@ function Message({ message, now }: { message: Message; now?: number | undefined 
   );
 }
 
+/**
+ * The desk answers "not found" both for a thread that is gone and for one assigned to
+ * somebody else, on purpose, so the page says neither and leads back to the queue.
+ */
+const CONVERSATION_NOT_FOUND = {
+  title: "This conversation is not available to you",
+  body: "It may have been closed or reassigned, or the link may be out of date.",
+  href: "/admin/support",
+  label: "Return to the queue",
+};
+
 export function AdminSupportConversation({ access, now }: AdminSupportConversationProps) {
   const authorized = access.status === "authorized" ? access : null;
   const conversation = authorized?.conversation ?? null;
@@ -91,7 +102,7 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
             if it persists.
           </Callout>
         ) : (
-          <AdminGate access={access} section="Support">
+          <AdminGate access={access} section="Support" notFound={CONVERSATION_NOT_FOUND}>
             {conversation && authorized && (
               <div className="record-layout">
                 <div className="record-layout__main">

@@ -16,7 +16,19 @@ type AdminGateProps = {
   access: GateAccess;
   /** Human name of the page, used in the "X is not available" heading. */
   section: string;
+  /**
+   * What "not found" means on this page. Defaults to an account, which is what most
+   * admin pages look up; a page about something else says so and leads back to its list.
+   */
+  notFound?: { title: string; body: string; href: string; label: string };
   children: ReactNode;
+};
+
+const ACCOUNT_NOT_FOUND = {
+  title: "No account record was found",
+  body: "The account may have been removed, or the link may be out of date.",
+  href: "/admin/users",
+  label: "Return to users",
 };
 
 function GateCard({
@@ -43,7 +55,12 @@ function GateCard({
  * Renders privileged content only when the loader authorized it; otherwise one calm,
  * product-facing explanation with the single most useful next step.
  */
-export function AdminGate({ access, section, children }: AdminGateProps) {
+export function AdminGate({
+  access,
+  section,
+  notFound = ACCOUNT_NOT_FOUND,
+  children,
+}: AdminGateProps) {
   switch (access.status) {
     case "authorized":
       return <>{children}</>;
@@ -108,9 +125,9 @@ export function AdminGate({ access, section, children }: AdminGateProps) {
       return (
         <GateCard
           id="admin-gate-not-found"
-          title="No account record was found"
-          body="The account may have been removed, or the link may be out of date."
-          actions={<ButtonLink href="/admin/users">Return to users</ButtonLink>}
+          title={notFound.title}
+          body={notFound.body}
+          actions={<ButtonLink href={notFound.href}>{notFound.label}</ButtonLink>}
         />
       );
     default:
