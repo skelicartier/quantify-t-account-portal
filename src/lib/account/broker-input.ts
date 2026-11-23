@@ -83,9 +83,59 @@ const credential = z
 
 const optionalCredential = z.union([z.literal(""), credential]);
 
-const positiveMoney = z.union([z.literal(""), z.coerce.number().positive().max(100_000_000)]);
+/**
+ * An optional order limit: empty, or a positive number up to `max`.
+ *
+ * Commas are dropped first, as the portfolio form does, so "25,000" is the number it reads as;
+ * and every refusal names its field, because the action shows only the first message and a
+ * bare "Invalid input" does not say which box is wrong.
+ */
+function optionalLimit({
+  integer,
+  max,
+  notNumber,
+  notPositive,
+  tooLarge,
+}: {
+  integer: boolean;
+  max: number;
+  notNumber: string;
+  notPositive: string;
+  tooLarge: string;
+}) {
+  return z
+    .string()
+    .trim()
+    .transform((raw) => raw.replace(/,/gu, ""))
+    .superRefine((raw, ctx) => {
+      if (raw === "") return;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || (integer && !Number.isInteger(value))) {
+        ctx.addIssue({ code: "custom", message: notNumber });
+      } else if (value <= 0) {
+        ctx.addIssue({ code: "custom", message: notPositive });
+      } else if (value > max) {
+        ctx.addIssue({ code: "custom", message: tooLarge });
+      }
+    })
+    .transform((raw): "" | number => (raw === "" ? "" : Number(raw)));
+}
 
-const positiveCount = z.union([z.literal(""), z.coerce.number().int().positive().max(10_000)]);
+const positiveMoney = optionalLimit({
+  integer: false,
+  max: 100_000_000,
+  notNumber: "Enter the largest single order as an amount, such as 25000, or leave it empty.",
+  notPositive: "The largest single order must be more than zero.",
+  tooLarge: "The largest single order can be at most 100,000,000.",
+});
+
+const positiveCount = optionalLimit({
+  integer: true,
+  max: 10_000,
+  notNumber: "Enter orders per day as a whole number, such as 50, or leave it empty.",
+  notPositive: "Orders per day must be at least 1.",
+  tooLarge: "Orders per day can be at most 10,000.",
+});
 
 export const brokerConnectionSchema = z
   .object({
