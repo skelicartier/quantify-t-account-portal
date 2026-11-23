@@ -58,6 +58,12 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  // The same generic page for an expired, reused or forged token.
-  return Response.redirect(new URL("/auth/confirmed?reason=invalid-confirm-link", siteUrl), 303);
+  // The same generic page for an expired, reused or forged token. A waiting desktop handoff
+  // still rides along: a link opened a second time, or fetched first by a mail scanner, is
+  // refused although the address is confirmed, and signing in from that page must still
+  // reach the app.
+  return confirmedRedirect(
+    request,
+    new URL("/auth/confirmed?reason=invalid-confirm-link", siteUrl),
+  );
 }

@@ -114,7 +114,10 @@ describe("email confirmation for a desktop sign-up", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
-  it("does not carry the handoff when the token is rejected", async () => {
+  it("still carries the handoff when the token is refused, so signing in reaches the app", async () => {
+    // A link opened twice (or fetched first by a mail scanner) is refused the second time,
+    // though the address is confirmed. The person signs in from the invalid-link page, and
+    // without the handoff the waiting desktop app was lost and timed out.
     mocks.AzureAuthClient.mockImplementation(function (this: Record<string, unknown>) {
       this.confirmEmail = vi.fn().mockRejectedValue(new Error("expired"));
     });
@@ -125,7 +128,34 @@ describe("email confirmation for a desktop sign-up", () => {
       }),
     );
 
-    expect(response.headers.get("location")).toBe(invalidLocation);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/auth/confirmed");
+    expect(location.searchParams.get("reason")).toBe("invalid-confirm-link");
+    expect(location.searchParams.get("next")).toBe(HANDOFF_PATH);
+    expect(response.headers.get("set-cookie")).toBe(
+      "qt-connect-return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+  });
+
+  it("keeps the handoff cookie when the refusal is only a rate limit", async () => {
+    mocks.AzureAuthClient.mockImplementation(function (this: Record<string, unknown>) {
+      this.confirmEmail = vi.fn().mockRejectedValue(
+        Object.assign(new Error("limited"), {
+          name: "AzureAuthError",
+          status: 429,
+          code: "rate_limited",
+          details: { retry_after_seconds: 60 },
+        }),
+      );
+    });
+
+    const response = await GET(
+      new Request(confirmUrl, {
+        headers: { cookie: `qt-connect-return=${encodeURIComponent(HANDOFF_PATH)}` },
+      }),
+    );
+
+    expect(response.headers.get("location")).toContain("reason=too-many-attempts");
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 });

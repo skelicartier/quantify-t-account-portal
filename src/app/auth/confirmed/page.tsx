@@ -91,7 +91,8 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
         description="Confirmation links work once, for a day. Sign in to get a new one, or reset your password."
       >
         <Actions>
-          <Link className="auth-submit" href="/login">
+          {/* The address is often confirmed already, so sign-in keeps a waiting handoff. */}
+          <Link className="auth-submit" href={signInHref}>
             <span>Sign in</span>
           </Link>
           <Link className="auth-secondary" href="/forgot-password">

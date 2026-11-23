@@ -45,7 +45,12 @@ describe("ConfirmedPage", () => {
     expect(
       screen.getByRole("heading", { name: "This link is invalid or has expired" }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    // The address is often confirmed already (the link was opened twice, or by a mail
+    // scanner), so signing in must still reach the waiting desktop app.
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent(HANDOFF_PATH)}`,
+    );
     expect(screen.getByRole("link", { name: "Reset your password" })).toHaveAttribute(
       "href",
       "/forgot-password",
