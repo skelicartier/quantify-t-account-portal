@@ -153,8 +153,7 @@ export async function requestAccountExport(
     return {
       ...INITIAL_ACCOUNT_LIFECYCLE_STATE,
       status: "success",
-      message:
-        "Export request queued. A private encrypted download descriptor will appear here when it is ready.",
+      message: "Export request queued. It is listed here as ready once the private file is made.",
     };
   } catch (error) {
     if (error instanceof AccountApiUnavailableError) return SERVICE_ERROR;

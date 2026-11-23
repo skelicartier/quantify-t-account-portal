@@ -85,6 +85,9 @@ it("queues an account export after current-password reauthentication", async () 
   const result = await requestAccountExport(INITIAL_ACCOUNT_LIFECYCLE_STATE, form());
 
   expect(result.status).toBe("success");
+  // New exports are plain JSON the owner can open, so the message no longer promises an
+  // encrypted file.
+  expect(result.message).not.toMatch(/encrypted/iu);
   expect(mocks.verifyCurrentPassword).toHaveBeenCalledWith("user@example.test", "correct-password");
   expect(mocks.requestAccountApiAccountExport).toHaveBeenCalledWith(
     "server-token",

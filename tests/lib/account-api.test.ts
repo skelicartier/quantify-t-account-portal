@@ -470,6 +470,39 @@ describe("Account API client", () => {
     expect(later.exports[0]!.sections[0]).toBe("section_0");
   });
 
+  it("reads both the older encrypted export descriptor and the plain JSON one", async () => {
+    const encrypted = accountLifecyclePayload.exports[0]!;
+    const plain = {
+      ...encrypted,
+      id: "24000000-0000-4000-8000-000000000002",
+      download: {
+        ...encrypted.download,
+        encrypted: false,
+        content_type: "application/json",
+        filename: "quantify-account-export-24000000-0000-4000-8000-000000000002.json",
+      },
+    };
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ...accountLifecyclePayload,
+        export_queue: { job_limit: 200, returned: 2, per_user_limit: 3 },
+        exports: [plain, encrypted],
+      }),
+    );
+
+    const lifecycle = await fetchAccountApiAccountLifecycle("bearer-token", {
+      environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+      fetcher,
+    });
+
+    expect(lifecycle.export_queue.per_user_limit).toBe(3);
+    expect(lifecycle.exports.map((item) => item.download.encrypted)).toEqual([false, true]);
+    expect(lifecycle.exports.map((item) => item.download.content_type)).toEqual([
+      "application/json",
+      "application/octet-stream",
+    ]);
+  });
+
   it("fetches visible notifications without target selectors", async () => {
     const fetcher = vi.fn<TestFetcher>(async () => jsonResponse(notificationsPayload));
 

@@ -233,3 +233,72 @@ it("reads the hold from its code, not from the wording of the last error", () =>
   expect(screen.queryByText("Deletion is waiting for your brokers")).toBeNull();
   expect(screen.getByText("Deletion has not completed")).toBeVisible();
 });
+
+function exportRow(
+  index: number,
+  status: AccountApiAccountLifecycle["exports"][number]["status"],
+): AccountApiAccountLifecycle["exports"][number] {
+  const base = lifecycle.exports[0]!;
+  return {
+    ...base,
+    id: `24000000-0000-4000-8000-00000000000${index}`,
+    status,
+    download: { ...base.download, available: status === "ready" },
+  };
+}
+
+it("counts only queued, retrying and ready exports against the limit, as the Account API does", () => {
+  // Three failed rows and an expired one are history: the service lets this account ask again.
+  const history = {
+    ...lifecycle,
+    export_queue: { job_limit: 200, returned: 5, per_user_limit: 3 },
+    exports: [
+      exportRow(1, "failed"),
+      exportRow(2, "failed"),
+      exportRow(3, "failed"),
+      exportRow(4, "expired"),
+      exportRow(5, "ready"),
+    ],
+  };
+  const { unmount } = render(
+    <AccountDataControls
+      lifecycle={history}
+      requestExportAction={successAction}
+      requestDeletionAction={successAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
+  expect(screen.getByRole("button", { name: /request export/i })).toBeEnabled();
+  expect(screen.queryByText(/reached the export limit/iu)).toBeNull();
+  unmount();
+
+  const live = {
+    ...history,
+    exports: [exportRow(1, "queued"), exportRow(2, "retry"), exportRow(3, "ready")],
+  };
+  render(
+    <AccountDataControls
+      lifecycle={live}
+      requestExportAction={successAction}
+      requestDeletionAction={successAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
+  expect(screen.getByRole("button", { name: /request export/i })).toBeDisabled();
+  expect(screen.getByText(/reached the export limit/iu)).toBeVisible();
+});
+
+it("describes the export as a private JSON copy, never as an encrypted file the owner cannot open", () => {
+  render(
+    <AccountDataControls
+      lifecycle={lifecycle}
+      requestExportAction={successAction}
+      requestDeletionAction={successAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
+  const exportSection = screen.getByRole("heading", { name: "Account export" }).closest("section")!;
+  // The service writes the export as plain JSON, so the page never calls it encrypted.
+  expect(exportSection).toHaveTextContent("A private JSON copy of your account data");
+  expect(exportSection).not.toHaveTextContent(/encrypted/iu);
+});

@@ -44,6 +44,14 @@ const EXPORT_COLUMNS = [
   { key: "delivery", label: "Delivery" },
 ] as const;
 
+type ExportStatus = AccountApiAccountLifecycle["exports"][number]["status"];
+
+const LIVE_EXPORT_STATUSES: ReadonlySet<ExportStatus> = new Set<ExportStatus>([
+  "queued",
+  "retry",
+  "ready",
+]);
+
 const DELETION_COLUMNS = [
   { key: "status", label: "Status" },
   { key: "requested", label: "Requested" },
@@ -238,7 +246,10 @@ export function AccountDataControls({
     INITIAL_ACCOUNT_LIFECYCLE_STATE,
   );
   const activeDeletion = lifecycle.deletion.active;
-  const exportLimitReached = lifecycle.exports.length >= lifecycle.export_queue.per_user_limit;
+  // The Account API counts only exports still being made or still downloadable against the
+  // per-account limit; failed and expired rows are history it lists but does not count.
+  const liveExports = lifecycle.exports.filter((item) => LIVE_EXPORT_STATUSES.has(item.status));
+  const exportLimitReached = liveExports.length >= lifecycle.export_queue.per_user_limit;
   const exportDisabled = exportPending || exportLimitReached;
 
   return (
@@ -255,8 +266,8 @@ export function AccountDataControls({
           id="account-export"
           title="Account export"
           eyebrow="Export"
-          description={`A private, encrypted copy of your account data.`}
-          note={`Up to ${pluralize(lifecycle.export_queue.per_user_limit, "export")} kept at a time.`}
+          description="A private JSON copy of your account data."
+          note={`Up to ${pluralize(lifecycle.export_queue.per_user_limit, "export")} in progress or ready at a time.`}
         >
           <form action={exportFormAction} className="form">
             <input type="hidden" name="revision" value={lifecycle.revision} />
