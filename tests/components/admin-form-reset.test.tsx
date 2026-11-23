@@ -1,0 +1,225 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { AdminStaffRoleForm } from "@/components/admin/admin-staff-role-form";
+import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
+import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
+import type { AdminStaffActionState } from "@/lib/admin/staff-input";
+import type { AdminSupportActionState } from "@/lib/admin/support-input";
+import type { AdminUserRoleState } from "@/lib/admin/user-role";
+
+/**
+ * React 19 calls `form.reset()` after every function action, on a refusal as much as on a
+ * success. A controlled select is then put back to its default option while the state
+ * behind it keeps the operator's choice, so the label, the hint and the button describe
+ * one role and the next press sends another. These tests render under a client render
+ * (no server markup), which is where the select falls back to its FIRST option.
+ */
+
+const ACCOUNT_A = "7e5f9c11-2a3b-4c5d-8e9f-0a1b2c3d4e66";
+const ACCOUNT_B = "8f6a0d22-3b4c-4d6e-9f0a-1b2c3d4e5f77";
+
+describe("AdminStaffRoleForm after a submit", () => {
+  it("keeps the chosen role, the id and the reason when the action refuses", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminStaffActionState, data: FormData) => {
+      submissions.push(data);
+      return {
+        status: "error" as const,
+        message: "That account could not be identified. Paste the account id again.",
+        userId: "",
+      };
+    });
+
+    render(<AdminStaffRoleForm action={action} />);
+    await user.type(screen.getByRole("textbox", { name: "Account id" }), ACCOUNT_A);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "user");
+    await user.type(screen.getByRole("textbox", { name: "Why" }), "Leaving the desk.");
+    await user.click(screen.getByRole("checkbox", { name: /i understand/i }));
+    await user.click(screen.getByRole("button", { name: "Remove access" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be identified/i);
+
+    // What is on screen is what the next press sends.
+    expect(screen.getByRole("combobox", { name: "Role" })).toHaveValue("user");
+    expect(screen.getByRole("textbox", { name: "Account id" })).toHaveValue(ACCOUNT_A);
+    expect(screen.getByRole("textbox", { name: "Why" })).toHaveValue("Leaving the desk.");
+    expect(screen.getByRole("button", { name: "Remove access" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Remove access" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    expect(submissions[1]?.get("role")).toBe("user");
+    expect(submissions[1]?.get("userId")).toBe(ACCOUNT_A);
+  });
+
+  it("clears the form after a success and puts the role back in step with the select", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminStaffActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "success" as const, message: "Staff access removed.", userId: ACCOUNT_A };
+    });
+
+    render(<AdminStaffRoleForm action={action} />);
+    await user.type(screen.getByRole("textbox", { name: "Account id" }), ACCOUNT_A);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "user");
+    await user.type(screen.getByRole("textbox", { name: "Why" }), "Leaving the desk.");
+    await user.click(screen.getByRole("checkbox", { name: /i understand/i }));
+    await user.click(screen.getByRole("button", { name: "Remove access" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Staff access removed.");
+
+    expect(screen.getByRole("textbox", { name: "Account id" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Why" })).toHaveValue("");
+    expect(screen.getByRole("checkbox", { name: /i understand/i })).not.toBeChecked();
+    // The select shows the default role, and the button says what that role does.
+    expect(screen.getByRole("combobox", { name: "Role" })).toHaveValue("support");
+    expect(screen.queryByRole("button", { name: "Remove access" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: "Account id" }), ACCOUNT_B);
+    await user.type(screen.getByRole("textbox", { name: "Why" }), "Joining the desk.");
+    await user.click(screen.getByRole("checkbox", { name: /i understand/i }));
+    await user.click(screen.getByRole("button", { name: "Grant access" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    expect(submissions[1]?.get("role")).toBe("support");
+  });
+});
+
+describe("AdminUserRoleForm after a submit", () => {
+  it("keeps the chosen role on screen and in the next submission when the action refuses", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminUserRoleState, data: FormData) => {
+      submissions.push(data);
+      return {
+        status: "error" as const,
+        message: "Role changes are temporarily unavailable.",
+      };
+    });
+
+    render(<AdminUserRoleForm userId={ACCOUNT_A} currentRole="user" action={action} />);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "auditor");
+    await user.click(screen.getByRole("checkbox", { name: /i understand/i }));
+    await user.click(screen.getByRole("button", { name: "Change role" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/temporarily unavailable/i);
+
+    expect(screen.getByRole("combobox", { name: "Role" })).toHaveValue("auditor");
+    await user.click(screen.getByRole("button", { name: "Change role" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    expect(submissions[1]?.get("role")).toBe("auditor");
+  });
+});
+
+describe("AdminSupportManageForm after a submit", () => {
+  it("keeps the status and priority selects in step with what will be sent after a refusal", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminSupportActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "error" as const, message: "The support desk is unavailable." };
+    });
+
+    render(
+      <AdminSupportManageForm
+        conversationId="c-1"
+        assigneeId=""
+        status="open"
+        priority="normal"
+        action={action}
+      />,
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "pending");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "urgent");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/i);
+
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("pending");
+    expect(screen.getByRole("combobox", { name: "Priority" })).toHaveValue("urgent");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(submissions).toHaveLength(2));
+    expect(submissions[1]?.get("status")).toBe("pending");
+    expect(submissions[1]?.get("priority")).toBe("urgent");
+  });
+});
+
+describe("AdminSupportManageForm across a live refresh", () => {
+  const AGENT_B = "9a7b1e33-4c5d-4e6f-8a0b-2c3d4e5f6a88";
+
+  it("follows another agent's change and sends only the field this operator touched", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminSupportActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "success" as const, message: "Queue updated." };
+    });
+    const props = { conversationId: "c-1", action };
+
+    const { rerender } = render(
+      <AdminSupportManageForm {...props} assigneeId="" status="open" priority="normal" />,
+    );
+    // Agent B picks the thread up and marks it pending; the page's refresh brings that in.
+    rerender(
+      <AdminSupportManageForm {...props} assigneeId={AGENT_B} status="pending" priority="normal" />,
+    );
+
+    expect(screen.getByRole("textbox", { name: "Assign to" })).toHaveValue(AGENT_B);
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("pending");
+    // Nothing has been touched here, so there is nothing to save.
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "urgent");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+
+    expect(submissions[0]?.get("priority")).toBe("urgent");
+    expect(submissions[0]?.has("assigneeId")).toBe(false);
+    expect(submissions[0]?.has("status")).toBe(false);
+  });
+
+  it("keeps a change the operator made when the refresh moves the same field", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminSupportActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "success" as const, message: "Queue updated." };
+    });
+    const props = { conversationId: "c-1", action };
+
+    const { rerender } = render(
+      <AdminSupportManageForm {...props} assigneeId="" status="open" priority="normal" />,
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "resolved");
+    rerender(
+      <AdminSupportManageForm {...props} assigneeId={AGENT_B} status="pending" priority="normal" />,
+    );
+
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("resolved");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+    expect(submissions[0]?.get("status")).toBe("resolved");
+    expect(submissions[0]?.has("assigneeId")).toBe(false);
+  });
+
+  it("still hands a conversation back to the queue when the assignee is emptied", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: AdminSupportActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "success" as const, message: "Queue updated." };
+    });
+
+    render(
+      <AdminSupportManageForm
+        conversationId="c-1"
+        assigneeId={AGENT_B}
+        status="open"
+        priority="normal"
+        action={action}
+      />,
+    );
+    await user.clear(screen.getByRole("textbox", { name: "Assign to" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+    expect(submissions[0]?.has("assigneeId")).toBe(true);
+    expect(submissions[0]?.get("assigneeId")).toBe("");
+  });
+});

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -39,9 +40,13 @@ export function AdminStaffRoleForm({ action }: AdminStaffRoleFormProps) {
   const [state, submit, pending] = useActionState(action, INITIAL_ADMIN_STAFF_STATE);
   const [role, setRole] = useState<GrantableStaffRole>("support");
   const removing = role === "user";
+  // A refusal keeps the id, the reason and the role exactly as they were, so what the
+  // button says is what the next press sends; a success clears the form and the role
+  // together.
+  const form = useKeptForm(state, submit, () => setRole("support"));
 
   return (
-    <form className="stack" action={submit}>
+    <form className="stack" action={submit} key={form.key} onSubmit={form.onSubmit}>
       <Field
         id="staff-user-id"
         label="Account id"

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox, Field, Select } from "@/components/ui/field";
@@ -34,9 +35,14 @@ export function AdminUserRoleForm({ userId, currentRole, action }: AdminUserRole
   const [selected, setSelected] = useState<AssignableRole>(initial);
   const unchanged = selected === initial;
   const elevating = isElevated(selected) && !isElevated(initial);
+  // Without this React would put the select back to its first option (Owner) after every
+  // submit while `selected` kept the operator's choice, and the next press would send the
+  // role the select showed rather than the one the hint described. A success leaves the
+  // choice where it is: it is the account's role now, and the page brings it back as such.
+  const form = useKeptForm(state, formAction);
 
   return (
-    <form className="role-form" action={formAction}>
+    <form className="role-form" action={formAction} key={form.key} onSubmit={form.onSubmit}>
       <input type="hidden" name="userId" value={userId} />
       <Field id={`role-${userId}`} label="Role" hint={roleDescription(selected)}>
         <Select
