@@ -31,6 +31,40 @@ function controls(
   );
 }
 
+describe("AdminSecretControls clearing", () => {
+  it("clears every key of a rotating pool, so it sends no single key's fingerprint", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const revokeAction = vi.fn<Action>(async (_state, data) => {
+      submissions.push(data);
+      return { status: "success", message: "Credential cleared.", slot: SLOT };
+    });
+
+    render(controls({ kind: "multi", keyCount: 3, revokeAction }));
+    await user.click(screen.getByRole("checkbox", { name: "Clear Market data key" }));
+    await user.click(screen.getByRole("button", { name: "Clear this credential" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+
+    expect(submissions[0]?.get("slot")).toBe(SLOT);
+    expect(submissions[0]?.has("expectedFingerprint")).toBe(false);
+  });
+
+  it("still names the key it means on a single-value credential", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const revokeAction = vi.fn<Action>(async (_state, data) => {
+      submissions.push(data);
+      return { status: "success", message: "Credential cleared.", slot: SLOT };
+    });
+
+    render(controls({ revokeAction }));
+    await user.click(screen.getByRole("checkbox", { name: "Clear Market data key" }));
+    await user.click(screen.getByRole("button", { name: "Clear this credential" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+    expect(submissions[0]?.get("expectedFingerprint")).toBe("a1b2c3d4e5f6");
+  });
+});
+
 describe("AdminSecretControls after a refused save", () => {
   it("leaves the pasted value and the confirmation where they were, as the message says", async () => {
     const user = userEvent.setup();

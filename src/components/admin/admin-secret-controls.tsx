@@ -161,7 +161,9 @@ export function AdminSecretControls({
           className="form"
         >
           <input type="hidden" name="slot" value={slot} />
-          {currentFingerprint && (
+          {/* A pool is cleared whole. The service removes only the key whose fingerprint
+              is sent, so sending Key 1's here cleared Key 1 and left the rest in rotation. */}
+          {currentFingerprint && !multi && (
             <input type="hidden" name="expectedFingerprint" value={currentFingerprint} />
           )}
           <fieldset className="fieldset" disabled={locked || revokePending}>

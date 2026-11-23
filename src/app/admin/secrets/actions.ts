@@ -25,6 +25,7 @@ import {
   type AdminSecretMode,
 } from "@/lib/admin/secret-input";
 import { getCurrentAssurance } from "@/lib/dal/assurance-guard";
+import { pluralize } from "@/lib/format";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -166,6 +167,40 @@ export async function setAdminSecret(
   }
 }
 
+/**
+ * What a clear achieved, read from the slot the service answered with rather than assumed.
+ *
+ * The service removes only a stored value whose fingerprint matches the one sent, and
+ * reports success either way. On a single-value credential a value still stored means the
+ * key changed since the page loaded and nothing was removed; on a pool it means some keys
+ * are still there. Either way "cleared" would be untrue.
+ */
+function revokeOutcome(
+  slot: string,
+  view: { kind: "single" | "multi" | "identifier"; entries: readonly unknown[] } | null,
+): AdminSecretActionState {
+  const remaining = view?.entries.length ?? 0;
+  if (remaining === 0) {
+    return {
+      status: "success",
+      slot,
+      message:
+        "Credential cleared. A machine that already holds a copy keeps working until it refreshes.",
+    };
+  }
+  if (view?.kind === "multi") {
+    return {
+      status: "success",
+      slot,
+      message: `Key removed. ${pluralize(remaining, "key")} still stored; the table above lists them.`,
+    };
+  }
+  return failure(
+    slot,
+    "This credential changed since the page loaded, so nothing was cleared. Reload and look again.",
+  );
+}
+
 export async function revokeAdminSecret(
   _previous: AdminSecretActionState,
   formData: FormData,
@@ -185,16 +220,11 @@ export async function revokeAdminSecret(
 
     const body: { expected_fingerprint?: string } = {};
     if (fingerprint) body.expected_fingerprint = fingerprint;
-    await revokeAccountApiAdminSecret(caller.accessToken, slot, body, {
+    const receipt = await revokeAccountApiAdminSecret(caller.accessToken, slot, body, {
       idempotencyKey: `portal-${randomUUID()}`,
     });
     revalidatePath("/admin/secrets");
-    return {
-      status: "success",
-      slot,
-      message:
-        "Credential cleared. A machine that already holds a copy keeps working until it refreshes.",
-    };
+    return revokeOutcome(slot, receipt.slot);
   } catch (error) {
     return writeFailure(slot, error);
   }
