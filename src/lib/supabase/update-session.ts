@@ -8,6 +8,35 @@ export type RefreshedSession = {
   user: { id: string; email: string } | null;
 };
 
+/** A token this close to its end is refreshed now, so it cannot run out before the page. */
+const REFRESH_MARGIN_SECONDS = 60;
+
+/**
+ * The subject, address and expiry the access token carries, read WITHOUT checking its
+ * signature. Nothing is granted on it: the proxy only decides whether to send the visitor
+ * to sign in, and every page and action presents the token to the Account API, which
+ * checks it. Null for anything not shaped like the service's token, which is then asked
+ * about the old way.
+ */
+function readAccessClaims(token: string): { sub: string; email: string; exp: number } | null {
+  const parts = token.split(".");
+  const encoded = parts.length === 3 ? parts[1] : undefined;
+  if (!encoded) return null;
+  try {
+    const base64 = encoded.replace(/-/gu, "+").replace(/_/gu, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!payload || typeof payload !== "object") return null;
+    const { sub, email, exp } = payload as Record<string, unknown>;
+    if (typeof sub !== "string" || !sub) return null;
+    if (typeof exp !== "number" || !Number.isFinite(exp)) return null;
+    return { sub, email: typeof email === "string" ? email : "", exp };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * `requestHeaders`, when given, are the headers the page receives in place of the browser's
  * own (the proxy adds the address that was asked for).
@@ -66,6 +95,17 @@ export async function updateSession(
       if (isSessionRefusal(error)) clearAuthCookies();
       return { response, user: null };
     }
+  }
+
+  // The proxy used to ask the service who the token belonged to on every request, and the
+  // page then asked again. A readable token with time left goes straight through; one that
+  // has ended or is about to is refreshed here, where the new pair reaches the browser.
+  const claims = accessToken ? readAccessClaims(accessToken) : null;
+  if (claims) {
+    if (claims.exp - Date.now() / 1000 > REFRESH_MARGIN_SECONDS) {
+      return { response, user: { id: claims.sub, email: claims.email } };
+    }
+    return await refreshUser(new AzureAuthClient(config.apiUrl));
   }
 
   try {
