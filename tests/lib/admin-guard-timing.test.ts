@@ -26,7 +26,10 @@ function deferred<T>() {
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
-async function load(options: { heartbeat?: () => Promise<boolean>; after?: (work: () => Promise<void>) => void }) {
+async function load(options: {
+  heartbeat?: () => Promise<boolean>;
+  after?: (work: () => Promise<void>) => void;
+}) {
   vi.resetModules();
   const me = deferred<unknown>();
   const fetchAccountApiMe = vi.fn(() => me.promise);
@@ -67,7 +70,13 @@ const ORDINARY_ACCOUNT = {
     email: "member@example.test",
     is_active: true,
   },
-  role: { effective: "user", source: "registry", registry: "user", legacy: null, break_glass: false },
+  role: {
+    effective: "user",
+    source: "registry",
+    registry: "user",
+    legacy: null,
+    break_glass: false,
+  },
   capabilities: ["account:read-self"],
 };
 
@@ -107,7 +116,12 @@ describe("what an administration page waits for", () => {
 
     const page = access.getAdminDashboardAccess().catch((error: unknown) => error);
     me.resolve(ORDINARY_ACCOUNT);
-    const settled = await Promise.race([page.then(() => "settled"), flush().then(flush).then(() => "waiting")]);
+    const settled = await Promise.race([
+      page.then(() => "settled"),
+      flush()
+        .then(flush)
+        .then(() => "waiting"),
+    ]);
 
     expect(settled).toBe("settled");
     expect(heartbeatAccountApiSession).toHaveBeenCalledWith("bearer-token");

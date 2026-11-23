@@ -79,7 +79,9 @@ describe("AdminGate", () => {
         <p>Privileged content</p>
       </AdminGate>,
     );
-    expect(screen.getByRole("heading", { name: /add a passkey to open administration/i })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: /add a passkey to open administration/i }),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: /security settings/i })).toHaveAttribute(
       "href",
       "/account/security#security-passkeys-heading",
