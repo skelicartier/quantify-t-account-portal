@@ -16,6 +16,11 @@ import {
   fetchAccountApiProfile,
   fetchAccountApiActivity,
   fetchAccountApiSessions,
+  deleteAccountApiBrokerConnection,
+  deleteAccountApiPortfolio,
+  revokeAccountApiBrokerAuthorisation,
+  testAccountApiBrokerConnection,
+  updateAccountApiPortfolio,
   postAccountApiJson,
   recordAccountApiNotificationReceipt,
   requestAccountApiAccountDeletion,
@@ -243,6 +248,43 @@ describe("Account API client", () => {
     expect(line).toContain("correlation_id=qt-correlation");
     expect(line).not.toContain("do-not-log");
     consoleError.mockRestore();
+  });
+
+  it.each(["..", ".", "a/b", "", "x".repeat(65)])(
+    "refuses the id %j in a customer route before anything is sent",
+    async (id) => {
+      const fetcher = vi.fn<TestFetcher>(async () => jsonResponse({ ok: true }));
+      const options = {
+        environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+        fetcher,
+        idempotencyKey: "key",
+      };
+
+      for (const call of [
+        () => testAccountApiBrokerConnection("bearer-token", id, options),
+        () => deleteAccountApiBrokerConnection("bearer-token", id, options),
+        () => updateAccountApiPortfolio("bearer-token", id, { name: "x" }, options),
+        () => deleteAccountApiPortfolio("bearer-token", id, options),
+        () => revokeAccountApiBrokerAuthorisation("bearer-token", id, {}, options),
+      ]) {
+        await expect(call()).rejects.toBeInstanceOf(AccountApiUnavailableError);
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it("never builds a route that a dot segment would rewrite", () => {
+    const base = resolveAccountApiBaseUrl({ QT_ACCOUNT_API_URL: ACCOUNT_API_URL });
+
+    expect(() => buildAccountApiUrl(base, "me/brokers/../delete")).toThrow(
+      AccountApiUnavailableError,
+    );
+    expect(() => buildAccountApiUrl(base, "me/brokers/./delete")).toThrow(
+      AccountApiUnavailableError,
+    );
+    expect(buildAccountApiUrl(base, "me/brokers/5c1f7b90-0a2e/delete").toString()).toBe(
+      `${ACCOUNT_API_URL}/me/brokers/5c1f7b90-0a2e/delete`,
+    );
   });
 
   it.each([

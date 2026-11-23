@@ -2539,6 +2539,11 @@ export function resolveAccountApiBaseUrl(
 
 export function buildAccountApiUrl(baseUrl: URL, route: string): URL {
   const routeName = route.replace(/^\/+/u, "");
+  // The URL collapses `.` and `..` segments, so an id of `..` would turn
+  // `me/brokers/{id}/delete` into `me/delete`. No route the console calls has one.
+  if (routeName.split("/").some((segment) => segment === "." || segment === "..")) {
+    throw new AccountApiUnavailableError();
+  }
   const url = new URL(baseUrl.toString());
   url.pathname = `${url.pathname.replace(/\/+$/u, "")}/${routeName}`;
   return url;
@@ -2810,6 +2815,18 @@ export async function createAccountApiPortfolio(
   return postAccountApiJson("me/portfolios/create", accessToken, body, options);
 }
 
+/**
+ * An id the caller supplied, as one route segment. Every id these routes take is a UUID or a
+ * token of letters, digits, `-` and `_`; anything else, `.` and `..` above all, is refused
+ * before a request is built, as the support and handoff ids already are.
+ */
+const ROUTE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u;
+
+function routeId(value: string): string {
+  if (!ROUTE_ID_PATTERN.test(value)) throw new AccountApiUnavailableError();
+  return encodeURIComponent(value);
+}
+
 export async function updateAccountApiPortfolio(
   accessToken: string,
   portfolioId: string,
@@ -2817,7 +2834,7 @@ export async function updateAccountApiPortfolio(
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<unknown> {
   return postAccountApiJson(
-    `me/portfolios/${encodeURIComponent(portfolioId)}/update`,
+    `me/portfolios/${routeId(portfolioId)}/update`,
     accessToken,
     body,
     options,
@@ -2830,7 +2847,7 @@ export async function deleteAccountApiPortfolio(
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<unknown> {
   return postAccountApiJson(
-    `me/portfolios/${encodeURIComponent(portfolioId)}/delete`,
+    `me/portfolios/${routeId(portfolioId)}/delete`,
     accessToken,
     {},
     options,
@@ -3195,12 +3212,7 @@ export async function testAccountApiBrokerConnection(
   connectionId: string,
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<unknown> {
-  return postAccountApiJson(
-    `me/brokers/${encodeURIComponent(connectionId)}/test`,
-    accessToken,
-    {},
-    options,
-  );
+  return postAccountApiJson(`me/brokers/${routeId(connectionId)}/test`, accessToken, {}, options);
 }
 
 export async function deleteAccountApiBrokerConnection(
@@ -3211,12 +3223,7 @@ export async function deleteAccountApiBrokerConnection(
   // Expressed as a POST to an explicit `/delete` rather than an HTTP DELETE because
   // `fetchAccountApiJson` requires an Idempotency-Key on every body-carrying call, and a
   // delete that can be replayed safely is worth more here than method purity.
-  return postAccountApiJson(
-    `me/brokers/${encodeURIComponent(connectionId)}/delete`,
-    accessToken,
-    {},
-    options,
-  );
+  return postAccountApiJson(`me/brokers/${routeId(connectionId)}/delete`, accessToken, {}, options);
 }
 
 // ------------------------------------------------------------------ step-up
@@ -3496,7 +3503,7 @@ export async function revokeAccountApiBrokerAuthorisation(
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<BrokerAuthorisation> {
   const payload = await postAccountApiJson(
-    `me/brokers/authorisations/${encodeURIComponent(authorisationId)}/revoke`,
+    `me/brokers/authorisations/${routeId(authorisationId)}/revoke`,
     accessToken,
     body.reason ? { reason: body.reason } : {},
     options,
