@@ -256,6 +256,22 @@ describe("support desk actions", () => {
     );
   });
 
+  it("never forwards a display name for the assignee that came from the form", async () => {
+    // The name shown in the queue and the audit trail must be the assignee's own, not a
+    // label the submitter chose; the form has no such field, so one in the post is ignored.
+    await manageSupportConversation(
+      INITIAL_ADMIN_SUPPORT_STATE,
+      manageForm({ assigneeId: OTHER_STAFF_ID, assigneeName: "Agent B" }),
+    );
+
+    expect(mocks.manageAccountApiAdminSupport).toHaveBeenCalledWith(
+      "token",
+      CONVERSATION_ID,
+      { assignee_id: OTHER_STAFF_ID },
+      expect.anything(),
+    );
+  });
+
   it("treats an empty assignee as a hand-back rather than as nothing", async () => {
     await manageSupportConversation(INITIAL_ADMIN_SUPPORT_STATE, manageForm({ assigneeId: "" }));
 

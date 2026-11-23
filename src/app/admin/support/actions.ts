@@ -150,20 +150,19 @@ export async function manageSupportConversation(
   if (!id) return failure("That conversation could not be identified. Reload the queue.");
 
   const assignee = singleValue(formData, "assigneeId", 64);
-  const assigneeName = singleValue(formData, "assigneeName", 160);
   const status = singleValue(formData, "status", 32);
   const priority = singleValue(formData, "priority", 32);
-  if (assignee === null || assigneeName === null || status === null || priority === null) {
+  if (assignee === null || status === null || priority === null) {
     return failure("That change could not be read. Reload the conversation and try again.");
   }
 
   const body: AccountApiAdminSupportManageBody = {};
   // Present-but-empty is meaningful on the assignee: it is how a conversation is handed
   // back to the unassigned queue. Every other field is only sent when it has a value.
-  if (formData.has("assigneeId")) {
-    body.assignee_id = assignee.trim();
-    if (assigneeName.trim()) body.assignee_name = assigneeName.trim();
-  }
+  // Only the id is sent. A display name taken from the post would let the submitter label
+  // the thread as somebody else's in the queue and the audit trail; the name belongs to
+  // the service to look up from the id.
+  if (formData.has("assigneeId")) body.assignee_id = assignee.trim();
   const requestedStatus = status.trim();
   if (requestedStatus) {
     if (!isSupportStatus(requestedStatus)) return failure("That status is not one the desk uses.");
