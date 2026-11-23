@@ -128,6 +128,13 @@ describe("GET /admin/users/export", () => {
     expect(mocks.fetchAccountApiAdminUsers).not.toHaveBeenCalled();
   });
 
+  it("answers 503 rather than sending to sign-in when the Account API is down", async () => {
+    mocks.getAdminUsersExportAccess.mockResolvedValue({ status: "unavailable" });
+    const response = await GET(new Request("https://console.example.test/admin/users/export"));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
   it("answers 503 when the directory cannot be read", async () => {
     mocks.getAdminUsersExportAccess.mockResolvedValue({
       status: "authorized",

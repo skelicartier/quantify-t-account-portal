@@ -155,6 +155,13 @@ describe("GET /admin/users/search", () => {
     expect(mocks.fetchAccountApiAdminUsers).not.toHaveBeenCalled();
   });
 
+  it("answers 503, not 401, when the Account API is down", async () => {
+    mocks.getAdminRecipientSearchAccess.mockResolvedValue({ status: "unavailable" });
+    const response = await GET(new Request("https://console.example.test/admin/users/search?q=a"));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "directory_unavailable" });
+  });
+
   it("maps an expired API session to 401 and other failures to 503", async () => {
     mocks.getAdminRecipientSearchAccess.mockResolvedValue({
       status: "authorized",

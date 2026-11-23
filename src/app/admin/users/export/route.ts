@@ -40,6 +40,9 @@ export async function GET(request: Request): Promise<Response> {
   if (access.status === "unauthenticated") {
     return NextResponse.redirect(new URL("/login?next=%2Fadmin%2Fusers", request.url), 303);
   }
+  if (access.status === "unavailable") {
+    return NextResponse.json({ error: "directory_unavailable" }, { status: 503 });
+  }
   if (access.status !== "authorized") {
     return NextResponse.json({ error: access.status }, { status: 403 });
   }

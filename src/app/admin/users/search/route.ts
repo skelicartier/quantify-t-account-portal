@@ -24,6 +24,7 @@ function json(body: unknown, status = 200): Response {
 export async function GET(request: Request): Promise<Response> {
   const access = await getAdminRecipientSearchAccess();
   if (access.status === "unauthenticated") return json({ error: "unauthenticated" }, 401);
+  if (access.status === "unavailable") return json({ error: "directory_unavailable" }, 503);
   if (access.status !== "authorized") return json({ error: access.status }, 403);
 
   const q = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 120);

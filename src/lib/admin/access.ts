@@ -1061,7 +1061,49 @@ export type AdminUsersExportAccess =
   | { status: "authorized"; me: AccountApiMe; accessToken: string }
   | { status: "mfa-required"; me: AccountApiMe }
   | { status: "forbidden"; me: AccountApiMe }
-  | { status: "unauthenticated" };
+  | { status: "unauthenticated" }
+  /** The Account API or the session store could not answer; not a statement about the session. */
+  | { status: "unavailable" };
+
+/**
+ * The caller of a route handler, answered as a status rather than a redirect.
+ *
+ * Only a missing token and a 401 from the Account API mean "signed out". Anything else —
+ * the API down, a `/me` it cannot parse, the cookie store failing — is "unavailable": the
+ * routes used to fold every throw into signed out, and sent a signed-in administrator to
+ * the login page during an outage.
+ *
+ * The passkey state is started here beside `/me`, and handed back as the promise, because
+ * outside a page render React's `cache` does not deduplicate: a prefetch here and a second
+ * read in the loader were two calls on every request.
+ */
+async function routeIdentity(): Promise<
+  | { status: "ok"; accessToken: string; me: AccountApiMe; assurance: Promise<AssuranceState> }
+  | { status: "unauthenticated" }
+  | { status: "unavailable" }
+> {
+  let token: string | null;
+  try {
+    const azure = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+    token = azure.getAccessToken()?.trim() || null;
+  } catch {
+    return { status: "unavailable" };
+  }
+  if (!token) return { status: "unauthenticated" };
+  const assurance = getCurrentAssurance();
+  // Answered below only when `/me` succeeds; an early return must not leave it unhandled.
+  assurance.catch(() => undefined);
+  try {
+    const me = await fetchAccountApiMe(token);
+    await heartbeatAccountApiSession(token);
+    return { status: "ok", accessToken: token, me, assurance };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status === 401) {
+      return { status: "unauthenticated" };
+    }
+    return { status: "unavailable" };
+  }
+}
 
 export type AdminRecipientSearchAccess = AdminUsersExportAccess;
 
@@ -1072,17 +1114,13 @@ export type AdminRecipientSearchAccess = AdminUsersExportAccess;
  * an administrator who cannot queue email has no reason to search for recipients.
  */
 export async function getAdminRecipientSearchAccess(): Promise<AdminRecipientSearchAccess> {
-  let identity: Awaited<ReturnType<typeof currentAccountApiIdentity>>;
-  try {
-    identity = await currentAccountApiIdentity("/admin/email");
-  } catch {
-    return { status: "unauthenticated" };
-  }
+  const identity = await routeIdentity();
+  if (identity.status !== "ok") return { status: identity.status };
   const { accessToken, me } = identity;
   if (!hasAdminPortalAccess(me) || !canManageNotifications(me)) {
     return { status: "forbidden", me };
   }
-  const assurance = await getCurrentAssurance();
+  const assurance = await identity.assurance;
   if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
     return { status: "mfa-required", me };
   }
@@ -1094,15 +1132,11 @@ export async function getAdminRecipientSearchAccess(): Promise<AdminRecipientSea
  * — a route handler answers with a status the browser can act on instead.
  */
 export async function getAdminUsersExportAccess(): Promise<AdminUsersExportAccess> {
-  let identity: Awaited<ReturnType<typeof currentAccountApiIdentity>>;
-  try {
-    identity = await currentAccountApiIdentity("/admin/users");
-  } catch {
-    return { status: "unauthenticated" };
-  }
+  const identity = await routeIdentity();
+  if (identity.status !== "ok") return { status: identity.status };
   const { accessToken, me } = identity;
   if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
-  const assurance = await getCurrentAssurance();
+  const assurance = await identity.assurance;
   if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
     return { status: "mfa-required", me };
   }
