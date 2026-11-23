@@ -10,16 +10,16 @@ import { requireCurrentAccount } from "@/lib/dal/account";
 import { readConsoleTheme } from "@/lib/dal/theme";
 
 export default async function AccountLayout({ children }: { children: ReactNode }) {
-  const account = await requireCurrentAccount();
   // Both fail closed to null: the account pages never depend on either. The admin entry
   // gives the role and whether the rail offers the administration section. The access hold
   // is said above every page, because a pending or declined account signs in here to read
-  // its state and to export or delete its data.
-  const [entry, theme, hold] = await Promise.all([
-    getAdminEntry(),
-    readConsoleTheme(),
-    getCurrentAccessHold(),
-  ]);
+  // its state and to export or delete its data. They are started before the guard so they
+  // travel with its reads; nothing from them is used unless it passes, and the no-op catch
+  // keeps a guard that redirects from leaving a rejection unhandled.
+  const extras = Promise.all([getAdminEntry(), readConsoleTheme(), getCurrentAccessHold()]);
+  extras.catch(() => {});
+  const account = await requireCurrentAccount();
+  const [entry, theme, hold] = await extras;
 
   return (
     <ConsoleShell

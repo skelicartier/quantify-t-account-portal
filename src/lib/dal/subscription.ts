@@ -48,6 +48,10 @@ export async function requireCurrentSubscription(): Promise<AccountSubscriptionV
   const accessToken = azure.getAccessToken();
   if (!accessToken) redirect(SIGN_IN_DESTINATION);
 
+  // The history does not depend on the entitlements, so it is read alongside them. It never
+  // rejects, so a refused entitlements read below leaves nothing unhandled.
+  const eventsRead = getCurrentActivityEvents().catch(() => null);
+
   let entitlements: AccountApiEntitlements;
   try {
     entitlements = await fetchAccountApiEntitlements(accessToken);
@@ -61,7 +65,7 @@ export async function requireCurrentSubscription(): Promise<AccountSubscriptionV
     throw new AccountApiUnavailableError();
   }
 
-  const events = await getCurrentActivityEvents().catch(() => null);
+  const events = await eventsRead;
   const history = (events ?? [])
     .filter((event) => HISTORY_EVENT_TYPES.includes(event.eventType))
     .sort((left, right) => Date.parse(right.occurredAt) - Date.parse(left.occurredAt));

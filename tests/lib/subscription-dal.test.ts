@@ -70,6 +70,7 @@ type HarnessOptions = {
   token?: string | null;
   entitlementsError?: unknown;
   activityError?: unknown;
+  entitlements?: Promise<AccountApiEntitlements>;
 };
 
 async function loadHarness(options: HarnessOptions = {}) {
@@ -82,7 +83,7 @@ async function loadHarness(options: HarnessOptions = {}) {
   });
   const fetchAccountApiEntitlements = vi.fn(async () => {
     if (options.entitlementsError) throw options.entitlementsError;
-    return entitlements;
+    return options.entitlements ?? entitlements;
   });
   const redirect = vi.fn((destination: string) => {
     throw new Error(`NEXT_REDIRECT:${destination}`);
@@ -101,7 +102,13 @@ async function loadHarness(options: HarnessOptions = {}) {
   });
 
   const dal = await import("@/lib/dal/subscription");
-  return { dal, redirect, fetchAccountApiEntitlements, requireCurrentAccount };
+  return {
+    dal,
+    redirect,
+    fetchAccountApiEntitlements,
+    requireCurrentAccount,
+    getCurrentActivityEvents,
+  };
 }
 
 describe("requireCurrentSubscription", () => {
@@ -117,6 +124,21 @@ describe("requireCurrentSubscription", () => {
       "account.subscription_changed",
     ]);
     expect(view.historyUnavailable).toBe(false);
+  });
+
+  it("reads the history alongside the entitlements, not after them", async () => {
+    let answer: (value: AccountApiEntitlements) => void = () => {};
+    const pending = new Promise<AccountApiEntitlements>((done) => {
+      answer = done;
+    });
+    const { dal, getCurrentActivityEvents } = await loadHarness({ entitlements: pending });
+
+    const view = dal.requireCurrentSubscription();
+    await new Promise((done) => setTimeout(done, 0));
+
+    expect(getCurrentActivityEvents).toHaveBeenCalledTimes(1);
+    answer(entitlements);
+    await expect(view).resolves.toMatchObject({ historyUnavailable: false });
   });
 
   it("keeps the plan readable when the history cannot be loaded", async () => {
