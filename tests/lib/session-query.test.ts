@@ -126,6 +126,64 @@ describe("session DTO mapping", () => {
   });
 });
 
+describe("rows the console does not fully know", () => {
+  it("reads a session or activity row that carries a field added after this console", () => {
+    const sessions = mapAccountSessions(USER_ID, [{ ...sessionRow, ip_address: "203.0.113.9" }], {
+      now: new Date("2026-09-03T09:00:00.000Z"),
+    });
+    const events = mapAccountActivityEvents(USER_ID, [{ ...eventRow, region: "ap-south-1" }]);
+
+    expect(sessions).toHaveLength(1);
+    expect(JSON.stringify(sessions)).not.toContain("203.0.113.9");
+    expect(events).toHaveLength(1);
+    expect(JSON.stringify(events)).not.toContain("ap-south-1");
+  });
+
+  it("leaves out one row it cannot read and keeps the rest of the page", () => {
+    const sessions = mapAccountSessions(
+      USER_ID,
+      [
+        sessionRow,
+        {
+          ...sessionRow,
+          id: "f9f3ae4d-6616-4c9c-bd9e-233176fe9d33",
+          source: "Legacy Desktop",
+          last_seen_at: "not a time",
+        },
+      ],
+      { now: new Date("2026-09-03T09:00:00.000Z") },
+    );
+    const events = mapAccountActivityEvents(USER_ID, [
+      eventRow,
+      { ...eventRow, id: "b1f0c7a2-3d4e-4f5a-8b6c-7d8e9f0a1b2c", event_type: "X" },
+    ]);
+
+    expect(sessions.map((session) => session.id)).toEqual([SESSION_ID]);
+    expect(events.map((event) => event.id)).toEqual([EVENT_ID]);
+  });
+
+  it("shows an event with an outcome it does not know as unknown rather than hiding it", () => {
+    const events = mapAccountActivityEvents(USER_ID, [{ ...eventRow, outcome: "challenged" }]);
+
+    expect(events.map((event) => event.outcome)).toEqual(["unknown"]);
+  });
+
+  it("still refuses the whole list when any row belongs to someone else, readable or not", () => {
+    expect(() =>
+      mapAccountSessions(USER_ID, [
+        sessionRow,
+        { ...sessionRow, user_id: OTHER_USER_ID, source: "X" },
+      ]),
+    ).toThrow(/owner mismatch/i);
+    expect(() =>
+      mapAccountActivityEvents(USER_ID, [eventRow, { user_id: OTHER_USER_ID, extra: true }]),
+    ).toThrow(/owner mismatch/i);
+    expect(() => mapAccountSessions(USER_ID, [{ ...sessionRow, user_id: undefined }])).toThrow(
+      /owner mismatch/i,
+    );
+  });
+});
+
 describe("account session query", () => {
   it("loads account sessions through the Account API after verifying the user", async () => {
     const { client } = createClient();
@@ -157,13 +215,31 @@ describe("account session query", () => {
     ["an unusable identity", { malformedIdentity: true }],
     ["a provider query error", { queryError: true }],
     ["a missing bearer token", { accessToken: null }],
-    ["malformed session rows", { sessionRows: [{ ...sessionRow, created_at: "not-a-date" }] }],
+    // One unreadable row no longer fails the page (it is left out); a list that is not a
+    // list, or a row of another account, still does.
+    ["a session list that is not a list", { sessionRows: { rows: [sessionRow] } }],
+    ["another account's session row", { sessionRows: [{ ...sessionRow, user_id: OTHER_USER_ID }] }],
   ])("raises a generic session unavailable error for %s", async (_label, options) => {
     const { client } = createClient(options);
 
     await expect(loadAccountSessions(client)).rejects.toThrowError(
       ACCOUNT_SESSIONS_UNAVAILABLE_MESSAGE,
     );
+  });
+});
+
+describe("one unreadable row", () => {
+  it("is left out of the Sessions page rather than taking it down", async () => {
+    const { client } = createClient({
+      sessionRows: [
+        sessionRow,
+        { ...sessionRow, id: "f9f3ae4d-6616-4c9c-bd9e-233176fe9d33", created_at: "not-a-date" },
+      ],
+    });
+
+    const sessions = await loadAccountSessions(client);
+
+    expect(sessions?.map((session) => session.id)).toEqual([SESSION_ID]);
   });
 });
 
@@ -196,7 +272,8 @@ describe("account activity query", () => {
     ["an unusable identity", { malformedIdentity: true }],
     ["a provider query error", { queryError: true }],
     ["a missing bearer token", { accessToken: null }],
-    ["malformed activity rows", { activityRows: [{ ...eventRow, outcome: "maybe" }] }],
+    ["an activity list that is not a list", { activityRows: "events" }],
+    ["another account's activity row", { activityRows: [{ ...eventRow, user_id: OTHER_USER_ID }] }],
   ])("raises a generic activity unavailable error for %s", async (_label, options) => {
     const { client } = createClient(options);
 

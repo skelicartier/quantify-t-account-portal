@@ -14,6 +14,8 @@ import {
   fetchAccountApiNotifications,
   fetchAccountApiMe,
   fetchAccountApiProfile,
+  fetchAccountApiActivity,
+  fetchAccountApiSessions,
   postAccountApiJson,
   recordAccountApiNotificationReceipt,
   requestAccountApiAccountDeletion,
@@ -523,6 +525,46 @@ describe("Account API client", () => {
     expect(result.profile.gain_colour).toBe("red_up");
     expect(result.profile.notify_weekly_summary).toBe(true);
     expect(result.profile).not.toHaveProperty("added_later");
+  });
+
+  it("hands on session and activity rows with fields it does not know, for the mapper to read", async () => {
+    const session = {
+      id: "4a9d2d8b-f3b4-430f-9554-5e6cfb9d9a80",
+      user_id: USER_ID,
+      source: "web",
+      provider: "azure",
+      client_instance_id: null,
+      device_name: null,
+      created_at: "2026-09-01T08:00:00Z",
+      last_seen_at: "2026-09-03T08:00:00Z",
+      expires_at: null,
+      revoked_at: null,
+      revoke_reason: null,
+      ip_address: "203.0.113.9",
+    };
+    const event = {
+      id: "22101fb2-9fe0-4833-8122-41d41f98f08d",
+      user_id: USER_ID,
+      session_id: null,
+      event_type: "login.success",
+      outcome: "challenged",
+      source: "web",
+      occurred_at: "2026-09-03T08:01:00Z",
+      created_at: "2026-09-03T08:01:01Z",
+    };
+    const fetcher = vi
+      .fn<TestFetcher>()
+      .mockResolvedValueOnce(
+        jsonResponse({ ok: true, correlation_id: "qt-s", sessions: [session], next: null }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ ok: true, correlation_id: "qt-a", events: [event] }));
+    const options = { environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL }, fetcher };
+
+    const sessions = await fetchAccountApiSessions("bearer-token", options);
+    const activity = await fetchAccountApiActivity("bearer-token", options);
+
+    expect(sessions.sessions).toHaveLength(1);
+    expect(activity.events).toHaveLength(1);
   });
 
   it("reads both the older encrypted export descriptor and the plain JSON one", async () => {

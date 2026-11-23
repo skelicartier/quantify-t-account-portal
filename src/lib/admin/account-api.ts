@@ -495,27 +495,22 @@ const adminActivitySchema = z
   })
   .strict();
 
-const accountActivitySchema = adminActivitySchema
-  .extend({
-    user_id: z.guid(),
-  })
-  .strict();
+// The caller's own sessions and activity. Each row is checked by `lib/dto/session.ts`, which
+// leaves out a row it cannot read instead of failing the page; checking rows here as well
+// would turn one row the console does not know (an added column, a new outcome, a legacy row
+// from the database move) back into an unavailable Sessions or Activity page. Not `.strict()`
+// for the same reason: the service adds fields over time.
+export const accountApiSessionsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  sessions: z.array(z.unknown()).max(50),
+});
 
-export const accountApiSessionsSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    sessions: z.array(adminSessionSchema).max(50),
-  })
-  .strict();
-
-export const accountApiActivitySchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    events: z.array(accountActivitySchema).max(100),
-  })
-  .strict();
+export const accountApiActivitySchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  events: z.array(z.unknown()).max(100),
+});
 
 export const accountApiAdminMetricsSchema = z
   .object({
