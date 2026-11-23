@@ -151,6 +151,9 @@ function DeletionHold({ request }: { request: DeletionRequest }) {
   const brokerHold = request.hold?.code === DELETION_BROKER_HOLD_CODE;
   if (!brokerHold && request.status !== "blocked" && request.status !== "failed") return null;
   const nextCheck = request.hold?.next_check_at || request.next_attempt_at;
+  // Failed on its last attempt, or blocked, with nothing more scheduled: the request can then
+  // be neither cancelled nor made again here, so the person is told who can finish it.
+  const stopped = !brokerHold && !nextCheck;
   return (
     <Callout
       tone={brokerHold ? "attention" : "danger"}
@@ -163,6 +166,15 @@ function DeletionHold({ request }: { request: DeletionRequest }) {
           Your data is erased once each broker confirms its cancels; this is checked again
           automatically, and you can still cancel the deletion until the scheduled date.
         </p>
+      ) : stopped ? (
+        <>
+          {request.last_error && <p>{sentence(request.last_error)}</p>}
+          <p>
+            It will not be tried again on its own: our team has to complete or release it. Ask from
+            Help &gt; Chat with Support in the desktop app, or write to
+            contact@quantifyterminal.com.
+          </p>
+        </>
       ) : (
         <p>{request.last_error ? sentence(request.last_error) : "It will be tried again."}</p>
       )}

@@ -360,3 +360,55 @@ it("says a cancelled deletion is cancelled, and stops saying it was requested", 
   expect(screen.queryByText("Deletion requested")).toBeNull();
   expect(screen.getByRole("button", { name: /request deletion/i })).toBeEnabled();
 });
+
+it("tells the person who can finish a deletion that has stopped with no further attempt", () => {
+  const active = lifecycle.deletion.active!;
+  const stuck = {
+    ...active,
+    status: "failed" as const,
+    can_cancel: false,
+    attempts: 3,
+    last_error: "deletion cleanup unavailable",
+    next_attempt_at: "",
+    hold: null,
+  };
+  render(
+    <AccountDataControls
+      lifecycle={{ ...lifecycle, deletion: { active: stuck, requests: [stuck] } }}
+      requestExportAction={successAction}
+      requestDeletionAction={successAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
+
+  const callout = screen.getByText("Deletion has not completed").closest(".callout")!;
+  expect(callout).toHaveTextContent("Deletion cleanup unavailable.");
+  expect(callout).toHaveTextContent(/our team has to complete or release it/iu);
+  expect(callout).toHaveTextContent("Chat with Support");
+  expect(callout).not.toHaveTextContent("It will be tried again.");
+  expect(callout).not.toHaveTextContent("Next check");
+});
+
+it("keeps saying a failed deletion is tried again while another attempt is due", () => {
+  const active = lifecycle.deletion.active!;
+  const retrying = {
+    ...active,
+    status: "failed" as const,
+    last_error: "",
+    next_attempt_at: "2026-09-20T02:00:00Z",
+    hold: null,
+  };
+  render(
+    <AccountDataControls
+      lifecycle={{ ...lifecycle, deletion: { active: retrying, requests: [retrying] } }}
+      requestExportAction={successAction}
+      requestDeletionAction={successAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
+
+  const callout = screen.getByText("Deletion has not completed").closest(".callout")!;
+  expect(callout).toHaveTextContent("It will be tried again.");
+  expect(callout).toHaveTextContent("Next check");
+  expect(callout).not.toHaveTextContent(/our team/iu);
+});
