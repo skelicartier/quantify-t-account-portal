@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AccountDataControls } from "@/components/account/account-data-controls";
@@ -156,7 +156,7 @@ it("confirms a deletion request with what the erasure removes and what it keeps"
     },
   }));
 
-  render(
+  const { rerender } = render(
     <AccountDataControls
       lifecycle={{ ...lifecycle, deletion: { active: null, requests: [] } }}
       requestExportAction={successAction}
@@ -171,6 +171,17 @@ it("confirms a deletion request with what the erasure removes and what it keeps"
   await user.type(within(deletionSection).getByLabelText(/current password/i), "pw");
   await user.type(within(deletionSection).getByLabelText(/confirmation/i), "DELETE MY ACCOUNT");
   await user.click(within(deletionSection).getByRole("button", { name: /request deletion/i }));
+  await waitFor(() => expect(requestDeletionAction).toHaveBeenCalled());
+
+  // The action revalidates the page, which then carries the request it made.
+  rerender(
+    <AccountDataControls
+      lifecycle={lifecycle}
+      requestExportAction={successAction}
+      requestDeletionAction={requestDeletionAction}
+      cancelDeletionAction={successAction}
+    />,
+  );
 
   const confirmation = await screen.findByRole("status");
   expect(confirmation).toHaveTextContent("Deletion requested");
@@ -301,4 +312,51 @@ it("describes the export as a private JSON copy, never as an encrypted file the 
   // The service writes the export as plain JSON, so the page never calls it encrypted.
   expect(exportSection).toHaveTextContent("A private JSON copy of your account data");
   expect(exportSection).not.toHaveTextContent(/encrypted/iu);
+});
+
+it("says a cancelled deletion is cancelled, and stops saying it was requested", async () => {
+  const user = userEvent.setup();
+  const requestDeletionAction = vi.fn(async () => ({
+    ...INITIAL_ACCOUNT_LIFECYCLE_STATE,
+    status: "success" as const,
+    message: "Deletion request created.",
+  }));
+  const cancelDeletionAction = vi.fn(async () => ({
+    ...INITIAL_ACCOUNT_LIFECYCLE_STATE,
+    status: "success" as const,
+    message: "Deletion request cancelled.",
+  }));
+  const idle = { ...lifecycle, deletion: { active: null, requests: [] } };
+  const props = {
+    requestExportAction: successAction,
+    requestDeletionAction,
+    cancelDeletionAction,
+  };
+  const { rerender } = render(<AccountDataControls lifecycle={idle} {...props} />);
+
+  const deletionSection = () =>
+    screen.getByRole("heading", { name: "Controlled deletion" }).closest("section")!;
+  await user.type(within(deletionSection()).getByLabelText(/current password/i), "pw");
+  await user.type(within(deletionSection()).getByLabelText(/confirmation/i), "DELETE MY ACCOUNT");
+  await user.click(within(deletionSection()).getByRole("button", { name: /request deletion/i }));
+  await waitFor(() => expect(requestDeletionAction).toHaveBeenCalled());
+
+  // Revalidation brings the pending request, and with it the cancel form.
+  rerender(<AccountDataControls lifecycle={lifecycle} {...props} />);
+  expect(await screen.findByText("Deletion requested")).toBeVisible();
+
+  await user.type(within(deletionSection()).getByLabelText(/current password/i), "pw");
+  await user.type(
+    within(deletionSection()).getByLabelText(/confirmation/i),
+    ACCOUNT_DELETION_CANCEL_CONFIRMATION,
+  );
+  await user.click(within(deletionSection()).getByRole("button", { name: /cancel deletion/i }));
+  await waitFor(() => expect(cancelDeletionAction).toHaveBeenCalled());
+
+  // Revalidation brings no active request: the cancel form is gone, and so must be the
+  // statement that the account is scheduled for deletion.
+  rerender(<AccountDataControls lifecycle={idle} {...props} />);
+  expect(await screen.findByText("Deletion request cancelled.")).toBeVisible();
+  expect(screen.queryByText("Deletion requested")).toBeNull();
+  expect(screen.getByRole("button", { name: /request deletion/i })).toBeEnabled();
 });

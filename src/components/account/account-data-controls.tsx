@@ -332,9 +332,15 @@ export function AccountDataControls({
           description="Close this account and remove its data."
         >
           {/* Outside the forms on purpose: once the request exists the page re-renders with
-              the cancel form in place of the request form, and the confirmation must stay. */}
-          {deleteState.status === "success" && (
+              the cancel form in place of the request form, and the confirmation must stay.
+              It is shown only while that request is active, so a cancel takes it away. */}
+          {deleteState.status === "success" && activeDeletion && (
             <DeletionConfirmation message={deleteState.message} erasure={deleteState.erasure} />
+          )}
+          {/* The cancel form goes as soon as its cancel works, so its confirmation is said
+              here, where it survives that. */}
+          {cancelState.status === "success" && !activeDeletion && (
+            <ActionMessage state={cancelState} />
           )}
           <Card danger>
             {activeDeletion ? (
@@ -363,7 +369,7 @@ export function AccountDataControls({
                       state={cancelState}
                     />
                   </div>
-                  <ActionMessage state={cancelState} />
+                  {cancelState.status === "error" && <ActionMessage state={cancelState} />}
                   <div className="form-actions">
                     <Button type="submit" disabled={cancelPending}>
                       <RotateCcw size={16} aria-hidden="true" />
