@@ -39,6 +39,7 @@ import {
   requestAccountDeletion,
   requestAccountExport,
 } from "@/app/account/data/actions";
+import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
 import { AccountApiRequestError } from "@/lib/admin/account-api";
 
 const lifecycle = {
@@ -236,4 +237,88 @@ it("maps lifecycle API conflicts to reload-safe messages", async () => {
 
   expect(result.status).toBe("error");
   expect(result.message).toMatch(/legal hold/i);
+});
+
+describe("the shared lifecycle revision", () => {
+  // The revision belongs to one document every account shares, so another customer's export,
+  // or a worker pass, moves it. What the person confirmed is their own rows.
+  const ownExport = { id: "24000000-0000-4000-8000-000000000001", status: "ready" };
+  const mine = { ...lifecycle, exports: [ownExport] };
+  const shown = lifecycleRowsFingerprint(mine as never);
+
+  function staleForm(confirmation = ACCOUNT_EXPORT_CONFIRMATION) {
+    const data = form({ revision: "revision-when-the-page-loaded", confirmation });
+    data.set("ownRows", shown);
+    return data;
+  }
+
+  it("goes ahead against the current revision when only other accounts' work moved it", async () => {
+    mocks.fetchAccountApiAccountLifecycle.mockResolvedValue({
+      ...mine,
+      revision: "moved-by-others",
+    });
+
+    const result = await requestAccountExport(INITIAL_ACCOUNT_LIFECYCLE_STATE, staleForm());
+
+    expect(result.status).toBe("success");
+    expect(mocks.requestAccountApiAccountExport).toHaveBeenCalledWith(
+      "server-token",
+      expect.objectContaining({ expected_revision: "moved-by-others" }),
+      expect.anything(),
+    );
+  });
+
+  it("still says the page changed when this person's own rows changed", async () => {
+    mocks.fetchAccountApiAccountLifecycle.mockResolvedValue({
+      ...mine,
+      revision: "moved",
+      exports: [{ ...ownExport, status: "expired" }],
+    });
+
+    const result = await requestAccountExport(INITIAL_ACCOUNT_LIFECYCLE_STATE, staleForm());
+
+    expect(result).toMatchObject({
+      status: "error",
+      message: "This page changed. Reload and try again.",
+    });
+    expect(mocks.requestAccountApiAccountExport).not.toHaveBeenCalled();
+  });
+
+  it("still says the page changed for a form that did not say what it showed", async () => {
+    mocks.fetchAccountApiAccountLifecycle.mockResolvedValue({ ...mine, revision: "moved" });
+
+    const result = await requestAccountExport(
+      INITIAL_ACCOUNT_LIFECYCLE_STATE,
+      form({ revision: "revision-when-the-page-loaded" }),
+    );
+
+    expect(result.status).toBe("error");
+    expect(mocks.requestAccountApiAccountExport).not.toHaveBeenCalled();
+  });
+
+  it("tries once more when another account's work lands between the read and the write", async () => {
+    const conflict = new AccountApiRequestError({
+      status: 409,
+      code: "revision_conflict",
+      message: "stale",
+      correlationId: "qt-conflict",
+    });
+    mocks.fetchAccountApiAccountLifecycle
+      .mockResolvedValueOnce({ ...mine, revision: "first-read" })
+      .mockResolvedValueOnce({ ...mine, revision: "second-read" });
+    mocks.requestAccountApiAccountDeletion
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({ ok: true });
+
+    const result = await requestAccountDeletion(
+      INITIAL_ACCOUNT_LIFECYCLE_STATE,
+      staleForm(ACCOUNT_DELETION_CONFIRMATION),
+    );
+
+    expect(result.status).toBe("success");
+    const calls = mocks.requestAccountApiAccountDeletion.mock.calls;
+    expect(calls.map((call) => call[1].expected_revision)).toEqual(["first-read", "second-read"]);
+    // A fresh key: the refused attempt wrote nothing, and its key was released.
+    expect(calls[0]![2].idempotencyKey).not.toBe(calls[1]![2].idempotencyKey);
+  });
 });

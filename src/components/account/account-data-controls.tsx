@@ -21,6 +21,7 @@ import {
   type AccountErasureSummary,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
+import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
 import type { AccountApiAccountLifecycle } from "@/lib/admin/account-api";
 import { formatLabel, pluralize } from "@/lib/format";
 
@@ -258,6 +259,9 @@ export function AccountDataControls({
     INITIAL_ACCOUNT_LIFECYCLE_STATE,
   );
   const activeDeletion = lifecycle.deletion.active;
+  // What this person's own rows were when the page was drawn, so a revision moved only by
+  // other accounts' work does not refuse their request (see `lifecycleRowsFingerprint`).
+  const ownRows = lifecycleRowsFingerprint(lifecycle);
   // The Account API counts only exports still being made or still downloadable against the
   // per-account limit; failed and expired rows are history it lists but does not count.
   const liveExports = lifecycle.exports.filter((item) => LIVE_EXPORT_STATUSES.has(item.status));
@@ -283,6 +287,7 @@ export function AccountDataControls({
         >
           <form action={exportFormAction} className="form">
             <input type="hidden" name="revision" value={lifecycle.revision} />
+            <input type="hidden" name="ownRows" value={ownRows} />
             <div className="form-grid">
               <PasswordConfirmationFields
                 idPrefix="export"
@@ -372,6 +377,7 @@ export function AccountDataControls({
               {activeDeletion?.can_cancel ? (
                 <form action={cancelFormAction} className="form">
                   <input type="hidden" name="revision" value={lifecycle.revision} />
+                  <input type="hidden" name="ownRows" value={ownRows} />
                   <input type="hidden" name="requestId" value={activeDeletion.id} />
                   <div className="form-grid">
                     <PasswordConfirmationFields
@@ -392,6 +398,7 @@ export function AccountDataControls({
               ) : (
                 <form action={deleteFormAction} className="form">
                   <input type="hidden" name="revision" value={lifecycle.revision} />
+                  <input type="hidden" name="ownRows" value={ownRows} />
                   <div className="form-grid">
                     <PasswordConfirmationFields
                       idPrefix="delete"

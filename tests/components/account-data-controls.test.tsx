@@ -8,6 +8,7 @@ import {
   INITIAL_ACCOUNT_LIFECYCLE_STATE,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
+import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
 import type { AccountApiAccountLifecycle } from "@/lib/admin/account-api";
 
 const lifecycle: AccountApiAccountLifecycle = {
@@ -126,6 +127,7 @@ it("submits export and cancellation forms with current revision", async () => {
   expect(requestExportAction).toHaveBeenCalled();
   const exportForm = requestExportAction.mock.calls[0]?.[1] as FormData;
   expect(exportForm.get("revision")).toBe(lifecycle.revision);
+  expect(exportForm.get("ownRows")).toBe(lifecycleRowsFingerprint(lifecycle));
   expect(exportForm.get("confirmation")).toBe(ACCOUNT_EXPORT_CONFIRMATION);
 
   const deletionSection = screen
@@ -140,6 +142,7 @@ it("submits export and cancellation forms with current revision", async () => {
 
   const cancelForm = cancelDeletionAction.mock.calls[0]?.[1] as FormData;
   expect(cancelForm.get("revision")).toBe(lifecycle.revision);
+  expect(cancelForm.get("ownRows")).toBe(lifecycleRowsFingerprint(lifecycle));
   expect(cancelForm.get("requestId")).toBe(lifecycle.deletion.active!.id);
 });
 

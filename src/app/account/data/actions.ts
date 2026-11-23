@@ -22,6 +22,7 @@ import {
   singlePasswordValue,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
+import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
 import { requireMutationAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
@@ -105,10 +106,50 @@ async function authorizedLifecycleMutation(formData: FormData, expectedConfirmat
   if (verification !== "verified") return { ok: false as const, state: SERVICE_ERROR };
 
   const lifecycle = await fetchAccountApiAccountLifecycle(session.accessToken);
-  if (lifecycle.revision !== revision) {
+  // The revision is the shared lifecycle document's, so any account's export or deletion, or
+  // a worker pass, moves it. When this person's own rows are as the page showed them, what
+  // they confirmed still holds, and the request goes ahead against the current revision.
+  if (lifecycle.revision !== revision && !ownRowsAsShown(formData, lifecycle)) {
     return { ok: false as const, state: formError("This page changed. Reload and try again.") };
   }
-  return { ok: true as const, session, lifecycle, revision, confirmation: confirmation ?? "" };
+  return {
+    ok: true as const,
+    session,
+    lifecycle,
+    revision: lifecycle.revision,
+    confirmation: confirmation ?? "",
+  };
+}
+
+function ownRowsAsShown(
+  formData: FormData,
+  lifecycle: Awaited<ReturnType<typeof fetchAccountApiAccountLifecycle>>,
+): boolean {
+  const shown = singleFormValue(formData, "ownRows");
+  return shown !== null && shown === lifecycleRowsFingerprint(lifecycle);
+}
+
+/**
+ * Send the change against the revision just read, and once more against a fresh one if
+ * another account's work moved the shared document between that read and this write, as long
+ * as this person's own rows are still as the page showed them. Each attempt has its own
+ * idempotency key: a refused attempt wrote nothing, and the service released its key.
+ */
+async function sendAgainstCurrentRevision<T>(
+  formData: FormData,
+  authorized: { session: { accessToken: string }; revision: string },
+  send: (revision: string, idempotencyKey: string) => Promise<T>,
+): Promise<T> {
+  try {
+    return await send(authorized.revision, `portal-${randomUUID()}`);
+  } catch (error) {
+    if (!(error instanceof AccountApiRequestError && error.code === "revision_conflict")) {
+      throw error;
+    }
+    const fresh = await fetchAccountApiAccountLifecycle(authorized.session.accessToken);
+    if (!ownRowsAsShown(formData, fresh)) throw error;
+    return await send(fresh.revision, `portal-${randomUUID()}`);
+  }
 }
 
 function mapAccountApiError(error: unknown): AccountLifecycleActionState {
@@ -140,14 +181,12 @@ export async function requestAccountExport(
     await requireSameOriginServerAction();
     const authorized = await authorizedLifecycleMutation(formData, ACCOUNT_EXPORT_CONFIRMATION);
     if (!authorized.ok) return authorized.state;
-    await requestAccountApiAccountExport(
-      authorized.session.accessToken,
-      {
-        expected_revision: authorized.revision,
-        format: "json",
-        confirmation: authorized.confirmation,
-      },
-      { idempotencyKey: `portal-${randomUUID()}` },
+    await sendAgainstCurrentRevision(formData, authorized, (revision, idempotencyKey) =>
+      requestAccountApiAccountExport(
+        authorized.session.accessToken,
+        { expected_revision: revision, format: "json", confirmation: authorized.confirmation },
+        { idempotencyKey },
+      ),
     );
     revalidatePath("/account/data");
     return {
@@ -169,13 +208,15 @@ export async function requestAccountDeletion(
     await requireSameOriginServerAction();
     const authorized = await authorizedLifecycleMutation(formData, ACCOUNT_DELETION_CONFIRMATION);
     if (!authorized.ok) return authorized.state;
-    const result = await requestAccountApiAccountDeletion(
-      authorized.session.accessToken,
-      {
-        expected_revision: authorized.revision,
-        confirmation: authorized.confirmation,
-      },
-      { idempotencyKey: `portal-${randomUUID()}` },
+    const result = await sendAgainstCurrentRevision(
+      formData,
+      authorized,
+      (revision, idempotencyKey) =>
+        requestAccountApiAccountDeletion(
+          authorized.session.accessToken,
+          { expected_revision: revision, confirmation: authorized.confirmation },
+          { idempotencyKey },
+        ),
     );
     revalidatePath("/account/data");
     const accepted: AccountLifecycleActionState = {
@@ -208,14 +249,16 @@ export async function cancelAccountDeletion(
     if (!authorized.ok) return authorized.state;
     const requestId = singleFormValue(formData, "requestId");
     if (!requestId) return formError("There is no cancellable deletion request for this account.");
-    await cancelAccountApiAccountDeletion(
-      authorized.session.accessToken,
-      {
-        expected_revision: authorized.revision,
-        request_id: requestId,
-        confirmation: authorized.confirmation,
-      },
-      { idempotencyKey: `portal-${randomUUID()}` },
+    await sendAgainstCurrentRevision(formData, authorized, (revision, idempotencyKey) =>
+      cancelAccountApiAccountDeletion(
+        authorized.session.accessToken,
+        {
+          expected_revision: revision,
+          request_id: requestId,
+          confirmation: authorized.confirmation,
+        },
+        { idempotencyKey },
+      ),
     );
     revalidatePath("/account/data");
     return {
