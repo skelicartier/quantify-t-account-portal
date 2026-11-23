@@ -29,6 +29,26 @@ import type { AccountProfileDto } from "@/lib/dto/profile";
 import type { AccountActivityEventDto, AccountSessionDto } from "@/lib/dto/session";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
+type RequestClient = AccountDataClient & ProfileDataClient & AccountSessionDataClient;
+
+/**
+ * The server client for this request, with its `getUser` asked once and shared.
+ *
+ * The account, profile, sessions and activity loaders each verify who is signed in before
+ * their own read. They used to ask `/auth/user` each time, so the overview made three
+ * identity calls after the proxy's; now they share one answer, and a session refresh inside
+ * `getUser` happens once rather than once per loader. Each loader still checks that answer
+ * itself and maps a failure to its own unavailable error.
+ */
+const getRequestClient = cache(async (): Promise<RequestClient> => {
+  const client = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+  let user: ReturnType<typeof client.getUser> | null = null;
+  return {
+    getUser: () => (user ??= client.getUser()),
+    getAccessToken: () => client.getAccessToken(),
+  } as RequestClient;
+});
+
 /**
  * Resolve the caller's account overview using the same failure-class split as the
  * profile loader: `null` means only that Auth reported no verified user, while a
@@ -37,14 +57,14 @@ import { createServerAzureClient } from "@/lib/supabase/server";
  * to the login page during a transport outage and mask the profile route's 5xx.
  */
 export const getCurrentAccount = cache(async (): Promise<AccountOverviewDto | null> => {
-  let client: Awaited<ReturnType<typeof createServerAzureClient>>;
+  let client: RequestClient;
   try {
-    client = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+    client = await getRequestClient();
   } catch {
     // Never surface provider or configuration detail from a failed factory.
     throw new AccountOverviewUnavailableError();
   }
-  return await loadAccountOverview(client as AccountDataClient);
+  return await loadAccountOverview(client);
 });
 
 /**
@@ -74,14 +94,14 @@ export async function requireCurrentAccount(): Promise<AccountOverviewDto> {
  * error rather than redirecting an authenticated visitor to the login page.
  */
 export const getCurrentProfile = cache(async (): Promise<AccountProfileDto | null> => {
-  let client: Awaited<ReturnType<typeof createServerAzureClient>>;
+  let client: RequestClient;
   try {
-    client = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+    client = await getRequestClient();
   } catch {
     // Never surface provider or configuration detail from a failed factory.
     throw new AccountProfileUnavailableError();
   }
-  return await loadAccountProfile(client as ProfileDataClient);
+  return await loadAccountProfile(client);
 });
 
 export async function requireCurrentProfile(): Promise<AccountProfileDto> {
@@ -95,13 +115,13 @@ export async function requireCurrentProfile(): Promise<AccountProfileDto> {
 }
 
 export const getCurrentSessions = cache(async (): Promise<AccountSessionDto[] | null> => {
-  let client: Awaited<ReturnType<typeof createServerAzureClient>>;
+  let client: RequestClient;
   try {
-    client = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+    client = await getRequestClient();
   } catch {
     throw new AccountSessionsUnavailableError();
   }
-  return await loadAccountSessions(client as AccountSessionDataClient);
+  return await loadAccountSessions(client);
 });
 
 export async function requireCurrentSessions(): Promise<AccountSessionDto[]> {
@@ -115,13 +135,13 @@ export async function requireCurrentSessions(): Promise<AccountSessionDto[]> {
 
 export const getCurrentActivityEvents = cache(
   async (): Promise<AccountActivityEventDto[] | null> => {
-    let client: Awaited<ReturnType<typeof createServerAzureClient>>;
+    let client: RequestClient;
     try {
-      client = await createServerAzureClient({ cookieWriteMode: "best-effort" });
+      client = await getRequestClient();
     } catch {
       throw new AccountActivityUnavailableError();
     }
-    return await loadAccountActivityEvents(client as AccountSessionDataClient);
+    return await loadAccountActivityEvents(client);
   },
 );
 

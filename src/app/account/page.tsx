@@ -16,13 +16,17 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AccountPage() {
-  const account = await requireCurrentAccount();
   // The briefing's lists are extras: a failed read shows as such, never as a broken page.
-  const [entry, sessions, events] = await Promise.allSettled([
+  // They are started before the guard so they travel with its reads, and shown only once
+  // it has passed; `allSettled` never rejects, so a guard that redirects leaves nothing
+  // unhandled.
+  const extras = Promise.allSettled([
     getAdminEntry(),
     getCurrentSessions(),
     getCurrentActivityEvents(),
   ]);
+  const account = await requireCurrentAccount();
+  const [entry, sessions, events] = await extras;
   return (
     <AccountOverview
       account={account}
