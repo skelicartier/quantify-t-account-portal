@@ -270,3 +270,39 @@ describe("what a rollback may re-publish", () => {
     expect(rollbackRefusalReason({ ...good, version: "" })).toMatch(/no version/iu);
   });
 });
+
+describe("a release service that stops answering", () => {
+  it("gives up after its time budget instead of holding the page", async () => {
+    let seen: AbortSignal | undefined;
+    const fetcher = vi.fn(
+      (_url: URL | RequestInfo, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          seen = init?.signal ?? undefined;
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      fetchReleaseCatalogue("token", {
+        environment: env("https://updates.example.test"),
+        fetcher,
+        timeoutMs: 20,
+      }),
+    ).rejects.toBeInstanceOf(ReleaseApiUnavailableError);
+    expect(seen).toBeInstanceOf(AbortSignal);
+  });
+
+  it("sends a time budget on every call by default", async () => {
+    let seen: AbortSignal | undefined;
+    const fetcher = vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => {
+      seen = init?.signal ?? undefined;
+      return jsonResponse({ ok: true, version: "1.4.0", serving: true });
+    }) as unknown as typeof fetch;
+
+    await publishReleaseManifest("token", { version: "1.4.0" } as never, {
+      environment: env("https://updates.example.test"),
+      fetcher,
+    }).catch(() => undefined);
+    expect(seen).toBeInstanceOf(AbortSignal);
+  });
+});

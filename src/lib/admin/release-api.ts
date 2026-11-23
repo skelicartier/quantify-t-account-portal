@@ -148,9 +148,20 @@ export type ReleaseCatalogueView = Pick<
   "signingConfigured" | "currentVersion" | "entries"
 >;
 
+/**
+ * How long one call to the release service may take before the console gives up. A
+ * function that accepts the connection and then stalls (a cold start, a store waiting on
+ * the network) would otherwise hold the page or the action until the platform's own
+ * limit, instead of the "release service unavailable" state the page already has. Long
+ * enough for a publish, which signs the manifest and writes two documents.
+ */
+const RELEASE_API_TIMEOUT_MS = 20_000;
+
 type ReleaseFetchOptions = {
   environment?: Readonly<Partial<Record<string, string>>>;
   fetcher?: typeof fetch;
+  /** Overrides the time budget; for tests, which cannot wait twenty seconds. */
+  timeoutMs?: number;
 };
 
 async function callReleaseApi(
@@ -173,6 +184,8 @@ async function callReleaseApi(
     method: options.body ? "POST" : "GET",
     cache: "no-store",
     headers,
+    // An abort lands in the catch below, the same as a refused connection.
+    signal: AbortSignal.timeout(options.timeoutMs ?? RELEASE_API_TIMEOUT_MS),
   };
   if (options.body) {
     headers["Content-Type"] = "application/json";
