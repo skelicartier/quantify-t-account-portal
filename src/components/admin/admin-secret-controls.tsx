@@ -112,7 +112,12 @@ export function AdminSecretControls({
               id={valueId}
               name="value"
               type={isSecret ? "password" : "text"}
-              autoComplete="off"
+              // Browsers ignore `off` on a password field and offer to fill the console
+              // login into it, or to save a pasted key as that login. `new-password` is
+              // honoured; the two data attributes keep 1Password and LastPass away too.
+              autoComplete={isSecret ? "new-password" : "off"}
+              data-1p-ignore
+              data-lpignore="true"
               spellCheck={false}
               maxLength={SECRET_VALUE_MAX_LENGTH}
               required

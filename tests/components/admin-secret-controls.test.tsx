@@ -129,3 +129,15 @@ describe("AdminSecretControls after a refused save", () => {
     expect(screen.getByLabelText("Add a key to Market data key")).toHaveValue(KEY);
   });
 });
+
+describe("AdminSecretControls and password managers", () => {
+  it("asks browsers and password managers neither to fill nor to save a provider key", () => {
+    render(controls());
+    const field = screen.getByLabelText("New value for Market data key");
+    expect(field).toHaveAttribute("type", "password");
+    // `off` is ignored on a password field; `new-password` is the value browsers honour.
+    expect(field).toHaveAttribute("autocomplete", "new-password");
+    expect(field).toHaveAttribute("data-1p-ignore");
+    expect(field).toHaveAttribute("data-lpignore", "true");
+  });
+});
