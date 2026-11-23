@@ -34,7 +34,14 @@ export default async function OvernightPage({ searchParams }: { searchParams: Se
   const hold = await getCurrentAccessHold();
   if (hold) return <AccessHoldPage title="Overnight" titleId="overnight-heading" hold={hold} />;
 
-  const view = await getOvernightMornings();
+  const requested = first(params.date);
+  const named = requested && /^\d{4}-\d{2}-\d{2}$/u.test(requested) ? requested : undefined;
+  const wantsBrief = tab !== "mornings";
+  // A morning the URL names does not depend on the list, so its brief is read alongside it.
+  const [view, namedBrief] = await Promise.all([
+    getOvernightMornings(),
+    named && wantsBrief ? getOvernightBrief(named) : null,
+  ]);
   if (view.status === "access") {
     return (
       <AccessHoldPage
@@ -45,12 +52,11 @@ export default async function OvernightPage({ searchParams }: { searchParams: Se
       />
     );
   }
-  const requested = first(params.date);
   const latest = view.status === "ready" ? view.mornings[0]?.date : undefined;
   // A date the URL names is read as asked, so an old link says it is old rather than
   // quietly showing today; with none, the newest morning opens.
-  const date = requested && /^\d{4}-\d{2}-\d{2}$/u.test(requested) ? requested : latest;
-  const brief = date && tab !== "mornings" ? await getOvernightBrief(date) : null;
+  const date = named ?? latest;
+  const brief = !date || !wantsBrief ? null : named ? namedBrief : await getOvernightBrief(date);
 
   return (
     <AccountOvernight
