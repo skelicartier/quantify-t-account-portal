@@ -22,6 +22,18 @@ describe("credential-surface security headers", () => {
     ).toBe(false);
   });
 
+  it("lets a form sent before the page's scripts load still name this origin", async () => {
+    // Under `no-referrer` a browser sends `Origin: null` with a plain form post (one sent
+    // before the page's scripts have loaded) and no Referer, so the same-origin check on
+    // every action refused it. `same-origin` sends the real origin to this site only, and
+    // still nothing to any other site.
+    const rules = await nextConfig.headers?.();
+    const globalRule = rules?.find(({ source }) => source === "/:path*");
+    const policy = globalRule?.headers.find(({ key }) => key === "Referrer-Policy")?.value;
+
+    expect(policy).toBe("same-origin");
+  });
+
   it("marks every credential and callback route private and no-store", async () => {
     const rules = await nextConfig.headers?.();
     const noStoreSources = new Set(

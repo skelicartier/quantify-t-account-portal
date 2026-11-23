@@ -46,8 +46,11 @@ const securityHeaders = [
     value: contentSecurityPolicy(false),
   },
   {
+    // Not `no-referrer`: under it a plain form post (one sent before the page's scripts
+    // load) carries `Origin: null`, and every action refuses it as cross-site. This sends
+    // the origin and address to this site only, and nothing to any other.
     key: "Referrer-Policy",
-    value: "no-referrer",
+    value: "same-origin",
   },
   {
     key: "X-Content-Type-Options",
