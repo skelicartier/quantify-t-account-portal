@@ -41,6 +41,7 @@ const profile: AccountProfileDto = {
   pulseMinSeverity: "medium",
   pulseDesktopAlerts: true,
   researchAiDrafting: true,
+  extendedFieldsRead: false,
   profileVersion: 4,
   updatedAt: "2026-09-02T08:00:00.000Z",
 };
@@ -71,6 +72,39 @@ describe("account profile forms", () => {
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container).not.toHaveTextContent(/photo|image|avatar/i);
     expect(container).not.toHaveTextContent(/passcode|pin/i);
+  });
+
+  it("hides the descriptive and focus fields while the profile read does not carry them", () => {
+    const { container } = render(
+      <ProfileForm profile={profile} action={vi.fn(async () => INITIAL_PROFILE_ACTION_STATE)} />,
+    );
+
+    // Their stored values are unknown, so showing defaults would misstate them and saving
+    // would overwrite them.
+    expect(screen.queryByLabelText("Display name")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Markets you care about" })).toBeNull();
+    expect(container.querySelector('input[name="extendedFields"]')).toBeNull();
+    expect(container.querySelector('input[name="interests"]')).toBeNull();
+  });
+
+  it("shows the stored descriptive and focus fields once the profile read carries them", () => {
+    const { container } = render(
+      <ProfileForm
+        profile={{
+          ...profile,
+          extendedFieldsRead: true,
+          displayName: "Avery S.",
+          interests: ["rates"],
+          primaryWorkflow: "research",
+        }}
+        action={vi.fn(async () => INITIAL_PROFILE_ACTION_STATE)}
+      />,
+    );
+
+    expect(screen.getByLabelText("Display name")).toHaveValue("Avery S.");
+    expect(screen.getByRole("checkbox", { name: "Rates" })).toBeChecked();
+    expect(screen.getByLabelText("Mostly here to")).toHaveValue("research");
+    expect(container.querySelector('input[name="extendedFields"]')).toHaveValue("shown");
   });
 
   it("renders cloud-backed preferences with explicit notification labels", () => {

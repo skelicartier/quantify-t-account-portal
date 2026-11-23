@@ -13,6 +13,7 @@ import {
   fetchAccountApiNotificationState,
   fetchAccountApiNotifications,
   fetchAccountApiMe,
+  fetchAccountApiProfile,
   postAccountApiJson,
   recordAccountApiNotificationReceipt,
   requestAccountApiAccountDeletion,
@@ -468,6 +469,60 @@ describe("Account API client", () => {
     const later = await fetchAccountApiAccountLifecycle("bearer-token", options);
     expect(later.exports[0]!.sections).toHaveLength(EXPORT_SECTIONS_KEPT);
     expect(later.exports[0]!.sections[0]).toBe("section_0");
+  });
+
+  it("reads a profile that carries the extended columns, and one with a field it does not know", async () => {
+    const baseProfile = {
+      user_id: USER_ID,
+      first_name: "Avery",
+      last_name: "Stone",
+      email: "owner@example.test",
+      phone: "",
+      country: "United States",
+      is_admin: false,
+      is_active: true,
+      timezone: "UTC",
+      default_currency: "USD",
+      subscription_tier: "free",
+      two_factor_enabled: false,
+      notify_price_alerts: true,
+      notify_portfolio_moves: false,
+      notify_news_digest: true,
+      data_refresh_rate: "",
+      theme_preference: "",
+      profile_version: 4,
+      created_at: "2026-09-01T00:00:00Z",
+      last_login_at: "",
+      updated_at: "2026-09-02T00:00:00Z",
+      access_status: "approved",
+    };
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ok: true,
+        correlation_id: "qt-profile",
+        profile: {
+          ...baseProfile,
+          display_name: "Avery S.",
+          interests: "stocks,macro",
+          start_tab: "dashboard",
+          gain_colour: "red_up",
+          notify_weekly_summary: true,
+          // A column the service may add before this console knows it.
+          added_later: "anything",
+        },
+      }),
+    );
+
+    const result = await fetchAccountApiProfile("bearer-token", {
+      environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+      fetcher,
+    });
+
+    expect(result.profile.display_name).toBe("Avery S.");
+    expect(result.profile.interests).toBe("stocks,macro");
+    expect(result.profile.gain_colour).toBe("red_up");
+    expect(result.profile.notify_weekly_summary).toBe(true);
+    expect(result.profile).not.toHaveProperty("added_later");
   });
 
   it("reads both the older encrypted export descriptor and the plain JSON one", async () => {

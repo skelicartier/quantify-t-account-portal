@@ -70,6 +70,8 @@ describe("profile input policy", () => {
         primaryWorkflow: "",
         interests: "",
         markets: "",
+        // And because they were not shown, the action must not write those defaults.
+        extendedFieldsShown: false,
         profileVersion: 7,
       },
     });

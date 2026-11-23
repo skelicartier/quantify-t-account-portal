@@ -105,18 +105,9 @@ describe("profile Server Actions", () => {
         last_name: "Stone",
         phone: "+1 415 555 0100",
         country: "United States",
-        // The descriptive half of the profile. A form that renders a field must send it even
-        // when it is empty, or clearing a value would be indistinguishable from not touching
-        // it and the field could never be emptied once set.
-        display_name: "",
-        occupation: "",
-        company: "",
-        website: "",
-        bio: "",
-        experience_level: "",
-        interests: "",
-        markets: "",
-        primary_workflow: "",
+        // No descriptive or focus field: the form did not show them, because the profile
+        // read did not carry their stored values, and a default sent here would overwrite
+        // what the desktop stored.
       },
       { idempotencyKey: expect.any(String) },
     );
@@ -126,6 +117,47 @@ describe("profile Server Actions", () => {
       "/account/profile",
       "/account/preferences",
     ]);
+  });
+
+  it("sends the descriptive and focus fields, empty ones included, when the form showed them", async () => {
+    installClient();
+    const form = profileForm();
+    form.set("extendedFields", "shown");
+    form.set("displayName", "Avery S.");
+    form.set("occupation", "");
+    form.set("company", "Example Capital");
+    form.set("website", "");
+    form.set("bio", "");
+    form.set("experienceLevel", "professional");
+    form.append("interests", "rates");
+    form.append("interests", "macro");
+    form.set("primaryWorkflow", "research");
+
+    const result = await updateProfile(INITIAL_PROFILE_ACTION_STATE, form);
+
+    expect(result.status).toBe("success");
+    expect(mocks.updateAccountApiProfile).toHaveBeenCalledWith(
+      "bearer-token",
+      {
+        expected_profile_version: 4,
+        first_name: "Avery",
+        last_name: "Stone",
+        phone: "+1 415 555 0100",
+        country: "United States",
+        // A form that renders a field must send it even when it is empty, or clearing a
+        // value would be indistinguishable from not touching it.
+        display_name: "Avery S.",
+        occupation: "",
+        company: "Example Capital",
+        website: "",
+        bio: "",
+        experience_level: "professional",
+        interests: "rates,macro",
+        markets: "",
+        primary_workflow: "research",
+      },
+      { idempotencyKey: expect.any(String) },
+    );
   });
 
   it("updates preference fields without touching retired photo or passcode data", async () => {
@@ -143,17 +175,8 @@ describe("profile Server Actions", () => {
         notify_price_alerts: true,
         notify_portfolio_moves: false,
         notify_news_digest: true,
-        notify_weekly_summary: false,
-        notify_research_complete: false,
-        notify_security_alerts: false,
-        ui_density: "comfortable",
-        time_format: "24h",
-        show_market_times_in_local: false,
-        gain_colour: "green_up",
-        change_display: "percent",
-        pulse_min_severity: "medium",
-        pulse_desktop_alerts: false,
-        research_ai_drafting: false,
+        // Only the five fields the page renders. The other preferences have no control here,
+        // so an absent checkbox must never be written as false over what the desktop stored.
       },
       { idempotencyKey: expect.any(String) },
     );

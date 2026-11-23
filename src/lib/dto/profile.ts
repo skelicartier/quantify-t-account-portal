@@ -34,9 +34,29 @@ export type AccountProfileDto = {
   pulseMinSeverity: string;
   pulseDesktopAlerts: boolean;
   researchAiDrafting: boolean;
+  /**
+   * Whether the profile read carried every descriptive and focus column (display name to
+   * primary workflow). The Account API writes these on update but does not read them back
+   * yet; until it does, the values above are defaults, not what is stored, so the profile
+   * form neither shows nor sends them.
+   */
+  extendedFieldsRead: boolean;
   profileVersion: number;
   updatedAt: string;
 };
+
+/** The profile form's descriptive and focus columns, as the Account API names them. */
+const EXTENDED_PROFILE_COLUMNS = [
+  "display_name",
+  "occupation",
+  "company",
+  "bio",
+  "website",
+  "interests",
+  "markets",
+  "primary_workflow",
+  "experience_level",
+] as const;
 
 const identitySchema = z.object({
   id: z.guid(),
@@ -132,6 +152,7 @@ export function mapAccountProfile(
     pulseMinSeverity: cleanText(row.pulse_min_severity ?? "", 16) || "medium",
     pulseDesktopAlerts: row.pulse_desktop_alerts ?? true,
     researchAiDrafting: row.research_ai_drafting ?? true,
+    extendedFieldsRead: EXTENDED_PROFILE_COLUMNS.every((column) => row[column] !== undefined),
     profileVersion: row.profile_version,
     updatedAt: row.updated_at,
   };

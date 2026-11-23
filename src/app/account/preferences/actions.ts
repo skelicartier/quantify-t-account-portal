@@ -75,17 +75,9 @@ export async function updatePreferences(
         notify_price_alerts: parsed.data.notifyPriceAlerts,
         notify_portfolio_moves: parsed.data.notifyPortfolioMoves,
         notify_news_digest: parsed.data.notifyNewsDigest,
-        notify_weekly_summary: parsed.data.notifyWeeklySummary,
-        notify_research_complete: parsed.data.notifyResearchComplete,
-        notify_security_alerts: parsed.data.notifySecurityAlerts,
-        ui_density: parsed.data.uiDensity,
-        time_format: parsed.data.timeFormat,
-        show_market_times_in_local: parsed.data.showMarketTimesInLocal,
-        gain_colour: parsed.data.gainColour,
-        change_display: parsed.data.changeDisplay,
-        pulse_min_severity: parsed.data.pulseMinSeverity,
-        pulse_desktop_alerts: parsed.data.pulseDesktopAlerts,
-        research_ai_drafting: parsed.data.researchAiDrafting,
+        // Only the fields the page renders. The other preferences (display, Pulse, research
+        // drafting and the other notices) have no control on this page, so their absent
+        // checkboxes read as false; sending them would overwrite what the desktop stored.
       },
       { idempotencyKey: randomUUID() },
     );

@@ -301,11 +301,37 @@ const accountProfileSchema = z
     last_login_at: z.string().max(64),
     updated_at: z.string().max(64),
     // Access is by application (migration 0077): pending, approved or declined. Optional so a
-    // console deployed ahead of the service still reads an older profile; `.strict()` means it
-    // has to be declared here, or every profile read fails the moment the service sends it.
+    // console deployed ahead of the service still reads an older profile.
     access_status: z.string().max(16).optional(),
+    // The descriptive, focus and display columns (migration 0002). The service writes every
+    // one of them on a profile update, but its read does not return them yet; optional so the
+    // console reads the profile whether or not they are there, and knows when they are.
+    display_name: z.string().max(80).optional(),
+    occupation: z.string().max(120).optional(),
+    company: z.string().max(120).optional(),
+    bio: z.string().max(500).optional(),
+    website: z.string().max(200).optional(),
+    interests: z.string().max(200).optional(),
+    markets: z.string().max(200).optional(),
+    primary_workflow: z.string().max(24).optional(),
+    experience_level: z.string().max(24).optional(),
+    ui_density: z.string().max(16).optional(),
+    start_tab: z.string().max(40).optional(),
+    time_format: z.string().max(8).optional(),
+    show_market_times_in_local: z.boolean().optional(),
+    gain_colour: z.string().max(16).optional(),
+    change_display: z.string().max(16).optional(),
+    pulse_min_severity: z.string().max(16).optional(),
+    pulse_desktop_alerts: z.boolean().optional(),
+    research_ai_drafting: z.boolean().optional(),
+    notify_weekly_summary: z.boolean().optional(),
+    notify_research_complete: z.boolean().optional(),
+    notify_security_alerts: z.boolean().optional(),
   })
-  .strict();
+  // Not `.strict()`: the service adds profile columns over time, and a column this console
+  // does not know yet is dropped here rather than making every profile read, and with it the
+  // Profile, Preferences and overview pages, unavailable.
+  .strip();
 
 const accountProfileMutationReceiptSchema = z
   .object({

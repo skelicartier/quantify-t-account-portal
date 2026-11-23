@@ -7,6 +7,7 @@ import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
 import { Checkbox, Field, Input, Select, Textarea, describedBy } from "@/components/ui/field";
 import {
+  EXTENDED_FIELDS_SHOWN,
   INITIAL_PROFILE_ACTION_STATE,
   PROFILE_EXPERIENCE,
   PROFILE_INTERESTS,
@@ -142,171 +143,181 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
         </div>
       </Group>
 
-      <Group
-        tag="Work"
-        title="What you do"
-        description="All optional: it only changes what the terminal assumes when it has to guess."
-        headingId="profile-about-heading"
-      >
-        <div className="form-grid">
-          <Field
-            id="profile-display-name"
-            label="Display name"
-            note="Optional"
-            error={errors.displayName[0]}
+      {/* Shown only when the profile read carried these fields' stored values. Until the
+          Account API returns them, the form would show defaults in their place, and a save
+          would write those defaults over what the desktop stored. */}
+      {profile.extendedFieldsRead && (
+        <>
+          <input type="hidden" name="extendedFields" value={EXTENDED_FIELDS_SHOWN} />
+          <Group
+            tag="Work"
+            title="What you do"
+            description="All optional: it only changes what the terminal assumes when it has to guess."
+            headingId="profile-about-heading"
           >
-            <Input
-              id="profile-display-name"
-              name="displayName"
-              defaultValue={profile.displayName}
-              maxLength={80}
-              disabled={pending}
-              invalid={Boolean(errors.displayName[0])}
-              aria-describedby={describedBy("profile-display-name", {
-                error: errors.displayName[0],
-              })}
-            />
-          </Field>
-          <Field
-            id="profile-occupation"
-            label="Occupation"
-            note="Optional"
-            error={errors.occupation[0]}
-          >
-            <Input
-              id="profile-occupation"
-              name="occupation"
-              defaultValue={profile.occupation}
-              maxLength={120}
-              placeholder="Portfolio manager, analyst, trader, student…"
-              disabled={pending}
-              invalid={Boolean(errors.occupation[0])}
-              aria-describedby={describedBy("profile-occupation", { error: errors.occupation[0] })}
-            />
-          </Field>
-          <Field id="profile-company" label="Company" note="Optional" error={errors.company[0]}>
-            <Input
-              id="profile-company"
-              name="company"
-              defaultValue={profile.company}
-              maxLength={120}
-              disabled={pending}
-              invalid={Boolean(errors.company[0])}
-              aria-describedby={describedBy("profile-company", { error: errors.company[0] })}
-            />
-          </Field>
-          <Field id="profile-website" label="Website" note="Optional" error={errors.website[0]}>
-            <Input
-              id="profile-website"
-              name="website"
-              type="url"
-              defaultValue={profile.website}
-              maxLength={200}
-              placeholder="https://"
-              disabled={pending}
-              invalid={Boolean(errors.website[0])}
-              aria-describedby={describedBy("profile-website", { error: errors.website[0] })}
-            />
-          </Field>
-          <Field
-            id="profile-experience"
-            label="Experience"
-            hint="Only used to pick sensible defaults. Nothing is hidden from anyone."
-            className="form-grid__span"
-          >
-            <Select
-              id="profile-experience"
-              name="experienceLevel"
-              defaultValue={profile.experienceLevel}
-              disabled={pending}
-            >
-              {PROFILE_EXPERIENCE.map((option) => (
-                <option key={option.value || "unset"} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            id="profile-bio"
-            label="About"
-            note="Optional"
-            className="form-grid__span"
-            error={errors.bio[0]}
-          >
-            <Textarea
-              id="profile-bio"
-              name="bio"
-              rows={3}
-              defaultValue={profile.bio}
-              maxLength={500}
-              placeholder="A short note about what you work on."
-              disabled={pending}
-              invalid={Boolean(errors.bio[0])}
-              aria-describedby={describedBy("profile-bio", { error: errors.bio[0] })}
-            />
-          </Field>
-        </div>
-      </Group>
+            <div className="form-grid">
+              <Field
+                id="profile-display-name"
+                label="Display name"
+                note="Optional"
+                error={errors.displayName[0]}
+              >
+                <Input
+                  id="profile-display-name"
+                  name="displayName"
+                  defaultValue={profile.displayName}
+                  maxLength={80}
+                  disabled={pending}
+                  invalid={Boolean(errors.displayName[0])}
+                  aria-describedby={describedBy("profile-display-name", {
+                    error: errors.displayName[0],
+                  })}
+                />
+              </Field>
+              <Field
+                id="profile-occupation"
+                label="Occupation"
+                note="Optional"
+                error={errors.occupation[0]}
+              >
+                <Input
+                  id="profile-occupation"
+                  name="occupation"
+                  defaultValue={profile.occupation}
+                  maxLength={120}
+                  placeholder="Portfolio manager, analyst, trader, student…"
+                  disabled={pending}
+                  invalid={Boolean(errors.occupation[0])}
+                  aria-describedby={describedBy("profile-occupation", {
+                    error: errors.occupation[0],
+                  })}
+                />
+              </Field>
+              <Field id="profile-company" label="Company" note="Optional" error={errors.company[0]}>
+                <Input
+                  id="profile-company"
+                  name="company"
+                  defaultValue={profile.company}
+                  maxLength={120}
+                  disabled={pending}
+                  invalid={Boolean(errors.company[0])}
+                  aria-describedby={describedBy("profile-company", { error: errors.company[0] })}
+                />
+              </Field>
+              <Field id="profile-website" label="Website" note="Optional" error={errors.website[0]}>
+                <Input
+                  id="profile-website"
+                  name="website"
+                  type="url"
+                  defaultValue={profile.website}
+                  maxLength={200}
+                  placeholder="https://"
+                  disabled={pending}
+                  invalid={Boolean(errors.website[0])}
+                  aria-describedby={describedBy("profile-website", { error: errors.website[0] })}
+                />
+              </Field>
+              <Field
+                id="profile-experience"
+                label="Experience"
+                hint="Only used to pick sensible defaults. Nothing is hidden from anyone."
+                className="form-grid__span"
+              >
+                <Select
+                  id="profile-experience"
+                  name="experienceLevel"
+                  defaultValue={profile.experienceLevel}
+                  disabled={pending}
+                >
+                  {PROFILE_EXPERIENCE.map((option) => (
+                    <option key={option.value || "unset"} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                id="profile-bio"
+                label="About"
+                note="Optional"
+                className="form-grid__span"
+                error={errors.bio[0]}
+              >
+                <Textarea
+                  id="profile-bio"
+                  name="bio"
+                  rows={3}
+                  defaultValue={profile.bio}
+                  maxLength={500}
+                  placeholder="A short note about what you work on."
+                  disabled={pending}
+                  invalid={Boolean(errors.bio[0])}
+                  aria-describedby={describedBy("profile-bio", { error: errors.bio[0] })}
+                />
+              </Field>
+            </div>
+          </Group>
 
-      <Group
-        tag="Markets"
-        title="Markets you care about"
-        description="These shape the desktop's tab order, its Pulse universe and what a fresh watchlist starts with."
-        headingId="profile-focus-heading"
-      >
-        {errors.focus[0] && (
-          <Callout tone="danger" role="alert" compact>
-            {errors.focus[0]}
-          </Callout>
-        )}
-        <p className="field__label field__label--group">Asset classes</p>
-        <div className="choice-list">
-          {PROFILE_INTERESTS.map((option) => (
-            <Checkbox
-              key={option.value}
-              id={`profile-interest-${option.value}`}
-              name="interests"
-              value={option.value}
-              label={option.label}
-              defaultChecked={profile.interests.includes(option.value)}
-              disabled={pending}
-            />
-          ))}
-        </div>
-        <p className="field__label field__label--group">Markets</p>
-        <div className="choice-list">
-          {PROFILE_MARKETS.map((option) => (
-            <Checkbox
-              key={option.value}
-              id={`profile-market-${option.value}`}
-              name="markets"
-              value={option.value}
-              label={option.label}
-              defaultChecked={profile.markets.includes(option.value)}
-              disabled={pending}
-            />
-          ))}
-        </div>
-        <Field
-          id="profile-workflow"
-          label="Mostly here to"
-          hint="Decides which tab the desktop opens on."
-        >
-          <Select
-            id="profile-workflow"
-            name="primaryWorkflow"
-            defaultValue={profile.primaryWorkflow}
-            disabled={pending}
+          <Group
+            tag="Markets"
+            title="Markets you care about"
+            description="These shape the desktop's tab order, its Pulse universe and what a fresh watchlist starts with."
+            headingId="profile-focus-heading"
           >
-            {PROFILE_WORKFLOWS.map((option) => (
-              <option key={option.value || "unset"} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </Group>
+            {errors.focus[0] && (
+              <Callout tone="danger" role="alert" compact>
+                {errors.focus[0]}
+              </Callout>
+            )}
+            <p className="field__label field__label--group">Asset classes</p>
+            <div className="choice-list">
+              {PROFILE_INTERESTS.map((option) => (
+                <Checkbox
+                  key={option.value}
+                  id={`profile-interest-${option.value}`}
+                  name="interests"
+                  value={option.value}
+                  label={option.label}
+                  defaultChecked={profile.interests.includes(option.value)}
+                  disabled={pending}
+                />
+              ))}
+            </div>
+            <p className="field__label field__label--group">Markets</p>
+            <div className="choice-list">
+              {PROFILE_MARKETS.map((option) => (
+                <Checkbox
+                  key={option.value}
+                  id={`profile-market-${option.value}`}
+                  name="markets"
+                  value={option.value}
+                  label={option.label}
+                  defaultChecked={profile.markets.includes(option.value)}
+                  disabled={pending}
+                />
+              ))}
+            </div>
+            <Field
+              id="profile-workflow"
+              label="Mostly here to"
+              hint="Decides which tab the desktop opens on."
+            >
+              <Select
+                id="profile-workflow"
+                name="primaryWorkflow"
+                defaultValue={profile.primaryWorkflow}
+                disabled={pending}
+              >
+                {PROFILE_WORKFLOWS.map((option) => (
+                  <option key={option.value || "unset"} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </Group>
+        </>
+      )}
 
       {state.message && (
         <Callout

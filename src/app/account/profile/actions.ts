@@ -66,6 +66,26 @@ export async function updateProfile(
     if (!accessToken) return AUTH_ERROR;
 
     const nextVersion = parsed.data.profileVersion + 1;
+    // The descriptive and focus fields are sent only when the form showed them, which it does
+    // only when the profile read carried their stored values. Otherwise the form held
+    // defaults, and sending those would overwrite what the desktop stored.
+    const extended = parsed.data.extendedFieldsShown
+      ? {
+          display_name: parsed.data.displayName,
+          occupation: parsed.data.occupation,
+          company: parsed.data.company,
+          website: parsed.data.website,
+          bio: parsed.data.bio,
+          experience_level: parsed.data.experienceLevel,
+          // Interests and markets are the terminal's own vocabulary: the same tokens the
+          // desktop's first-run wizard maps to tab order, watchlist seeding and panel presets.
+          // Changing them here re-tunes the product, which is why they belong on the profile
+          // rather than only in a wizard nobody can reopen.
+          interests: parsed.data.interests,
+          markets: parsed.data.markets,
+          primary_workflow: parsed.data.primaryWorkflow,
+        }
+      : {};
     const result = await updateAccountApiProfile(
       accessToken,
       {
@@ -74,19 +94,7 @@ export async function updateProfile(
         last_name: parsed.data.lastName,
         phone: parsed.data.phone,
         country: parsed.data.country,
-        display_name: parsed.data.displayName,
-        occupation: parsed.data.occupation,
-        company: parsed.data.company,
-        website: parsed.data.website,
-        bio: parsed.data.bio,
-        experience_level: parsed.data.experienceLevel,
-        // Interests and markets are the terminal's own vocabulary: the same tokens the
-        // desktop's first-run wizard maps to tab order, watchlist seeding and panel presets.
-        // Changing them here re-tunes the product, which is why they belong on the profile
-        // rather than only in a wizard nobody can reopen.
-        interests: parsed.data.interests,
-        markets: parsed.data.markets,
-        primary_workflow: parsed.data.primaryWorkflow,
+        ...extended,
       },
       { idempotencyKey: randomUUID() },
     );

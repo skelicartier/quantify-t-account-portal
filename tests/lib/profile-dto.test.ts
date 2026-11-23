@@ -68,6 +68,9 @@ describe("account profile DTO", () => {
       pulseMinSeverity: "medium",
       pulseDesktopAlerts: true,
       researchAiDrafting: true,
+      // The read did not carry the descriptive and focus columns, so the defaults above are
+      // not the stored values and the profile form must neither show nor send them.
+      extendedFieldsRead: false,
       profileVersion: 4,
       updatedAt: "2026-09-02T08:00:00.000Z",
     });
@@ -75,6 +78,40 @@ describe("account profile DTO", () => {
     expect(serialized).not.toContain("forbidden-pin-hash");
     expect(serialized).not.toContain("forbidden-token");
     expect(serialized).not.toContain("owner");
+  });
+
+  it("projects the stored descriptive and focus columns when the read carries them, and says so", () => {
+    const dto = mapAccountProfile(
+      identity,
+      profile({
+        display_name: "Avery S.",
+        occupation: "Analyst",
+        company: "Example Capital",
+        bio: "Rates and FX.",
+        website: "https://example.com",
+        interests: "rates,currencies",
+        markets: "europe",
+        primary_workflow: "research",
+        experience_level: "professional",
+      }),
+    );
+
+    expect(dto).toMatchObject({
+      displayName: "Avery S.",
+      occupation: "Analyst",
+      company: "Example Capital",
+      bio: "Rates and FX.",
+      website: "https://example.com",
+      interests: ["rates", "currencies"],
+      markets: ["europe"],
+      primaryWorkflow: "research",
+      experienceLevel: "professional",
+      extendedFieldsRead: true,
+    });
+    // One column missing means the read is not the whole stored profile.
+    expect(mapAccountProfile(identity, profile({ display_name: "Avery S." }))).toMatchObject({
+      extendedFieldsRead: false,
+    });
   });
 
   it("fails closed for a mismatched profile owner or malformed Auth UUID", () => {

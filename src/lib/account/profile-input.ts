@@ -77,6 +77,9 @@ export const PREFERENCE_CHOICES = {
   ],
 } as const;
 
+/** The value of the hidden `extendedFields` input a profile form sends when it showed them. */
+export const EXTENDED_FIELDS_SHOWN = "shown";
+
 export type ProfileFieldErrors = {
   firstName: string[];
   lastName: string[];
@@ -245,6 +248,7 @@ const profileSchema = z.object({
   primaryWorkflow: choiceOf(PROFILE_WORKFLOWS, "workflow"),
   interests: z.string({ error: "Choose interests from the list." }),
   markets: z.string({ error: "Choose markets from the list." }),
+  extendedFieldsShown: z.boolean(),
   profileVersion: z
     .number({ error: "This page is out of date. Reload the page and try again." })
     .int()
@@ -311,6 +315,9 @@ export function parseProfileFormData(formData: FormData):
       "markets",
       PROFILE_MARKETS.map((o) => o.value),
     ),
+    // Set only by a form that rendered the descriptive and focus fields from stored values.
+    // Without it those fields are absent, not empty, and must not be written.
+    extendedFieldsShown: singleString(formData, "extendedFields") === EXTENDED_FIELDS_SHOWN,
     profileVersion: version,
   });
   if (result.success) return { success: true, data: result.data };
