@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
-import type { ReleaseCatalogue } from "@/lib/admin/release-api";
+import type { ReleaseCatalogueView as ReleaseCatalogue } from "@/lib/admin/release-api";
 import {
   INITIAL_RELEASE_ACTION_STATE,
   RELEASE_CHANNELS,

@@ -138,6 +138,16 @@ export type ReleaseCatalogue = {
   manifests: Record<string, Record<string, unknown>>;
 };
 
+/**
+ * The part of the catalogue the browser is given. The raw manifests stay on the server:
+ * rollback and disable re-read them there, and handing them to a client component would
+ * serialise every stored manifest, staged download URLs and all, into the page.
+ */
+export type ReleaseCatalogueView = Pick<
+  ReleaseCatalogue,
+  "signingConfigured" | "currentVersion" | "entries"
+>;
+
 type ReleaseFetchOptions = {
   environment?: Readonly<Partial<Record<string, string>>>;
   fetcher?: typeof fetch;

@@ -341,7 +341,11 @@ export function AdminReleases({
             )}
             {authorized?.catalogue && (
               <AdminReleaseManager
-                catalogue={authorized.catalogue}
+                catalogue={{
+                  signingConfigured: authorized.catalogue.signingConfigured,
+                  currentVersion: authorized.catalogue.currentVersion,
+                  entries: authorized.catalogue.entries,
+                }}
                 publish={publish}
                 rollback={rollback}
                 setDisabled={setDisabled}
