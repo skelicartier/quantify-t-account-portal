@@ -1,4 +1,4 @@
-import { enqueueAdminReport } from "@/app/admin/reports/actions";
+import { downloadAdminReport, enqueueAdminReport } from "@/app/admin/reports/actions";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminReportManager } from "@/components/admin/admin-report-manager";
 import { PageHeader } from "@/components/shell/page-header";
@@ -43,7 +43,12 @@ export function AdminReports({ access, now }: AdminReportsProps) {
                   value={formatNumber(reports.jobs.filter((job) => job.download.available).length)}
                 />
               </StatGrid>
-              <AdminReportManager reports={reports} action={enqueueAdminReport} now={now} />
+              <AdminReportManager
+                reports={reports}
+                action={enqueueAdminReport}
+                downloadAction={downloadAdminReport}
+                now={now}
+              />
             </>
           )}
         </AdminGate>

@@ -1,8 +1,9 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { useActionState } from "react";
 
+import { useKeptForm } from "@/components/admin/use-kept-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
@@ -21,9 +22,16 @@ type AdminReportActionState = {
   message: string;
 };
 
+type ReportAction = (
+  state: AdminReportActionState,
+  data: FormData,
+) => Promise<AdminReportActionState>;
+
 type Props = {
   reports: AccountApiAdminReports;
-  action: (state: AdminReportActionState, data: FormData) => Promise<AdminReportActionState>;
+  action: ReportAction;
+  /** Asks the service for a signed link to one finished report and goes to it. */
+  downloadAction: ReportAction;
   now?: number | undefined;
 };
 
@@ -46,15 +54,41 @@ function filterSummary(job: AccountApiAdminReports["jobs"][number]): string {
   return count === 0 ? "All permitted events" : pluralize(count, "filter");
 }
 
+/**
+ * The way to a finished report. The listing never carries a link (the service signs one
+ * only when it is asked for this report, and records that it was asked), so this posts
+ * the report's id and the action sends the browser to the file it gets back.
+ */
+function DownloadForm({ jobId, action }: { jobId: string; action: ReportAction }) {
+  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_REPORT_STATE);
+  return (
+    <form action={formAction} className="inline-actions">
+      <input type="hidden" name="reportId" value={jobId} />
+      <span>Private file ready</span>
+      <Button size="small" type="submit" disabled={pending} aria-label={`Download report ${jobId}`}>
+        <Download size={14} aria-hidden="true" />
+        {pending ? "Preparing…" : "Download"}
+      </Button>
+      {state.status === "error" && (
+        <span className="field__error" role="alert">
+          {state.message}
+        </span>
+      )}
+    </form>
+  );
+}
+
 function Delivery({
   job,
   now,
+  downloadAction,
 }: {
   job: AccountApiAdminReports["jobs"][number];
   now?: number | undefined;
+  downloadAction: ReportAction;
 }) {
   if (job.status === "expired") return <span className="quiet">Expired</span>;
-  if (job.download.available) return <span>Private file ready</span>;
+  if (job.download.available) return <DownloadForm jobId={job.id} action={downloadAction} />;
   if (job.status === "failed")
     return <span className="field__error">{job.last_error || "Generation failed"}</span>;
   if (job.next_attempt_at) {
@@ -67,9 +101,11 @@ function Delivery({
   return <span className="quiet">Pending</span>;
 }
 
-export function AdminReportManager({ reports, action, now }: Props) {
+export function AdminReportManager({ reports, action, downloadAction, now }: Props) {
   const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_REPORT_STATE);
   const queueFull = reports.jobs.length >= reports.queue.job_limit;
+  // A refused report keeps the filters that were typed for it.
+  const form = useKeptForm(state, formAction);
 
   return (
     <>
@@ -79,7 +115,7 @@ export function AdminReportManager({ reports, action, now }: Props) {
         eyebrow="New report"
         description="Leave every filter empty to export all events you're permitted to see."
       >
-        <form action={formAction} className="form">
+        <form action={formAction} key={form.key} onSubmit={form.onSubmit} className="form">
           <input type="hidden" name="revision" value={reports.revision} />
           <fieldset className="fieldset" disabled={pending || queueFull}>
             <div className="form-grid">
@@ -155,7 +191,7 @@ export function AdminReportManager({ reports, action, now }: Props) {
                 />
               </td>
               <td>
-                <Delivery job={job} now={now} />
+                <Delivery job={job} now={now} downloadAction={downloadAction} />
               </td>
             </tr>
           ))}
