@@ -12,7 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AccountApiAdminNotifications } from "@/lib/admin/account-api";
-import { formatLabel, isoToLocalInput, localInputToIso } from "@/lib/format";
+import { isoToUtcInput, utcInputToIso } from "@/lib/admin/utc-datetime";
+import { formatLabel } from "@/lib/format";
 import {
   INITIAL_NOTIFICATION_STATE,
   type NotificationActionState,
@@ -189,9 +190,9 @@ function NotificationEditor({
             <input
               className="input"
               type="datetime-local"
-              value={isoToLocalInput(note.starts_at)}
+              value={isoToUtcInput(note.starts_at)}
               onChange={(event) =>
-                set("starts_at", event.target.value ? localInputToIso(event.target.value) : "")
+                set("starts_at", event.target.value ? utcInputToIso(event.target.value) : "")
               }
             />
           </label>
@@ -200,9 +201,9 @@ function NotificationEditor({
             <input
               className="input"
               type="datetime-local"
-              value={isoToLocalInput(note.expires_at)}
+              value={isoToUtcInput(note.expires_at)}
               onChange={(event) =>
-                set("expires_at", event.target.value ? localInputToIso(event.target.value) : "")
+                set("expires_at", event.target.value ? utcInputToIso(event.target.value) : "")
               }
             />
           </label>

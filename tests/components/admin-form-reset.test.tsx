@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AdminEmailManager } from "@/components/admin/admin-email-manager";
+import { AdminNotificationManager } from "@/components/admin/admin-notification-manager";
 import { AdminStaffRoleForm } from "@/components/admin/admin-staff-role-form";
 import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
 import { AdminSupportReplyForm } from "@/components/admin/admin-support-reply-form";
@@ -13,6 +14,7 @@ import type { AdminSupportActionState } from "@/lib/admin/support-input";
 import type { AdminUserAccessState } from "@/lib/admin/user-access";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 import type { NotificationEmailActionState } from "@/lib/notifications/email-input";
+import { notificationDocument } from "../fixtures/notifications";
 
 /**
  * React 19 calls `form.reset()` after every function action, on a refusal as much as on a
@@ -352,6 +354,75 @@ describe("AdminEmailManager after a submit", () => {
     expect(JSON.parse(String(submissions[1]?.get("email")))).toMatchObject({
       subject: "Scheduled maintenance",
       target: { mode: "active" },
+    });
+  });
+});
+
+describe("Admin schedule fields labelled UTC", () => {
+  it("queues an email typed for 09:00 under Schedule (UTC) at 09:00 UTC", async () => {
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    const action = vi.fn(async (_state: NotificationEmailActionState, data: FormData) => {
+      submissions.push(data);
+      return { status: "error" as const, message: "Email could not be queued." };
+    });
+    render(
+      <AdminEmailManager
+        queue={{
+          ok: true,
+          correlation_id: "qt-email-queue",
+          revision: "email-queue-revision-123456",
+          generated_at: "2026-09-05T01:00:00Z",
+          quota: { daily_limit: 25, queued_24h: 0, queue_limit: 500 },
+          jobs: [],
+        }}
+        action={action}
+      />,
+    );
+    await user.type(screen.getByRole("textbox", { name: "Subject" }), "Maintenance");
+    await user.type(screen.getByRole("textbox", { name: "Body" }), "Tonight.");
+    const schedule = screen.getByLabelText("Schedule (UTC)");
+    fireEvent.change(schedule, { target: { value: "2026-11-24T09:00" } });
+    expect(schedule).toHaveValue("2026-11-24T09:00");
+    await user.click(screen.getByRole("button", { name: "Queue email" }));
+    await waitFor(() => expect(submissions).toHaveLength(1));
+
+    expect(JSON.parse(String(submissions[0]?.get("email"))).scheduled_at).toBe(
+      "2026-11-24T09:00:00.000Z",
+    );
+  });
+
+  it("shows a notice's stored start and expiry as UTC in fields labelled UTC", async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async () => ({ status: "error" as const, message: "Reload." }));
+    render(
+      <AdminNotificationManager
+        document={{
+          ...notificationDocument,
+          notifications: [
+            {
+              ...notificationDocument.notifications[0]!,
+              starts_at: "2026-11-24T10:00:00.000Z",
+              expires_at: "2026-11-24T18:00:00.000Z",
+            },
+          ],
+        }}
+        action={action}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Scheduled maintenance" }));
+    expect(screen.getByLabelText("Starts (UTC)")).toHaveValue("2026-11-24T10:00");
+    expect(screen.getByLabelText("Expires (UTC)")).toHaveValue("2026-11-24T18:00");
+
+    fireEvent.change(screen.getByLabelText("Expires (UTC)"), {
+      target: { value: "2026-11-24T20:30" },
+    });
+    await user.click(screen.getByRole("button", { name: "Save notification" }));
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    const data = action.mock.calls[0] as unknown as [unknown, FormData];
+    expect(JSON.parse(String(data[1].get("notification")))).toMatchObject({
+      starts_at: "2026-11-24T10:00:00.000Z",
+      expires_at: "2026-11-24T20:30:00.000Z",
     });
   });
 });

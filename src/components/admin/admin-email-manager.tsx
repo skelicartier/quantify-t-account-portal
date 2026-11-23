@@ -14,7 +14,8 @@ import { ShortId } from "@/components/ui/short-id";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AccountApiAdminNotificationEmailQueue } from "@/lib/admin/account-api";
-import { formatNumber, isoToLocalInput, localInputToIso } from "@/lib/format";
+import { isoToUtcInput, utcInputToIso } from "@/lib/admin/utc-datetime";
+import { formatNumber } from "@/lib/format";
 import {
   INITIAL_NOTIFICATION_EMAIL_STATE,
   type NotificationEmailActionState,
@@ -178,12 +179,9 @@ export function AdminEmailManager({ queue, action, now }: Props) {
                 <input
                   className="input"
                   type="datetime-local"
-                  value={isoToLocalInput(email.scheduled_at)}
+                  value={isoToUtcInput(email.scheduled_at)}
                   onChange={(event) =>
-                    set(
-                      "scheduled_at",
-                      event.target.value ? localInputToIso(event.target.value) : "",
-                    )
+                    set("scheduled_at", event.target.value ? utcInputToIso(event.target.value) : "")
                   }
                 />
               </label>
