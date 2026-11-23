@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 
+import { useValuesKeptOnError } from "@/components/account/keep-typed-values";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card } from "@/components/ui/card";
@@ -84,9 +85,15 @@ function ConnectForm({ connect }: { connect: BrokerAction }) {
   const [brokerId, setBrokerId] = useState<string>(BROKERS[0].id);
   const [live, setLive] = useState(false);
   const broker = brokerById(brokerId) ?? BROKERS[0];
+  // A refused connect keeps the name and limits; the credential fields are never kept, so the
+  // reset clears them after every submit.
+  const { onSubmit, kept } = useValuesKeptOnError(
+    ["name", "max_order_value", "max_orders_per_day"],
+    state.status === "error",
+  );
 
   return (
-    <form className="form" action={formAction}>
+    <form className="form" action={formAction} onSubmit={onSubmit}>
       <div className="form-grid">
         <Field id={`${id}-broker`} label="Broker" hint={broker.help}>
           <Select
@@ -103,7 +110,14 @@ function ConnectForm({ connect }: { connect: BrokerAction }) {
           </Select>
         </Field>
         <Field id={`${id}-name`} label="Name" hint="How this connection appears in the terminal.">
-          <Input id={`${id}-name`} name="name" required maxLength={120} placeholder={broker.name} />
+          <Input
+            id={`${id}-name`}
+            name="name"
+            defaultValue={kept("name")}
+            required
+            maxLength={120}
+            placeholder={broker.name}
+          />
         </Field>
 
         {/* Said once, under the last of them, rather than repeated verbatim under each.
@@ -140,6 +154,7 @@ function ConnectForm({ connect }: { connect: BrokerAction }) {
           <Input
             id={`${id}-max-value`}
             name="max_order_value"
+            defaultValue={kept("max_order_value")}
             inputMode="decimal"
             placeholder="25000"
           />
@@ -148,6 +163,7 @@ function ConnectForm({ connect }: { connect: BrokerAction }) {
           <Input
             id={`${id}-max-count`}
             name="max_orders_per_day"
+            defaultValue={kept("max_orders_per_day")}
             inputMode="numeric"
             placeholder="50"
           />

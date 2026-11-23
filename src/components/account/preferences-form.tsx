@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { submitWithoutReset } from "@/components/account/keep-typed-values";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox, Field, Input, describedBy } from "@/components/ui/field";
@@ -23,7 +24,7 @@ export function PreferencesForm({ profile, action }: PreferencesFormProps) {
   const timezoneHint = "Use an IANA timezone such as America/New_York, Europe/London, or UTC.";
 
   return (
-    <form className="form" action={formAction} noValidate>
+    <form className="form" action={formAction} onSubmit={submitWithoutReset(formAction)} noValidate>
       <input type="hidden" name="profileVersion" value={version} />
       <div className="form-grid">
         <Field

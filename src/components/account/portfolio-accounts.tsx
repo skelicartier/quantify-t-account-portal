@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 
+import { submitWithoutReset, useValuesKeptOnError } from "@/components/account/keep-typed-values";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -109,7 +110,11 @@ function RowActions({
   if (mode === "renaming") {
     return (
       <div className="stack stack--tight">
-        <form action={renameAction} className="inline-actions">
+        <form
+          action={renameAction}
+          onSubmit={submitWithoutReset(renameAction)}
+          className="inline-actions"
+        >
           <input type="hidden" name="portfolioId" value={portfolio.id} />
           <label className="sr-only" htmlFor={`${id}-name`}>
             Name for {portfolio.name}
@@ -220,6 +225,11 @@ function OpenPortfolioForm({
   const id = useId();
   const [real, setReal] = useState(false);
   const errors = state.fieldErrors;
+  // A refused open keeps what was typed; an open that worked clears the form for the next one.
+  const { onSubmit, kept } = useValuesKeptOnError(
+    ["name", "benchmarkSymbol", "baseCurrency", "startingCash"],
+    state.status === "error",
+  );
 
   if (atLimit) {
     return (
@@ -230,12 +240,13 @@ function OpenPortfolioForm({
   }
 
   return (
-    <form className="form" action={formAction}>
+    <form className="form" action={formAction} onSubmit={onSubmit}>
       <div className="form-grid">
         <Field id={`${id}-name`} label="Name" error={errors.name[0]}>
           <Input
             id={`${id}-name`}
             name="name"
+            defaultValue={kept("name")}
             required
             maxLength={MAX_NAME_LENGTH}
             placeholder="Growth"
@@ -252,7 +263,7 @@ function OpenPortfolioForm({
           <Input
             id={`${id}-benchmark`}
             name="benchmarkSymbol"
-            defaultValue="SPY"
+            defaultValue={kept("benchmarkSymbol") ?? "SPY"}
             maxLength={20}
             invalid={Boolean(errors.benchmarkSymbol[0])}
           />
@@ -261,7 +272,7 @@ function OpenPortfolioForm({
           <Input
             id={`${id}-currency`}
             name="baseCurrency"
-            defaultValue="USD"
+            defaultValue={kept("baseCurrency") ?? "USD"}
             maxLength={3}
             invalid={Boolean(errors.baseCurrency[0])}
           />
@@ -276,6 +287,7 @@ function OpenPortfolioForm({
           <Input
             id={`${id}-cash`}
             name="startingCash"
+            defaultValue={kept("startingCash")}
             inputMode="decimal"
             placeholder="100000"
             invalid={Boolean(errors.startingCash[0])}

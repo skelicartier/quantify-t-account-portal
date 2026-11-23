@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { submitWithoutReset } from "@/components/account/keep-typed-values";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
@@ -62,7 +63,7 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
   const errors = state.fieldErrors;
 
   return (
-    <form className="form" action={formAction} noValidate>
+    <form className="form" action={formAction} onSubmit={submitWithoutReset(formAction)} noValidate>
       <input type="hidden" name="profileVersion" value={version} />
       {errors.profileVersion[0] && (
         <Callout tone="danger" role="alert" compact>
