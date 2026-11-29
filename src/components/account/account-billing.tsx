@@ -9,6 +9,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import {
+  cancelMode,
   formatMoney,
   paymentMethodLabel,
   paymentStatusLabel,
@@ -51,11 +52,6 @@ const INVOICE_COLUMNS = [
   { key: "status", label: "Status" },
   { key: "link", label: "" },
 ];
-
-function canCancel(billing: AccountApiBillingState): boolean {
-  const standing = billing.subscription?.standing;
-  return standing === "active" || standing === "past_due" || billing.scheduled !== null;
-}
 
 function SubscriptionSummary({ billing }: { billing: AccountApiBillingState }) {
   const subscription: AccountApiBillingSubscription | null = billing.subscription;
@@ -167,6 +163,7 @@ export function AccountBilling({
   const hasHistory = state.subscription !== null || state.payments.length > 0;
   if (!state.enabled && !hasHistory) return null;
   const subscription = state.subscription;
+  const mode = cancelMode(state);
 
   return (
     <>
@@ -179,9 +176,10 @@ export function AccountBilling({
           }
         >
           <SubscriptionSummary billing={state} />
-          {canCancel(state) && (
+          {mode && (
             <BillingCancel
               action={cancelAction}
+              mode={mode}
               endsAt={subscription?.paid_through ?? subscription?.current_end ?? null}
               planName={subscription ? planLabel(subscription.plan) : "Your plan"}
             />

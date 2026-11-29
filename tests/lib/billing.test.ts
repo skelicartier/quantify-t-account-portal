@@ -1,4 +1,5 @@
 import {
+  cancelMode,
   checkoutRequestSchema,
   checkoutResponseSchema,
   confirmationOf,
@@ -137,5 +138,25 @@ describe("the button on each plan", () => {
     ]) {
       expect(standingLabel(standing)).not.toBe("Unknown");
     }
+  });
+});
+
+describe("what cancelling does", () => {
+  it("stops a paid-up renewal at the period end, and one behind on payment at once", () => {
+    expect(cancelMode(PAID_PRO)).toBe("period_end");
+    for (const standing of ["past_due", "lapsed", "halted"]) {
+      expect(cancelMode(billingState({ subscription: subscription({ standing }) }))).toBe("now");
+    }
+    const changing = billingState({
+      subscription: subscription({ status: "cancelled", standing: "changing" }),
+      scheduled: subscription({
+        razorpay_subscription_id: "sub_DESK0000000001",
+        plan: "desk",
+        standing: "scheduled",
+      }),
+    });
+    expect(cancelMode(changing)).toBe("scheduled");
+    expect(cancelMode(billingState())).toBeNull();
+    expect(standingLabel("changing")).toBe("Changing plan");
   });
 });

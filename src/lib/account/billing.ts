@@ -149,6 +149,7 @@ const STANDING_LABELS: Record<string, string> = {
   past_due: "Payment overdue",
   lapsed: "Lapsed",
   scheduled: "Starts later",
+  changing: "Changing plan",
   awaiting_payment: "Awaiting payment",
   refunded: "Refunded",
   halted: "Stopped after failed payments",
@@ -165,7 +166,12 @@ export function standingLabel(standing: string): string {
 /** The status pill's tone for a standing. */
 export function standingTone(standing: string): PillTone {
   if (standing === "active") return "live";
-  if (standing === "cancelling" || standing === "scheduled" || standing === "awaiting_payment") {
+  if (
+    standing === "cancelling" ||
+    standing === "scheduled" ||
+    standing === "awaiting_payment" ||
+    standing === "changing"
+  ) {
     return "attention";
   }
   if (standing === "none") return "neutral";
@@ -273,4 +279,27 @@ export function planAction(
   }
   if (paying) return { label: `Change to ${planLabel(plan)}`, disabled: false };
   return { label: `Subscribe to ${planLabel(plan)}`, disabled: false };
+}
+
+/**
+ * What cancelling does for this account, which the confirmation has to say: a paid-up
+ * subscription stops renewing at the end of its period; one behind on payment is stopped at
+ * once (its paid period is over, and Razorpay would go on retrying the charge); a change of
+ * plan waiting to start is called off. `null` when there is nothing to cancel.
+ */
+export type CancelMode = "period_end" | "now" | "scheduled";
+
+export function cancelMode(billing: AccountApiBillingState): CancelMode | null {
+  const standing = billing.subscription?.standing;
+  if (standing === "active") return "period_end";
+  if (
+    standing === "past_due" ||
+    standing === "lapsed" ||
+    standing === "halted" ||
+    standing === "paused"
+  ) {
+    return "now";
+  }
+  if (billing.scheduled) return "scheduled";
+  return null;
 }
