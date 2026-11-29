@@ -35,6 +35,7 @@ import {
   fetchAccountApiAdminUser,
   fetchAccountApiAdminUsers,
   fetchAccountApiAdminUserEntitlements,
+  fetchAccountApiAdminUserBilling,
   fetchAccountApiAdminUserUsage,
   fetchAccountApiMe as fetchAccountApiMeUncached,
   fetchAccountApiRoleReport,
@@ -67,6 +68,7 @@ import {
   type AccountApiAdminUserFilters,
   type AccountApiAdminUsers,
   type AccountApiAdminUserEntitlements,
+  type AccountApiAdminUserBilling,
   type AccountApiAdminUserUsage,
   type AccountApiAdminSecrets,
   type AccountApiAdminStaff,
@@ -145,6 +147,8 @@ export type AdminUserDetailAccess =
       detail: AccountApiAdminUserDetail;
       /** `null` when the usage read failed; the subscription card says so and stays. */
       usage: AccountApiAdminUserUsage | null;
+      /** `null` when billing could not be read (or is not served yet); the section says so. */
+      billing?: AccountApiAdminUserBilling | null;
     }
   | { status: "not-found"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
@@ -831,9 +835,13 @@ export const getAdminUserDetailAccess = cache(
     try {
       const detail = await fetchAccountApiAdminUser(accessToken, userId);
       // The account itself must render even when the counters are unreadable: a usage
-      // outage is not a reason to hide someone's sessions, role and activity.
-      const usage = await fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null);
-      return { status: "authorized", me, assurance, detail, usage };
+      // outage is not a reason to hide someone's sessions, role and activity. Billing the
+      // same: it is read beside them and degrades on its own.
+      const [usage, billing] = await Promise.all([
+        fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
+        fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
+      ]);
+      return { status: "authorized", me, assurance, detail, usage, billing };
     } catch (error) {
       if (isAccountApiNotFound(error)) {
         return { status: "not-found", me, assurance };

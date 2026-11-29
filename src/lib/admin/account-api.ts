@@ -3666,3 +3666,257 @@ export async function removeAccountApiPasskey(
   );
   return parseAccountApiPayload(passkeyRemovedSchema, payload, route, "POST");
 }
+
+// --------------------------------------------------------------- billing (Razorpay)
+// Paying for a plan. Every money figure is a whole number of the currency's smallest unit
+// (paise, cents), as Razorpay holds it; the console divides only to print. These response
+// schemas take unknown fields and drop them: the service adds fields over time, and a page
+// about money must not go blank because one appeared.
+
+const billingInstantSchema = z.string().min(1).max(64).nullable();
+const billingMoneySchema = z.number().int().nonnegative();
+
+const billingSubscriptionSchema = z.object({
+  id: z.string().max(64),
+  razorpay_subscription_id: z.string().max(64),
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  amount: billingMoneySchema,
+  status: z.string().max(20),
+  /** One word for how it stands: active, cancelling, past_due, lapsed, scheduled, ... */
+  standing: z.string().max(20),
+  starts_at: billingInstantSchema,
+  current_start: billingInstantSchema,
+  current_end: billingInstantSchema,
+  paid_through: billingInstantSchema,
+  next_charge_at: billingInstantSchema,
+  cancel_at_period_end: z.boolean(),
+  cancel_requested_at: billingInstantSchema,
+  grace_ends_at: billingInstantSchema,
+  ended_at: billingInstantSchema,
+  created_at: billingInstantSchema,
+});
+
+const billingPaymentSchema = z.object({
+  id: z.string().max(64),
+  kind: z.string().max(10),
+  payment_id: z.string().max(64),
+  amount: billingMoneySchema,
+  amount_refunded: billingMoneySchema,
+  currency: z.string().max(3),
+  status: z.string().max(20),
+  method: z.string().max(20),
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  invoice_id: z.string().max(64),
+  failure_reason: z.string().max(200),
+  period_start: billingInstantSchema,
+  period_end: billingInstantSchema,
+  occurred_at: billingInstantSchema,
+});
+
+/** Only the network and last four digits of a card, or the kind of method: never more. */
+const billingMethodSchema = z
+  .object({
+    method: z.string().max(20),
+    network: z.string().max(30),
+    last4: z.string().regex(/^(\d{4})?$/u),
+  })
+  .nullable();
+
+export const accountApiBillingStateSchema = z.object({
+  /** Whether new subscriptions are offered at all. */
+  enabled: z.boolean(),
+  mode: z.enum(["test", "live"]).nullable(),
+  /** The plan stored on the account, which is what a payment changes. */
+  plan: z.string().min(1).max(50),
+  standing: z.string().max(20),
+  subscription: billingSubscriptionSchema.nullable(),
+  /** A change of plan authorised and waiting for the current paid period to end. */
+  scheduled: billingSubscriptionSchema.nullable(),
+  payment_method: billingMethodSchema,
+  payments: z.array(billingPaymentSchema).max(100),
+  grace_days: z.number().int().nonnegative(),
+});
+
+export type AccountApiBillingState = z.infer<typeof accountApiBillingStateSchema>;
+export type AccountApiBillingSubscription = z.infer<typeof billingSubscriptionSchema>;
+export type AccountApiBillingPayment = z.infer<typeof billingPaymentSchema>;
+
+const billingOfferSchema = z.object({
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  /** Razorpay's price for the plan, or null when it could not be read: never guessed. */
+  amount: z.number().int().positive().nullable(),
+  available: z.boolean(),
+});
+
+export type AccountApiBillingOffer = z.infer<typeof billingOfferSchema>;
+
+export const accountApiBillingSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  billing: accountApiBillingStateSchema,
+  offers: z.array(billingOfferSchema).max(16).optional(),
+  generated_at: z.string().max(64).nullable().optional(),
+});
+
+export type AccountApiBilling = z.infer<typeof accountApiBillingSchema>;
+
+export const accountApiBillingUpdateSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  billing: accountApiBillingStateSchema,
+  replayed: z.boolean().optional(),
+});
+
+export const accountApiCheckoutSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  checkout: z.object({
+    key_id: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]{6,40}$/u),
+    subscription_id: z.string().regex(/^sub_[A-Za-z0-9]{6,40}$/u),
+    name: z.string().min(1).max(80),
+    description: z.string().max(200),
+    prefill: z.object({ email: z.string().max(320), name: z.string().max(200) }),
+    plan: z.string().max(20),
+    interval: z.string().max(10),
+    currency: z.string().max(3),
+    amount: billingMoneySchema,
+    starts_at: billingInstantSchema,
+    replaces_current: z.boolean(),
+    mode: z.enum(["test", "live"]).nullable(),
+  }),
+  replayed: z.boolean().optional(),
+});
+
+export type AccountApiCheckout = z.infer<typeof accountApiCheckoutSchema>["checkout"];
+
+const invoiceUrlSchema = z
+  .string()
+  .max(500)
+  .refine((value) => value === "" || value.startsWith("https://"), "an https link or nothing");
+
+export const accountApiInvoicesSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  available: z.boolean(),
+  invoices: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        number: z.string().max(64),
+        status: z.string().max(20),
+        amount: billingMoneySchema.nullable(),
+        currency: z.string().max(3),
+        issued_at: billingInstantSchema,
+        paid_at: billingInstantSchema,
+        url: invoiceUrlSchema,
+      }),
+    )
+    .max(50),
+});
+
+export type AccountApiInvoices = z.infer<typeof accountApiInvoicesSchema>;
+
+export const accountApiAdminUserBillingSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  billing: accountApiBillingStateSchema,
+  subscriptions: z.array(billingSubscriptionSchema.nullable()).max(20),
+  events: z
+    .array(
+      z.object({
+        event_id: z.string().max(100),
+        event_type: z.string().max(64),
+        outcome: z.string().max(20),
+        razorpay_subscription_id: z.string().max(64),
+        event_created_at: billingInstantSchema,
+        received_at: billingInstantSchema,
+      }),
+    )
+    .max(100),
+  webhook_configured: z.boolean(),
+  generated_at: z.string().max(64).nullable().optional(),
+});
+
+export type AccountApiAdminUserBilling = z.infer<typeof accountApiAdminUserBillingSchema>;
+
+/** The caller's own billing. `offers: false` leaves the plans for sale out, for a poll. */
+export async function fetchAccountApiBilling(
+  accessToken: string,
+  options: AccountApiFetchOptions & { offers?: boolean } = {},
+): Promise<AccountApiBilling> {
+  const { offers = true, ...rest } = options;
+  const payload = await fetchAccountApiJson("me/billing", accessToken, {
+    ...rest,
+    ...(offers ? {} : { query: { ...(rest.query ?? {}), offers: "0" } }),
+  });
+  return parseAccountApiPayload(accountApiBillingSchema, payload, "me/billing", "GET");
+}
+
+export async function startAccountApiCheckout(
+  accessToken: string,
+  body: Readonly<{ plan: string; interval: string; currency: string }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiCheckout> {
+  const payload = await postAccountApiJson("me/billing/checkout", accessToken, body, options);
+  return parseAccountApiPayload(accountApiCheckoutSchema, payload, "me/billing/checkout", "POST")
+    .checkout;
+}
+
+/** What Checkout handed the browser. The service checks it and then asks Razorpay. */
+export async function confirmAccountApiCheckout(
+  accessToken: string,
+  body: Readonly<{
+    razorpay_subscription_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiBillingState> {
+  const payload = await postAccountApiJson("me/billing/confirm", accessToken, body, options);
+  return parseAccountApiPayload(
+    accountApiBillingUpdateSchema,
+    payload,
+    "me/billing/confirm",
+    "POST",
+  ).billing;
+}
+
+export async function cancelAccountApiSubscription(
+  accessToken: string,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiBillingState> {
+  const payload = await postAccountApiJson(
+    "me/billing/cancel",
+    accessToken,
+    { confirm: true },
+    options,
+  );
+  return parseAccountApiPayload(accountApiBillingUpdateSchema, payload, "me/billing/cancel", "POST")
+    .billing;
+}
+
+export async function fetchAccountApiInvoices(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiInvoices> {
+  const payload = await fetchAccountApiJson("me/billing/invoices", accessToken, options);
+  return parseAccountApiPayload(accountApiInvoicesSchema, payload, "me/billing/invoices", "GET");
+}
+
+export async function fetchAccountApiAdminUserBilling(
+  accessToken: string,
+  userId: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminUserBilling> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/billing`;
+  const payload = await fetchAccountApiJson(route, accessToken, options);
+  return parseAccountApiPayload(accountApiAdminUserBillingSchema, payload, route, "GET");
+}

@@ -2862,6 +2862,77 @@
     border-bottom-color: var(--accent);
   }
 
+  /* The same tabs as buttons, for a choice that stays on the page (billing period, currency). */
+  .segmented button {
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 12px;
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--t-control) var(--ease);
+  }
+
+  .segmented button:hover {
+    color: var(--text);
+  }
+
+  .segmented button[aria-pressed="true"] {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+
+  .segmented button:disabled {
+    cursor: default;
+  }
+
+  .billing-plans__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .billing-plans__controls .segmented {
+    width: auto;
+  }
+
+  .billing-plans__price {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .billing-plans__price .quiet {
+    font-size: var(--fs-ui);
+    font-weight: 400;
+  }
+
+  /* Waiting for the service to confirm a payment: the house spinner, a line, and nothing else. */
+  .billing-confirming {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+
+  .billing-confirming p {
+    margin: 0;
+  }
+
+  .billing-confirming__title {
+    font-weight: 600;
+  }
+
   /* Inside a toolbar the tabs share the row with whatever sits beside them. */
   .toolbar .segmented,
   .toolbar__group .segmented {

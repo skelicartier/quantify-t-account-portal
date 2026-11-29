@@ -2,21 +2,34 @@ import type { NextConfig } from "next";
 
 const developmentScriptSource = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
+/**
+ * Razorpay Checkout, which the subscription page opens to take a payment: its script, the
+ * frame its payment form runs in, the calls that script makes, and the logos it shows. Exact
+ * hosts, nothing wider. They are in the policy for every page because the console moves
+ * between pages without reloading, and a document keeps the policy it was first loaded with;
+ * only the subscription page ever loads the script.
+ */
+const RAZORPAY_SCRIPT = "https://checkout.razorpay.com";
+const RAZORPAY_FRAMES = "https://api.razorpay.com https://checkout.razorpay.com";
+const RAZORPAY_CONNECT = "https://api.razorpay.com https://lumberjack.razorpay.com";
+const RAZORPAY_IMAGES = "https://cdn.razorpay.com";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
   "font-src 'self' data:",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${RAZORPAY_IMAGES}`,
   "object-src 'none'",
-  `script-src 'self' 'unsafe-inline'${developmentScriptSource} https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline'${developmentScriptSource} https://challenges.cloudflare.com ${RAZORPAY_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
-  "frame-src https://challenges.cloudflare.com",
-  // The browser talks to this origin and the bot challenge, and to nothing else: every call
-  // to the Account API is made on the server. A wildcard host here is somewhere a script
-  // could send data, and anybody can host a site under a cloud provider's shared domain.
-  "connect-src 'self' https://challenges.cloudflare.com",
+  `frame-src https://challenges.cloudflare.com ${RAZORPAY_FRAMES}`,
+  // The browser talks to this origin, the bot challenge and Razorpay's checkout, and to
+  // nothing else: every call to the Account API is made on the server. A wildcard host here is
+  // somewhere a script could send data, and anybody can host a site under a cloud provider's
+  // shared domain.
+  `connect-src 'self' https://challenges.cloudflare.com ${RAZORPAY_CONNECT}`,
   "upgrade-insecure-requests",
 ].join("; ");
 

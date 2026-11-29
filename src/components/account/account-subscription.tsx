@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
@@ -35,6 +37,10 @@ import { formatNumber } from "@/lib/format";
 type AccountSubscriptionProps = {
   view: AccountSubscriptionView;
   now?: number | undefined;
+  /** The billing section (status, plans, payments, invoices), when the page has one. */
+  billing?: ReactNode;
+  /** Whether plans can be bought here, which changes who the closing note says sets them. */
+  selfServe?: boolean;
 };
 
 //: One allowance column, not two.
@@ -107,7 +113,12 @@ function AllowanceText({
  * has been given a raised allowance can see both what their plan includes and what they
  * personally hold.
  */
-export function AccountSubscription({ view, now }: AccountSubscriptionProps) {
+export function AccountSubscription({
+  view,
+  now,
+  billing,
+  selfServe = false,
+}: AccountSubscriptionProps) {
   const { entitlements, history, historyUnavailable } = view;
   // `plan` is the plan these allowances belong to, which during a trial is the trial's
   // plan and not the tier stored on the profile. Labelling the numbers with the stored
@@ -194,6 +205,8 @@ export function AccountSubscription({ view, now }: AccountSubscriptionProps) {
             })}
           </StatGrid>
         </div>
+
+        {billing}
 
         <Section
           id="account-subscription-includes"
@@ -328,10 +341,17 @@ export function AccountSubscription({ view, now }: AccountSubscriptionProps) {
             primary button went to the notifications page — the loudest control on a page
             about money, pointing somewhere that changes nothing. What it has to say is one
             line, and one line is what it gets. */}
-        <p className="page-note">
-          Plans, allowances and trials are set by the Quantify Terminal team. Ask your account
-          manager and the change applies to every device the moment it is made.
-        </p>
+        {selfServe ? (
+          <p className="page-note">
+            Paid plans are billed through Razorpay and change the moment a payment is confirmed.
+            Trials and allowances beyond a plan are set by the Quantify Terminal team.
+          </p>
+        ) : (
+          <p className="page-note">
+            Plans, allowances and trials are set by the Quantify Terminal team. Ask your account
+            manager and the change applies to every device the moment it is made.
+          </p>
+        )}
       </div>
     </>
   );

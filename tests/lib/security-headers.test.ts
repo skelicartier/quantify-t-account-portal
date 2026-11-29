@@ -9,7 +9,10 @@ describe("credential-surface security headers", () => {
     expect(csp).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com");
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain("frame-src https://challenges.cloudflare.com");
-    expect(csp).toContain("connect-src 'self' https://challenges.cloudflare.com;");
+    // The challenge and Razorpay's checkout, and nothing else (tests/lib/razorpay-csp.test.ts).
+    expect(csp).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com;",
+    );
     // Nothing the page's scripts could send data to except this origin and the challenge.
     expect(csp).not.toContain("*");
     expect(csp).not.toContain("azurewebsites");
