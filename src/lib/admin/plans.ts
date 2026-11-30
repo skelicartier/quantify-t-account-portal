@@ -228,6 +228,8 @@ export type AdminPlanEditState = {
   message: string;
   /** The setting a refusal is about, so the form can mark it. */
   field?: string | undefined;
+  /** The plan the answer is about, so it is shown under that plan's form and no other. */
+  plan?: string | undefined;
 };
 
 export const INITIAL_ADMIN_PLAN_EDIT_STATE: AdminPlanEditState = { status: "idle", message: "" };

@@ -116,6 +116,7 @@ export function SubscriptionsDirectory({ filters, limit, children }: Props) {
             }
           >
             <option value="">All</option>
+            <option value="owner">Owner: all access</option>
             <option value="paid">Paid</option>
             <option value="staff">Set by staff</option>
             <option value="trial">Trial</option>

@@ -139,6 +139,7 @@ export async function updateAdminPlan(
       return {
         status: "success",
         message: `${name} already has these values. Nothing was changed.`,
+        plan,
       };
     }
     const changed = result.changed.length;
@@ -149,6 +150,7 @@ export async function updateAdminPlan(
         `${name} saved: ${changed} ${changed === 1 ? "value" : "values"} changed. ` +
         `${reached} ${reached === 1 ? "account is" : "accounts are"} served the new values from ` +
         "their next refresh: within a minute for AI chat, within five minutes on a desktop.",
+      plan,
     };
   } catch (error) {
     if (error instanceof AccountApiRequestError) {

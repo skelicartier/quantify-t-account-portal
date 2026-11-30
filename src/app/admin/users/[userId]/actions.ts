@@ -8,8 +8,11 @@ import {
   ACCESS_REASON_MAX,
   AccountApiRequestError,
   ASSIGNABLE_ROLES,
+  ADMIN_PROFILE_FIELDS,
   decideAccountApiAdminUserAccess,
   fetchAccountApiAdminUserEntitlements,
+  requestAccountApiAdminUserEmailChange,
+  updateAccountApiAdminUserProfile,
   fetchAccountApiMe,
   resetAccountApiAdminUserUsage,
   revokeAccountApiAdminUserSession,
@@ -58,6 +61,7 @@ import {
   type PlanValueKey,
 } from "@/lib/admin/subscription";
 import { DEFAULT_APPROVAL_REASON, type AdminUserAccessState } from "@/lib/admin/user-access";
+import type { AdminUserEmailState, AdminUserProfileState } from "@/lib/admin/user-profile";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 import type { AdminUserSessionRevocationState } from "@/lib/admin/user-session-revocation";
@@ -1007,5 +1011,221 @@ export async function resetAdminUserUsage(
       }
     }
     return { status: "error", message: RESET_ERROR };
+  }
+}
+
+// ------------------------------------------------------------- profile and address
+
+const PROFILE_LIMITS: Record<(typeof ADMIN_PROFILE_FIELDS)[number], number> = {
+  first_name: 80,
+  last_name: 80,
+  display_name: 80,
+  phone: 32,
+  country: 80,
+  company: 120,
+};
+
+/**
+ * Change one account's names, phone, country or company.
+ *
+ * Against the profile version the form was drawn from, so a change the account made to
+ * itself meanwhile is refused rather than overwritten. The account is named by the form
+ * only as the target of a write the service checks again: rank, capability and passkey.
+ */
+export async function updateAdminUserProfile(
+  _previousState: AdminUserProfileState,
+  formData: FormData,
+): Promise<AdminUserProfileState> {
+  try {
+    await requireSameOriginServerAction();
+  } catch {
+    return {
+      status: "error",
+      message: "This change could not be verified as coming from the console.",
+    };
+  }
+  const userId = parseUuid(formData.get("userId"));
+  const expected = parsePositiveInteger(formData.get("expectedProfileVersion"));
+  if (!userId || !expected) return { status: "error", message: "Reload the page and try again." };
+  const body: Record<string, string | number> = { expected_profile_version: expected };
+  for (const field of ADMIN_PROFILE_FIELDS) {
+    const raw = formData.get(field);
+    if (raw === null) continue;
+    const value = String(raw).trim().replace(/\s+/gu, " ");
+    if (value.length > PROFILE_LIMITS[field]) {
+      return {
+        status: "error",
+        message: `Keep ${field.replace("_", " ")} to ${PROFILE_LIMITS[field]} characters.`,
+      };
+    }
+    body[field] = value;
+  }
+  const reason = String(formData.get("reason") ?? "")
+    .trim()
+    .replace(/\s+/gu, " ");
+  if (reason.length > OVERRIDE_REASON_MAX) {
+    return { status: "error", message: `Keep the reason to ${OVERRIDE_REASON_MAX} characters.` };
+  }
+  if (reason) body.reason = reason;
+
+  try {
+    const azure = await createServerAzureClient();
+    const accessToken = azure.getAccessToken();
+    if (!accessToken) return { status: "error", message: AUTH_ERROR.message };
+    const me = await fetchAccountApiMe(accessToken);
+    if (
+      !hasAdminPortalAccess(me) ||
+      !me.capabilities.includes(USER_ACTIVATION_CAPABILITY) ||
+      me.user.user_id === userId
+    ) {
+      return {
+        status: "error",
+        message: "This administrative session cannot edit that account's profile.",
+      };
+    }
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasFreshPrivilegedAssurance(assurance)) {
+      return { status: "error", message: "Confirm with your passkey before editing a profile." };
+    }
+    const result = await updateAccountApiAdminUserProfile(
+      accessToken,
+      userId,
+      body as Parameters<typeof updateAccountApiAdminUserProfile>[2],
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
+    revalidatePath("/admin/users");
+    revalidatePath(`/admin/users/${userId}`);
+    if (result.unchanged)
+      return { status: "success", message: "Nothing was different. Nothing was changed." };
+    return {
+      status: "success",
+      message: `Profile saved: ${result.changed.join(", ").replaceAll("_", " ")}.`,
+    };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError) {
+      if (error.status === 404) return { status: "error", message: "That account was not found." };
+      if (error.status === 403) {
+        return {
+          status: "error",
+          message: "This administrative session cannot edit that account's profile.",
+        };
+      }
+      if (error.status === 409) {
+        return {
+          status: "conflict",
+          message:
+            "The account changed its profile after this page loaded. Reload to see it, then edit again.",
+        };
+      }
+      if (error.status === 400) {
+        return {
+          status: "error",
+          message: refusalDetail(error) ?? "The account service refused those values.",
+        };
+      }
+    }
+    return {
+      status: "error",
+      message: "Profiles cannot be edited just now. Nothing was changed; try again.",
+    };
+  }
+}
+
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/u;
+
+/**
+ * Start moving one account to a new address. A link goes to the new address and a notice to
+ * the old one; the account keeps signing in as before until the link is used.
+ */
+export async function requestAdminUserEmailChange(
+  _previousState: AdminUserEmailState,
+  formData: FormData,
+): Promise<AdminUserEmailState> {
+  try {
+    await requireSameOriginServerAction();
+  } catch {
+    return {
+      status: "error",
+      message: "This change could not be verified as coming from the console.",
+    };
+  }
+  const userId = parseUuid(formData.get("userId"));
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!userId) return { status: "error", message: "That account was not found." };
+  if (email.length > 254 || !EMAIL_SHAPE.test(email)) {
+    return { status: "error", message: "Enter the new email address." };
+  }
+  if (formData.get("confirm") !== "on") {
+    return { status: "error", message: "Confirm that the account is moving to this address." };
+  }
+  const reason = String(formData.get("reason") ?? "")
+    .trim()
+    .replace(/\s+/gu, " ");
+  if (reason.length > OVERRIDE_REASON_MAX) {
+    return { status: "error", message: `Keep the reason to ${OVERRIDE_REASON_MAX} characters.` };
+  }
+
+  try {
+    const azure = await createServerAzureClient();
+    const accessToken = azure.getAccessToken();
+    if (!accessToken) return { status: "error", message: AUTH_ERROR.message };
+    const me = await fetchAccountApiMe(accessToken);
+    if (
+      !hasAdminPortalAccess(me) ||
+      !me.capabilities.includes(USER_ACTIVATION_CAPABILITY) ||
+      me.user.user_id === userId
+    ) {
+      return {
+        status: "error",
+        message: "This administrative session cannot change that account's address.",
+      };
+    }
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasFreshPrivilegedAssurance(assurance)) {
+      return { status: "error", message: "Confirm with your passkey before changing an address." };
+    }
+    const result = await requestAccountApiAdminUserEmailChange(
+      accessToken,
+      userId,
+      { email, ...(reason ? { reason } : {}) },
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
+    revalidatePath(`/admin/users/${userId}`);
+    if (!result.link_sent) {
+      return {
+        status: "error",
+        message:
+          "The confirmation email could not be sent, so nothing has changed. Try again in a while.",
+      };
+    }
+    return {
+      status: "success",
+      message: `A link was sent to ${result.pending_email}. The account moves to it when the link is used, within ${result.expires_in_hours} hours; until then it signs in with ${result.email}.`,
+    };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError) {
+      if (error.status === 404) return { status: "error", message: "That account was not found." };
+      if (error.status === 403) {
+        return {
+          status: "error",
+          message:
+            "Only the Owner changes another staff member's address, and nobody changes their own here.",
+        };
+      }
+      if (error.status === 409)
+        return { status: "error", message: "Another account already uses that address." };
+      if (error.status === 400) {
+        return {
+          status: "error",
+          message: refusalDetail(error) ?? "The account service refused that address.",
+        };
+      }
+    }
+    return {
+      status: "error",
+      message: "Addresses cannot be changed just now. Nothing was changed; try again.",
+    };
   }
 }

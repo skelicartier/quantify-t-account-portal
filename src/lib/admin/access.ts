@@ -37,6 +37,7 @@ import {
   fetchAccountApiAdminUsers,
   fetchAccountApiAdminUserEntitlements,
   fetchAccountApiAdminUserBilling,
+  fetchAccountApiAdminUserProfile,
   fetchAccountApiAdminUserUsage,
   fetchAccountApiMe as fetchAccountApiMeUncached,
   fetchAccountApiRoleReport,
@@ -75,6 +76,7 @@ import {
   type AccountApiAdminUsers,
   type AccountApiAdminUserEntitlements,
   type AccountApiAdminUserBilling,
+  type AccountApiAdminUserProfile,
   type AccountApiAdminUserUsage,
   type AccountApiAdminSecrets,
   type AccountApiAdminStaff,
@@ -159,6 +161,8 @@ export type AdminUserDetailAccess =
        * be read; the section says so and keeps the plan form.
        */
       entitlements?: AccountApiAdminUserEntitlements | null;
+      /** The editable profile fields and the version an edit names; `null` when unreadable. */
+      profile?: AccountApiAdminUserProfile["profile"] | null;
       /** `null` when billing could not be read (or is not served yet); the section says so. */
       billing?: AccountApiAdminUserBilling | null;
     }
@@ -861,12 +865,24 @@ export const getAdminUserDetailAccess = cache(
       // The account itself must render even when the counters are unreadable: a usage
       // outage is not a reason to hide someone's sessions, role and activity. Billing and
       // the resolved allowances the same: each is read beside them and degrades on its own.
-      const [usage, billing, entitlements] = await Promise.all([
+      const [usage, billing, entitlements, profile] = await Promise.all([
         fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserEntitlements(accessToken, userId).catch(() => null),
+        fetchAccountApiAdminUserProfile(accessToken, userId)
+          .then((answer) => answer.profile)
+          .catch(() => null),
       ]);
-      return { status: "authorized", me, assurance, detail, usage, billing, entitlements };
+      return {
+        status: "authorized",
+        me,
+        assurance,
+        detail,
+        usage,
+        billing,
+        entitlements,
+        profile,
+      };
     } catch (error) {
       if (isAccountApiNotFound(error)) {
         return { status: "not-found", me, assurance };

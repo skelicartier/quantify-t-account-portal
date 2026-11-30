@@ -290,4 +290,27 @@ describe("AdminUserSubscription", () => {
     expect(screen.queryByRole("combobox", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.getByText(/This account's limits could not be read/iu)).toBeVisible();
   });
+
+  it("names the Owner's account as all access, whatever plan it stores", () => {
+    renderManaged({
+      entitlements: {
+        ...entitlements,
+        all_access: true,
+        origins: { ai_chat: "owner", deep_research: "owner", export: "owner", watchlists: "owner" },
+        plan_values: {
+          chat_model: { value: "claude-opus", source: "owner", reason: "owner", expires_at: null },
+          research_model: {
+            value: "claude-opus",
+            source: "owner",
+            reason: "owner",
+            expires_at: null,
+          },
+          ai_daily_budget_usd: { value: 100, source: "owner", reason: "owner", expires_at: null },
+        },
+      },
+    });
+
+    expect(screen.getByRole("heading", { name: "Owner: all access" })).toBeVisible();
+    expect(within(row("AI chat")).getAllByRole("cell")[3]).toHaveTextContent("Owner: all access");
+  });
 });

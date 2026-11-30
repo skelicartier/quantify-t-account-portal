@@ -86,7 +86,7 @@ export type SubscriptionListFilters = {
   q?: string | undefined;
   plan?: "free" | "pro" | "desk" | "teams" | undefined;
   status?: "active" | "inactive" | undefined;
-  source?: "paid" | "staff" | "trial" | "free" | undefined;
+  source?: "owner" | "paid" | "staff" | "trial" | "free" | undefined;
   past_due?: boolean | undefined;
   trial_ending?: boolean | undefined;
   over_allowance?: boolean | undefined;
@@ -107,7 +107,11 @@ export function parseSubscriptionFilters(params: SearchParams): SubscriptionList
     ...(q ? { q } : {}),
     ...(plan === "free" || plan === "pro" || plan === "desk" || plan === "teams" ? { plan } : {}),
     ...(status === "active" || status === "inactive" ? { status } : {}),
-    ...(source === "paid" || source === "staff" || source === "trial" || source === "free"
+    ...(source === "owner" ||
+    source === "paid" ||
+    source === "staff" ||
+    source === "trial" ||
+    source === "free"
       ? { source }
       : {}),
     ...(flag(params.past_due) ? { past_due: true } : {}),

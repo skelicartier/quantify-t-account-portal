@@ -158,9 +158,19 @@ export function AccountSubscription({
           <Card
             important
             eyebrow={onTrial ? "Current plan · trial" : "Current plan"}
-            title={onTrial ? `${planLabel(plan)} plan (trial)` : `${planLabel(plan)} plan`}
+            title={
+              entitlements.all_access
+                ? "Owner: all access"
+                : onTrial
+                  ? `${planLabel(plan)} plan (trial)`
+                  : `${planLabel(plan)} plan`
+            }
             titleId="account-subscription-plan"
-            description={planDescription(plan)}
+            description={
+              entitlements.all_access
+                ? "As the Owner, this account has every feature with no limit, whatever plan it stores."
+                : planDescription(plan)
+            }
           >
             <KeyValue columns={2}>
               <KeyValueRow label="Plan">

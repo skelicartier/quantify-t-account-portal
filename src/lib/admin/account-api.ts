@@ -950,6 +950,8 @@ export const accountApiEntitlementsSchema = z.object({
   trial_ends_at: z.string().min(1).max(64).optional(),
   /** How many US dollars of AI this account may spend in a day: its plan's, or a grant's. */
   ai_daily_budget_usd: z.number().nonnegative().max(1000).optional(),
+  /** The Owner's account: every feature, no limit, whatever `plan` names. */
+  all_access: z.boolean().optional(),
   /**
    * What the plan in force gives on its own, with no override and no trial cap. The plans
    * are the Owner's to change, so "your plan includes" is read from here, never from a copy.
@@ -1005,7 +1007,7 @@ const subscriptionBillingSchema = z.object({
     .nullable(),
 });
 
-export const PLAN_SOURCES = ["paid", "staff", "trial", "free"] as const;
+export const PLAN_SOURCES = ["owner", "paid", "staff", "trial", "free"] as const;
 export type PlanSource = (typeof PLAN_SOURCES)[number];
 
 const subscriptionAccountSchema = z.object({
@@ -1023,6 +1025,8 @@ const subscriptionAccountSchema = z.object({
   trial_ends_at: z.string().max(64).nullable(),
   trial_live: z.boolean(),
   trial_ending: z.boolean(),
+  /** The Owner's account: served everything, whatever its plan. */
+  all_access: z.boolean().optional(),
   entitlement_version: z.number().int().nonnegative(),
   /** `null` when the account has never had a Razorpay subscription, or payments are not set up. */
   billing: subscriptionBillingSchema.nullable(),
@@ -1131,6 +1135,43 @@ export const accountApiAdminPlanUpdateSchema = z.object({
   overrides: z.record(z.string().min(1).max(64), planValueSchema),
   effective: z.record(z.string().min(1).max(64), planValueSchema),
   event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
+
+const adminUserProfileSchema = z.object({
+  first_name: z.string().max(80),
+  last_name: z.string().max(80),
+  display_name: z.string().max(80),
+  phone: z.string().max(32),
+  country: z.string().max(80),
+  company: z.string().max(120),
+  email: z.string().max(320),
+  email_confirmed: z.boolean(),
+  profile_version: z.number().int().nonnegative(),
+});
+
+export const accountApiAdminUserProfileSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  profile: adminUserProfileSchema,
+});
+
+export const accountApiAdminUserProfileUpdateSchema = accountApiAdminUserProfileSchema.extend({
+  changed: z.array(z.string().max(64)).max(16),
+  unchanged: z.boolean(),
+  event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
+
+export const accountApiAdminUserEmailChangeSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  email: z.string().max(320),
+  pending_email: z.string().max(320),
+  link_sent: z.boolean(),
+  expires_in_hours: z.number().int().positive(),
   replayed: z.boolean().optional(),
 });
 
@@ -1788,6 +1829,11 @@ export type AccountApiAdminPlanSetting = AccountApiAdminPlans["settings"][number
 export type AccountApiPlanValue = z.infer<typeof planValueSchema>;
 export type AccountApiAdminPlanUpdate = z.infer<typeof accountApiAdminPlanUpdateSchema>;
 export type AccountApiAdminUsageReset = z.infer<typeof accountApiAdminUsageResetSchema>;
+export type AccountApiAdminUserProfile = z.infer<typeof accountApiAdminUserProfileSchema>;
+export type AccountApiAdminUserProfileUpdate = z.infer<
+  typeof accountApiAdminUserProfileUpdateSchema
+>;
+export type AccountApiAdminUserEmailChange = z.infer<typeof accountApiAdminUserEmailChangeSchema>;
 export type AccountApiSubscriptionAccount = z.infer<typeof subscriptionAccountSchema>;
 export type AccountApiOverrideView = z.infer<typeof overrideViewSchema>;
 export type AccountApiAdminUsers = z.infer<typeof accountApiAdminUsersSchema>;
@@ -3579,6 +3625,62 @@ export async function updateAccountApiAdminPlan(
     method: "PUT",
   });
   return parseAccountApiPayload(accountApiAdminPlanUpdateSchema, payload, route, "PUT");
+}
+
+/** One account's editable profile fields and the version an edit is made against. */
+export async function fetchAccountApiAdminUserProfile(
+  accessToken: string,
+  userId: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminUserProfile> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/profile`;
+  const payload = await fetchAccountApiJson(route, accessToken, options);
+  return parseAccountApiPayload(accountApiAdminUserProfileSchema, payload, route, "GET");
+}
+
+export const ADMIN_PROFILE_FIELDS = [
+  "first_name",
+  "last_name",
+  "display_name",
+  "phone",
+  "country",
+  "company",
+] as const;
+export type AdminProfileField = (typeof ADMIN_PROFILE_FIELDS)[number];
+
+export type AccountApiAdminProfileUpdateBody = {
+  expected_profile_version: number;
+  reason?: string;
+} & Partial<Record<AdminProfileField, string>>;
+
+/** Change one account's names, phone, country or company, against the version read. */
+export async function updateAccountApiAdminUserProfile(
+  accessToken: string,
+  userId: string,
+  body: AccountApiAdminProfileUpdateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminUserProfileUpdate> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/profile/update`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiAdminUserProfileUpdateSchema, payload, route, "POST");
+}
+
+/** Start moving one account to a new address: a link goes there; nothing changes until it is used. */
+export async function requestAccountApiAdminUserEmailChange(
+  accessToken: string,
+  userId: string,
+  body: { email: string; reason?: string },
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminUserEmailChange> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/email`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiAdminUserEmailChangeSchema, payload, route, "POST");
 }
 
 /** Give one account back this month's metered allowances, with a reason. */

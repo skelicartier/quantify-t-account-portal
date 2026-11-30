@@ -102,16 +102,17 @@ const LIMIT_COLUMNS = [
   { key: "source", label: "Source" },
 ] as const;
 
-type Origin = "plan" | "trial" | "override";
+type Origin = "plan" | "trial" | "override" | "owner";
 
 const ORIGIN_LABEL: Record<Origin, string> = {
   plan: "Plan",
   trial: "Trial",
   override: "Override",
+  owner: "Owner: all access",
 };
 
 function originOf(value: string | undefined): Origin {
-  return value === "override" || value === "trial" ? value : "plan";
+  return value === "override" || value === "trial" || value === "owner" ? value : "plan";
 }
 
 function featureText(feature: FeatureKey, value: AccountApiPlanValue | undefined): string {
@@ -725,9 +726,19 @@ export function AdminUserSubscription({
     >
       <Card
         eyebrow="Current"
-        title={trialEndsAt ? `${planLabel(plan)} plan (trial)` : `${planLabel(plan)} plan`}
+        title={
+          resolved?.all_access
+            ? "Owner: all access"
+            : trialEndsAt
+              ? `${planLabel(plan)} plan (trial)`
+              : `${planLabel(plan)} plan`
+        }
         titleId="admin-user-subscription-current"
-        description={planDescription(plan)}
+        description={
+          resolved?.all_access
+            ? "The Owner's account is served every feature with no limit, the strongest models and the AI gateway's ceiling for a day, whatever plan it stores."
+            : planDescription(plan)
+        }
       >
         <KeyValue columns={2}>
           <KeyValueRow label="Plan in force">

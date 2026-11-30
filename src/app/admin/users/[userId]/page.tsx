@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 
 import {
   decideAdminUserAccess,
+  requestAdminUserEmailChange,
   resetAdminUserUsage,
   revokeAdminUserSession,
   updateAdminUserActivation,
   updateAdminUserEntitlement,
+  updateAdminUserProfile,
   updateAdminUserRole,
   updateAdminUserSubscription,
   updateAdminUserTrial,
@@ -36,6 +38,8 @@ export default async function AdminUserDetailPage({ params }: AdminUserDetailPag
       overrideAction={updateAdminUserEntitlement}
       trialAction={updateAdminUserTrial}
       resetAction={resetAdminUserUsage}
+      profileAction={updateAdminUserProfile}
+      emailAction={requestAdminUserEmailChange}
       now={requestNow()}
     />
   );

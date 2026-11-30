@@ -5,6 +5,11 @@ import {
 } from "@/components/admin/admin-user-access-form";
 import { AdminUserActivationForm } from "@/components/admin/admin-user-activation-form";
 import { AdminUserBilling } from "@/components/admin/admin-user-billing";
+import {
+  AdminUserProfileForms,
+  type EmailAction,
+  type ProfileAction,
+} from "@/components/admin/admin-user-profile-forms";
 import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
 import { AdminUserSessionRevokeForm } from "@/components/admin/admin-user-session-revoke-form";
 import { AdminUserSubscription } from "@/components/admin/admin-user-subscription";
@@ -35,6 +40,7 @@ import type {
   AdminUsageResetState,
 } from "@/lib/admin/subscription";
 import { accessLabel, accessTone } from "@/lib/admin/user-access";
+import { mayChangeIdentity, mayEditProfile } from "@/lib/admin/user-profile";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 import type { AdminUserSessionRevocationState } from "@/lib/admin/user-session-revocation";
@@ -61,6 +67,8 @@ type AdminUserDetailProps = {
     formData: FormData,
   ) => Promise<AdminEntitlementOverrideState>;
   trialAction?: (state: AdminTrialState, formData: FormData) => Promise<AdminTrialState>;
+  profileAction?: ProfileAction;
+  emailAction?: EmailAction;
   resetAction?: (state: AdminUsageResetState, formData: FormData) => Promise<AdminUsageResetState>;
   now?: number | undefined;
 };
@@ -109,6 +117,8 @@ export function AdminUserDetail({
   overrideAction,
   trialAction,
   resetAction,
+  profileAction,
+  emailAction,
   now,
 }: AdminUserDetailProps) {
   const { me } = access;
@@ -121,8 +131,21 @@ export function AdminUserDetail({
   const isSelf = Boolean(detail) && me.user.user_id === detail?.user.user_id;
   const canManageSubscription =
     Boolean(detail) && !isSelf && me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY);
+  const actorRole = me.role.effective;
+  const targetRole = detail?.role.effective ?? "user";
+  // Another staff member's status, address and role are the Owner's to change; the service
+  // refuses them from anybody else, so the controls are not offered.
   const canChangeActivation =
-    Boolean(detail) && !isSelf && me.capabilities.includes(USER_ACTIVATION_CAPABILITY);
+    Boolean(detail) &&
+    !isSelf &&
+    me.capabilities.includes(USER_ACTIVATION_CAPABILITY) &&
+    mayChangeIdentity(actorRole, targetRole);
+  const canEditProfile =
+    Boolean(detail) &&
+    !isSelf &&
+    me.capabilities.includes(USER_ACTIVATION_CAPABILITY) &&
+    mayEditProfile(actorRole, targetRole);
+  const profile = access.status === "authorized" ? access.profile : undefined;
   const canRevokeSessions =
     Boolean(detail) && !isSelf && me.capabilities.includes(USER_SESSION_REVOKE_CAPABILITY);
   const canChangeRole =
@@ -162,9 +185,13 @@ export function AdminUserDetail({
                 <Stat label="Role" value={<RoleBadge role={detail.role.effective} />} text />
                 <Stat
                   label="Plan"
-                  value={planLabel(
-                    entitlements?.plan ?? usage?.plan ?? detail.user.subscription_tier,
-                  )}
+                  value={
+                    entitlements?.all_access
+                      ? "Owner: all access"
+                      : planLabel(
+                          entitlements?.plan ?? usage?.plan ?? detail.user.subscription_tier,
+                        )
+                  }
                   hint={detail.user.subscription_tier || "free"}
                   text
                 />
@@ -292,6 +319,15 @@ export function AdminUserDetail({
                   </div>
                 </Card>
               </div>
+
+              <AdminUserProfileForms
+                userId={detail.user.user_id}
+                profile={profile}
+                canEditProfile={canEditProfile}
+                canChangeEmail={canChangeActivation}
+                profileAction={profileAction}
+                emailAction={emailAction}
+              />
 
               <AdminUserSubscription
                 userId={detail.user.user_id}

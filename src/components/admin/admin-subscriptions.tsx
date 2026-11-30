@@ -55,6 +55,7 @@ const CHANGE_COLUMNS = [
 ];
 
 const SOURCE_LABEL: Record<AccountApiSubscriptionAccount["plan_source"], string> = {
+  owner: "Owner",
   paid: "Paid",
   staff: "Set by staff",
   trial: "Trial",
@@ -283,11 +284,15 @@ export function AdminSubscriptions({ access, now }: AdminSubscriptionsProps) {
                           </td>
                           <td>
                             <span className="data-table__primary">
-                              <Badge>{planLabel(account.plan)}</Badge>
+                              <Badge>
+                                {account.all_access ? "Owner: all access" : planLabel(account.plan)}
+                              </Badge>
                             </span>
                             <span className="data-table__secondary">
-                              {SOURCE_LABEL[account.plan_source]}
-                              {account.plan_source === "trial"
+                              {account.all_access
+                                ? `Every feature, no limit · stored plan ${planLabel(account.stored_plan)}`
+                                : SOURCE_LABEL[account.plan_source]}
+                              {!account.all_access && account.plan_source === "trial"
                                 ? ` · returns to ${planLabel(account.stored_plan)}`
                                 : ""}
                             </span>

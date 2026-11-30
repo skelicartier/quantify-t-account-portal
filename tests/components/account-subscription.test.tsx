@@ -328,4 +328,15 @@ describe("AccountSubscription", () => {
     expect(row).toHaveTextContent("Trial allowance");
     expect(row).not.toHaveTextContent("Included with Desk");
   });
+
+  it("tells the Owner the account has everything rather than naming its stored plan", () => {
+    render(
+      <AccountSubscription
+        view={{ ...view, entitlements: { ...entitlements, all_access: true } }}
+        now={NOW}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Owner: all access" })).toBeVisible();
+  });
 });

@@ -161,14 +161,17 @@ function PlanForm({
   plan,
   settings,
   isTrial,
-  action,
+  state,
+  formAction,
+  pending,
 }: {
   plan: AccountApiAdminPlan;
   settings: AccountApiAdminPlanSetting[];
   isTrial: boolean;
-  action: PlanEditAction;
+  state: AdminPlanEditState;
+  formAction: (formData: FormData) => void;
+  pending: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
   const [rows, setRows] = useState<Record<string, Row>>(() =>
     Object.fromEntries(settings.map((setting) => [setting.key, initialRow(plan, setting)])),
   );
@@ -296,6 +299,9 @@ export function AdminPlanEditor({
   action: PlanEditAction;
 }) {
   const [selected, setSelected] = useState<string>(document.plans[0]?.plan ?? "free");
+  // Held here, outside the form: a save moves the plan's revision, which draws the form again
+  // from what the service now says, and the sentence saying what the save did must survive that.
+  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
   const plan =
     selected === TRIAL_KEY
       ? document.trial
@@ -325,7 +331,13 @@ export function AdminPlanEditor({
         plan={plan}
         settings={isTrial ? TRIAL_SETTINGS : document.settings}
         isTrial={isTrial}
-        action={action}
+        state={
+          state.plan === undefined || state.plan === plan.plan
+            ? state
+            : INITIAL_ADMIN_PLAN_EDIT_STATE
+        }
+        formAction={formAction}
+        pending={pending}
       />
     </div>
   );
