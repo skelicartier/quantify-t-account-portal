@@ -180,6 +180,7 @@ export function AccountBilling({
             <BillingCancel
               action={cancelAction}
               mode={mode}
+              refunded={subscription?.standing === "refunded"}
               endsAt={subscription?.paid_through ?? subscription?.current_end ?? null}
               planName={subscription ? planLabel(subscription.plan) : "Your plan"}
             />

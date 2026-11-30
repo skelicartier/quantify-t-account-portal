@@ -296,10 +296,15 @@ export function cancelMode(billing: AccountApiBillingState): CancelMode | null {
     standing === "past_due" ||
     standing === "lapsed" ||
     standing === "halted" ||
-    standing === "paused"
+    standing === "paused" ||
+    // Refunded is not cancelled: left alone, Razorpay charges it again at the next renewal.
+    standing === "refunded"
   ) {
     return "now";
   }
   if (billing.scheduled) return "scheduled";
+  // A change whose new subscription is behind on its first charge has no scheduled row, and
+  // that subscription is still running at Razorpay.
+  if (standing === "changing") return "now";
   return null;
 }

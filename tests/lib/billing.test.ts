@@ -159,4 +159,19 @@ describe("what cancelling does", () => {
     expect(cancelMode(billingState())).toBeNull();
     expect(standingLabel("changing")).toBe("Changing plan");
   });
+
+  it("offers a cancel for a refunded subscription and a change of plan with nothing scheduled", () => {
+    // Refunded in full is not cancelled: unless it is stopped, Razorpay charges it again at
+    // the next renewal, and the backend's cancel route would stop it at once.
+    const refunded = billingState({
+      subscription: subscription({ status: "active", standing: "refunded" }),
+    });
+    expect(cancelMode(refunded)).toBe("now");
+    // A change whose new subscription is behind on its first charge has no scheduled row,
+    // and is still running at Razorpay.
+    const changing = billingState({
+      subscription: subscription({ status: "cancelled", standing: "changing" }),
+    });
+    expect(cancelMode(changing)).toBe("now");
+  });
 });

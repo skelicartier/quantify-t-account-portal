@@ -23,6 +23,8 @@ type BillingCancelProps = {
   planName: string;
   /** What cancelling does here (`cancelMode`): it decides what the dialog says. */
   mode?: CancelMode;
+  /** The last payment was refunded: the "now" dialog must not say it failed. */
+  refunded?: boolean;
 };
 
 /**
@@ -37,6 +39,7 @@ export function BillingCancel({
   endsAt,
   planName,
   mode = "period_end",
+  refunded = false,
 }: BillingCancelProps) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -99,7 +102,12 @@ export function BillingCancel({
       >
         <form action={formAction} className="form">
           <div className="dialog__body">
-            {mode === "now" ? (
+            {mode === "now" && refunded ? (
+              <p>
+                Your last payment was refunded, so the period it paid for has ended. Cancelling
+                stops Razorpay charging again at the next renewal.
+              </p>
+            ) : mode === "now" ? (
               <p>
                 Your last payment did not go through, so the paid period has already ended.
                 Cancelling stops Razorpay trying the charge again, and this account returns to Free

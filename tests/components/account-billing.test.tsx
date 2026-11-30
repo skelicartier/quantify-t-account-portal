@@ -304,3 +304,17 @@ it("says a subscription behind on payment stops now, not at a period end already
   expect(within(dialog).getByText(/stops Razorpay trying the charge again/u)).toBeInTheDocument();
   expect(within(dialog).queryByText(/stays on this account until/u)).toBeNull();
 });
+
+it("lets a customer whose last payment was refunded stop the next charge", async () => {
+  const user = userEvent.setup();
+  renderBilling(
+    billingState({
+      subscription: subscription({ status: "active", standing: "refunded" }),
+    }),
+  );
+  expect(screen.getByText("Your last payment was refunded")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Cancel subscription" }));
+  const dialog = screen.getByRole("dialog", { name: "Cancel subscription?" });
+  expect(within(dialog).getByText(/stops Razorpay charging again/u)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/did not go through/u)).toBeNull();
+});
