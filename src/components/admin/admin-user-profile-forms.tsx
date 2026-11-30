@@ -188,13 +188,7 @@ export function AdminUserProfileForms({
             The profile could not be read just now. Reload to try again.
           </p>
         ) : canEditProfile && profileAction ? (
-          <ProfileForm
-            // Drawn again from the service after every save, at the version it now holds.
-            key={profile.profile_version}
-            userId={userId}
-            profile={profile}
-            action={profileAction}
-          />
+          <ProfileForm userId={userId} profile={profile} action={profileAction} />
         ) : (
           <p className="field__hint">
             Editing this profile needs the Activate or deactivate people permission, and an account

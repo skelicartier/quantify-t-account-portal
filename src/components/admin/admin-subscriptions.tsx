@@ -93,11 +93,11 @@ function UsageCell({
         limit={usage.limit}
         tone={tone}
       />
-      {usage.origin !== "plan" && (
+      {usage.origin === "override" || usage.origin === "trial" ? (
         <span className="data-table__secondary">
           {usage.origin === "override" ? "Override" : "Trial allowance"}
         </span>
-      )}
+      ) : null}
     </>
   );
 }
