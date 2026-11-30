@@ -1483,6 +1483,19 @@ const accountExportDownloadSchema = z
   })
   .strict();
 
+/**
+ * How many of an export's section names the console keeps. It shows none of them, and the
+ * service adds a section for each new table that holds an account's rows: 35 on the live
+ * service in November 2026 and 38 once payments, discount codes and the AI ledger are in,
+ * where the console allowed 32 and the Data page failed for every account with an export.
+ * So any count is read, and past this many the rest are dropped rather than refused.
+ */
+export const EXPORT_SECTIONS_KEPT = 200;
+
+const exportSectionsSchema = z
+  .array(z.string().min(1).max(64))
+  .transform((sections) => sections.slice(0, EXPORT_SECTIONS_KEPT));
+
 const accountExportJobSchema = z
   .object({
     id: z.guid(),
@@ -1496,7 +1509,7 @@ const accountExportJobSchema = z
     next_attempt_at: z.string().max(64),
     last_error: z.string().max(240),
     byte_count: z.number().int().nonnegative().max(100_000_000),
-    sections: z.array(z.string().min(1).max(40)).max(32),
+    sections: exportSectionsSchema,
     download: accountExportDownloadSchema,
   })
   .strict();

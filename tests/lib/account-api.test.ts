@@ -1,4 +1,5 @@
 import {
+  EXPORT_SECTIONS_KEPT,
   AccountApiRequestError,
   AccountApiUnavailableError,
   type AccountApiAccountLifecycle,
@@ -399,6 +400,74 @@ describe("Account API client", () => {
       expect(url.toString()).not.toMatch(/password|secret|artifact|signed/iu);
       expect(String(init.body ?? "")).not.toMatch(/current-password|bearer-token/iu);
     }
+  });
+
+  it("reads an export whatever its number of sections", async () => {
+    // The Data page failed for every account with an export once the service's export had 35
+    // sections and the console allowed 32. The release adds payments, discount codes and the
+    // AI ledger: these are its 38, as `lifecycle.ACCOUNT_EXPORT_SECTIONS` names them.
+    const released = [
+      "profile",
+      "preferences",
+      "sessions",
+      "activity",
+      "notifications",
+      "roles",
+      "portfolio_accounts",
+      "portfolio_transactions",
+      "holdings",
+      "watchlists",
+      "watchlist_items",
+      "price_alerts",
+      "ai_chat_sessions",
+      "app_states",
+      "overnight_briefs",
+      "account",
+      "account_sessions",
+      "auth_events",
+      "admin_activity_logs",
+      "account_subscription_state",
+      "account_entitlements",
+      "usage_counters",
+      "usage_events",
+      "ai_usage",
+      "ai_account_days",
+      "broker_connections",
+      "broker_order_intents",
+      "broker_order_cancellations",
+      "broker_standing_authorisations",
+      "broker_trading_state",
+      "broker_trading_events",
+      "billing_subscriptions",
+      "billing_payments",
+      "billing_coupon_redemptions",
+      "billing_webhook_events",
+      "support_conversations",
+      "support_messages",
+      "desktop-cache-guidance",
+    ];
+    // A later service with far more sections still reads; the console keeps the first ones.
+    const many = Array.from(
+      { length: EXPORT_SECTIONS_KEPT + 50 },
+      (_, index) => `section_${index}`,
+    );
+    const withSections = (sections: string[]) => ({
+      ...accountLifecyclePayload,
+      exports: [{ ...accountLifecyclePayload.exports[0]!, sections }],
+    });
+    const fetcher = vi
+      .fn<TestFetcher>()
+      .mockResolvedValueOnce(jsonResponse(withSections(released)))
+      .mockResolvedValueOnce(jsonResponse(withSections(many)));
+    const options = { environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL }, fetcher };
+
+    const now = await fetchAccountApiAccountLifecycle("bearer-token", options);
+    expect(released).toHaveLength(38);
+    expect(now.exports[0]!.sections).toEqual(released);
+
+    const later = await fetchAccountApiAccountLifecycle("bearer-token", options);
+    expect(later.exports[0]!.sections).toHaveLength(EXPORT_SECTIONS_KEPT);
+    expect(later.exports[0]!.sections[0]).toBe("section_0");
   });
 
   it("fetches visible notifications without target selectors", async () => {
