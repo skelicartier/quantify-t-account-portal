@@ -1,4 +1,8 @@
 import { AdminGate } from "@/components/admin/admin-gate";
+import {
+  AdminInstallerFiles,
+  type AdminInstallerFilesActions,
+} from "@/components/admin/admin-installer-files";
 import { AdminReleaseManager } from "@/components/admin/admin-release-manager";
 import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -16,6 +20,7 @@ import type {
   ReleaseCatalogueFailure,
 } from "@/lib/admin/access";
 import { formatBytes, formatDurationSeconds, formatLabel, formatNumber } from "@/lib/format";
+import type { ManifestPrefill } from "@/lib/downloads/desktop";
 import type { ReleaseActionState } from "@/lib/releases/release-input";
 
 type StatusProps<T> = { access: T; now?: number | undefined };
@@ -286,9 +291,23 @@ type ReleasesProps = StatusProps<AdminReleaseStatusAccess> & {
   publish: ReleaseAction;
   rollback: ReleaseAction;
   setDisabled: ReleaseAction;
+  /** The installer files' actions; without them the section is not drawn. */
+  installers?: AdminInstallerFilesActions | undefined;
+  /** The publish form's installer fields for one version, from its attached files. */
+  prefill?: ManifestPrefill | null | undefined;
+  publicBase?: string | null | undefined;
 };
 
-export function AdminReleases({ access, now, publish, rollback, setDisabled }: ReleasesProps) {
+export function AdminReleases({
+  access,
+  now,
+  publish,
+  rollback,
+  setDisabled,
+  installers,
+  prefill,
+  publicBase = null,
+}: ReleasesProps) {
   const authorized = access.status === "authorized" ? access : null;
   const status = authorized?.releaseStatus ?? null;
   const release = status?.release_management ?? null;
@@ -322,6 +341,15 @@ export function AdminReleases({ access, now, publish, rollback, setDisabled }: R
                 publish={publish}
                 rollback={rollback}
                 setDisabled={setDisabled}
+                prefill={prefill ?? null}
+              />
+            )}
+            {authorized && installers && (
+              <AdminInstallerFiles
+                files={authorized.installerFiles ?? null}
+                canPublish={authorized.canPublish}
+                publicBase={publicBase}
+                {...installers}
               />
             )}
             {release && (

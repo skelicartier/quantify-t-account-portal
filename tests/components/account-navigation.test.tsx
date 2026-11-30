@@ -27,6 +27,7 @@ const LINKS = [
   { href: "/account/overnight", name: "Overnight" },
   { href: "/account/profile", name: "Profile" },
   { href: "/account/subscription", name: "Subscription" },
+  { href: "/account/download", name: "Download" },
   { href: "/account/preferences", name: "Preferences" },
   { href: "/account/portfolios", name: "Portfolios" },
   { href: "/account/brokers", name: "Brokers" },

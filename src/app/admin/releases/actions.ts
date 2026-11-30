@@ -1,19 +1,29 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 
-import { fetchAccountApiMe } from "@/lib/admin/account-api";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import {
+  AccountApiRequestError,
+  DESKTOP_PLATFORM_IDS,
+  fetchAccountApiMe,
+  requestAccountApiAdminReleaseUpload,
+} from "@/lib/admin/account-api";
 import {
   canPublishRelease,
   hasAdminPortalAccess,
   hasFreshPrivilegedAssurance,
 } from "@/lib/admin/access";
 import {
+  attachReleaseFile,
   fetchReleaseCatalogue,
   publishReleaseManifest,
   ReleaseApiRequestError,
   ReleaseApiUnavailableError,
   rollbackRefusalReason,
+  withdrawReleaseFile,
 } from "@/lib/admin/release-api";
 import { getCurrentAssurance } from "@/lib/dal/assurance-guard";
 import {
@@ -239,5 +249,177 @@ export async function setReleaseDisabled(
     };
   } catch (error) {
     return failure(describe(error));
+  }
+}
+
+// ------------------------------------------------------------------------- installer files
+
+/**
+ * Uploading an installer, attaching it, and withdrawing one. The same gate as publishing:
+ * what is attached is what customers download, so it is the Owner's, with a fresh passkey.
+ *
+ * The bytes never pass through here. `startInstallerUpload` hands the browser a presigned PUT
+ * the Account API made with the stated size and SHA-256 signed in; the browser uploads
+ * straight to the bucket; `attachInstallerFile` asks the release service to check S3's own
+ * digest against what was stated and list the file.
+ */
+
+const VERSION = /^[0-9]+(?:\.[0-9]+){0,3}$/u;
+const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
+
+const installerSchema = z
+  .object({
+    version: z.string().trim().regex(VERSION),
+    platform: z.enum(DESKTOP_PLATFORM_IDS),
+    fileName: z
+      .string()
+      .trim()
+      .regex(FILE_NAME)
+      .refine((value) => !value.includes("..")),
+    byteCount: z
+      .number()
+      .int()
+      .positive()
+      .max(8 * 1024 * 1024 * 1024),
+    sha256: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[0-9a-f]{64}$/u),
+  })
+  .strict();
+
+const attachSchema = installerSchema
+  .extend({
+    codeSigned: z.boolean(),
+    minOs: z.string().trim().min(1).max(80),
+    source: z.enum(["upload", "bucket"]),
+    uploadKey: z.string().max(400).optional(),
+  })
+  .strict();
+
+export type InstallerUploadStart =
+  | {
+      status: "ready";
+      url: string;
+      headers: Record<string, string>;
+      uploadKey: string;
+    }
+  | { status: "error"; message: string };
+
+export type InstallerChange = { status: "success" | "error"; message: string };
+
+function installerRefusal(error: unknown): string {
+  if (error instanceof AccountApiRequestError) {
+    if (error.code === "malformed_request") {
+      const fields = Object.keys(error.details).filter((name) => name !== "unknown_fields");
+      return fields.length
+        ? `Check ${fields.join(", ").replaceAll("_", " ")}.`
+        : "Check the installer details.";
+    }
+    if (error.status === 401 || error.status === 403) {
+      return "The account service refused this account. Sign in again, or check that it holds Owner.";
+    }
+    if (error.code === "configuration_invalid") {
+      return "Signed uploads are not switched on for this deployment.";
+    }
+  }
+  return describe(error);
+}
+
+export async function startInstallerUpload(input: unknown): Promise<InstallerUploadStart> {
+  const parsed = installerSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", message: "Check the version, system and file before uploading." };
+  }
+  try {
+    const gate = await authorize();
+    if ("status" in gate) return { status: "error", message: gate.message ?? "Not allowed." };
+    const answer = await requestAccountApiAdminReleaseUpload(
+      gate.accessToken,
+      {
+        version: parsed.data.version,
+        platform: parsed.data.platform,
+        file_name: parsed.data.fileName,
+        byte_count: parsed.data.byteCount,
+        sha256: parsed.data.sha256,
+      },
+      { idempotencyKey: randomUUID() },
+    );
+    const url = new URL(answer.upload.url);
+    if (url.protocol !== "https:") {
+      return { status: "error", message: "The upload address is not https. Nothing was sent." };
+    }
+    return {
+      status: "ready",
+      url: url.toString(),
+      headers: answer.upload.headers,
+      uploadKey: answer.upload.upload_key,
+    };
+  } catch (error) {
+    return { status: "error", message: installerRefusal(error) };
+  }
+}
+
+export async function attachInstallerFile(input: unknown): Promise<InstallerChange> {
+  const parsed = attachSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "Check the installer details." };
+  const data = parsed.data;
+  if (data.source === "upload" && !data.uploadKey) {
+    return { status: "error", message: "Upload the file first." };
+  }
+  try {
+    const gate = await authorize();
+    if ("status" in gate) return { status: "error", message: gate.message ?? "Not allowed." };
+    const common = {
+      version: data.version,
+      platform: data.platform,
+      file_name: data.fileName,
+      byte_count: data.byteCount,
+      sha256: data.sha256,
+      code_signed: data.codeSigned,
+      min_os: data.minOs,
+    };
+    const file = await attachReleaseFile(
+      gate.accessToken,
+      data.source === "upload"
+        ? { ...common, source: "upload", upload_key: data.uploadKey as string }
+        : { ...common, source: "bucket" },
+    );
+    revalidatePath("/admin/releases");
+    revalidatePath("/account/download");
+    return {
+      status: "success",
+      message: `${file.file_name} is attached to ${file.version}. Customers can download it now.`,
+    };
+  } catch (error) {
+    return { status: "error", message: installerRefusal(error) };
+  }
+}
+
+export async function setInstallerWithdrawn(
+  _previous: InstallerChange,
+  formData: FormData,
+): Promise<InstallerChange> {
+  const version = String(formData.get("version") ?? "").trim();
+  const platform = String(formData.get("platform") ?? "");
+  const withdrawn = String(formData.get("withdrawn") ?? "") === "true";
+  if (!VERSION.test(version) || !(DESKTOP_PLATFORM_IDS as readonly string[]).includes(platform)) {
+    return { status: "error", message: "Choose an installer." };
+  }
+  try {
+    const gate = await authorize();
+    if ("status" in gate) return { status: "error", message: gate.message ?? "Not allowed." };
+    await withdrawReleaseFile(gate.accessToken, { version, platform, withdrawn });
+    revalidatePath("/admin/releases");
+    revalidatePath("/account/download");
+    return {
+      status: "success",
+      message: withdrawn
+        ? `${version} is no longer offered for this system. The newest one not withdrawn is offered instead.`
+        : `${version} is offered again.`,
+    };
+  } catch (error) {
+    return { status: "error", message: installerRefusal(error) };
   }
 }

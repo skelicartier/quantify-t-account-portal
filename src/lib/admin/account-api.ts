@@ -3274,6 +3274,179 @@ export async function fetchAccountApiAdminReleaseStatus(
   );
 }
 
+// ------------------------------------------------------------------------- desktop downloads
+
+/**
+ * The desktop installers, one per platform, as `GET me/downloads` reports them
+ * (account_api/desktop_downloads.py). Tolerant of fields added later, like every response
+ * here; the ids are fixed because the console lays its tiles out by them.
+ */
+export const DESKTOP_PLATFORM_IDS = [
+  "windows",
+  "mac_arm64",
+  "mac_x64",
+  "linux_appimage",
+  "linux_deb",
+  "linux_rpm",
+] as const;
+export type DesktopPlatformId = (typeof DESKTOP_PLATFORM_IDS)[number];
+
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/u);
+
+export const desktopDownloadSchema = z.object({
+  platform: z.enum(DESKTOP_PLATFORM_IDS),
+  label: z.string().min(1).max(80),
+  family: z.enum(["windows", "mac", "linux"]),
+  install_note: z.string().max(400),
+  available: z.boolean(),
+  version: z.string().max(40).optional(),
+  released_at: z.string().max(64).optional(),
+  file_name: z.string().max(160).optional(),
+  byte_count: z.number().int().positive().optional(),
+  sha256: sha256Schema.optional(),
+  min_os: z.string().max(80).optional(),
+  code_signed: z.boolean().optional(),
+});
+
+export type DesktopDownload = z.infer<typeof desktopDownloadSchema>;
+
+export const accountApiDownloadsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  /** `trial | paid | none | owner`; absent from a service that never sent it. */
+  access: z.string().max(16).optional(),
+  allowed: z.boolean(),
+  platforms: z.array(desktopDownloadSchema).max(12),
+  link_ttl_seconds: z.number().int().positive().optional(),
+});
+
+export type AccountApiDownloads = z.infer<typeof accountApiDownloadsSchema>;
+
+export const accountApiDownloadLinkSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  platform: z.enum(DESKTOP_PLATFORM_IDS),
+  version: z.string().max(40),
+  file_name: z.string().max(160),
+  byte_count: z.number().int().positive(),
+  sha256: sha256Schema,
+  url: z.string().max(4000),
+  expires_at: z.string().max(64),
+});
+
+export type AccountApiDownloadLink = z.infer<typeof accountApiDownloadLinkSchema>;
+
+export async function fetchAccountApiDownloads(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiDownloads> {
+  const payload = await fetchAccountApiJson("me/downloads", accessToken, options);
+  return parseAccountApiPayload(accountApiDownloadsSchema, payload, "me/downloads", "GET");
+}
+
+/** A ten-minute link to one installer. Nothing is sent in the body; the platform is the path. */
+export async function requestAccountApiDownloadLink(
+  accessToken: string,
+  platform: DesktopPlatformId,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiDownloadLink> {
+  if (!(DESKTOP_PLATFORM_IDS as readonly string[]).includes(platform)) {
+    throw new AccountApiUnavailableError();
+  }
+  const route = `me/downloads/${platform}`;
+  const payload = await fetchAccountApiJson(route, accessToken, { ...options, method: "POST" });
+  return parseAccountApiPayload(accountApiDownloadLinkSchema, payload, route, "POST");
+}
+
+export const releaseFileSchema = z.object({
+  version: z.string().max(40),
+  platform: z.enum(DESKTOP_PLATFORM_IDS),
+  file_name: z.string().max(160),
+  object_key: z.string().max(400),
+  byte_count: z.number().int().positive(),
+  sha256: sha256Schema,
+  code_signed: z.boolean(),
+  min_os: z.string().max(80),
+  attached_at: z.string().max(64),
+  withdrawn: z.boolean(),
+});
+
+export type ReleaseFile = z.infer<typeof releaseFileSchema>;
+
+export const accountApiAdminReleaseFilesSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  files: z.array(releaseFileSchema).max(2000),
+  current: z.record(z.string(), z.string().max(40)),
+  platforms: z
+    .array(
+      z.object({
+        platform: z.enum(DESKTOP_PLATFORM_IDS),
+        label: z.string().max(80),
+        extension: z.string().max(16),
+      }),
+    )
+    .max(12),
+  max_byte_count: z.number().int().positive(),
+});
+
+export type AccountApiAdminReleaseFiles = z.infer<typeof accountApiAdminReleaseFilesSchema>;
+
+export const accountApiAdminReleaseUploadSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  upload: z.object({
+    version: z.string().max(40),
+    platform: z.enum(DESKTOP_PLATFORM_IDS),
+    file_name: z.string().max(160),
+    byte_count: z.number().int().positive(),
+    sha256: sha256Schema,
+    upload_key: z.string().max(400),
+    url: z.string().max(4000),
+    method: z.literal("PUT"),
+    headers: z.record(z.string(), z.string().max(200)),
+    expires_at: z.string().max(64),
+  }),
+});
+
+export type AccountApiAdminReleaseUpload = z.infer<typeof accountApiAdminReleaseUploadSchema>;
+
+export type AccountApiAdminReleaseUploadBody = {
+  version: string;
+  platform: DesktopPlatformId;
+  file_name: string;
+  byte_count: number;
+  sha256: string;
+};
+
+export async function fetchAccountApiAdminReleaseFiles(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminReleaseFiles> {
+  const payload = await fetchAccountApiJson("admin/releases/files", accessToken, options);
+  return parseAccountApiPayload(
+    accountApiAdminReleaseFilesSchema,
+    payload,
+    "admin/releases/files",
+    "GET",
+  );
+}
+
+/** A presigned PUT for one installer, with its size and SHA-256 signed in. */
+export async function requestAccountApiAdminReleaseUpload(
+  accessToken: string,
+  body: AccountApiAdminReleaseUploadBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminReleaseUpload> {
+  const payload = await postAccountApiJson("admin/releases/uploads", accessToken, body, options);
+  return parseAccountApiPayload(
+    accountApiAdminReleaseUploadSchema,
+    payload,
+    "admin/releases/uploads",
+    "POST",
+  );
+}
+
 export async function fetchAccountApiAdminUsers(
   accessToken: string,
   options: AccountApiAdminUsersOptions = {},
