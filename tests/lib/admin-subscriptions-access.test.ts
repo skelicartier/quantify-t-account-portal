@@ -1,7 +1,6 @@
 import type {
+  AccountApiAdminPlans,
   AccountApiAdminSubscriptions,
-  AccountApiAdminUserEntitlements,
-  AccountApiAdminUsers,
   AccountApiMe,
 } from "@/lib/admin/account-api";
 import type { AssuranceState } from "@/lib/auth/assurance";
@@ -35,80 +34,70 @@ const assurance: AssuranceState = {
   factorsReadable: true,
 };
 
+/** One page of the list: one account at 299 of 300, measured against its own allowance. */
 const subscriptions: AccountApiAdminSubscriptions = {
   ok: true,
   correlation_id: "qt-subscriptions",
   generated_at: "2026-09-12T11:00:00Z",
   plans: { free: 2, professional: 1 },
   total_accounts: 3,
-};
-
-const users: AccountApiAdminUsers = {
-  ok: true,
-  correlation_id: "qt-users",
-  generated_at: "2026-09-12T11:00:00Z",
-  pagination: { limit: 24, offset: 0, has_more: false, next_offset: null, total: 1 },
-  users: [
+  accounts: [
     {
-      user: {
-        user_id: TARGET_ID,
-        email: "person@example.test",
-        first_name: "Pat",
-        last_name: "Person",
-        display_name: "Pat Person",
-        is_active: true,
-        subscription_tier: "pro",
-        created_at: "2026-01-01T00:00:00Z",
-        last_login_at: "2026-09-12T09:00:00Z",
-        updated_at: "2026-09-12T09:00:00Z",
+      user_id: TARGET_ID,
+      email: "person@example.test",
+      name: "Pat Person",
+      role: "user",
+      is_active: true,
+      access_status: "approved",
+      plan: "pro",
+      stored_tier: "pro",
+      stored_plan: "pro",
+      plan_source: "staff",
+      trial_ends_at: null,
+      trial_live: false,
+      trial_ending: false,
+      entitlement_version: 6,
+      billing: null,
+      usage: {
+        ai_chat: {
+          used: 299,
+          reserved: 0,
+          limit: 300,
+          period_key: "2026-09",
+          resets_at: "2026-10-01T00:00:00Z",
+          standing: "near",
+          origin: "plan",
+        },
       },
-      role: {
-        effective: "user",
-        database: "user",
-        legacy: null,
-        mismatch: "missing-in-legacy",
-        break_glass: false,
-      },
+      over_allowance: true,
+      ai_spend: { month_usd: 1.2, today_usd: 0.1, daily_budget_usd: 5 },
+      chat_model: "claude-haiku",
+      research_model: "claude-sonnet",
+      ai_daily_budget_usd: 5,
+      overrides: [],
     },
   ],
+  pagination: { limit: 50, offset: 0, total: 1, has_more: false },
 };
 
-/**
- * The account's own resolved allowance: 299 of 300 spent on the plan default, and a
- * deep_research limit that was *granted*, not published — the case that reading usage
- * alone could not see.
- */
-const entitlements: AccountApiAdminUserEntitlements = {
+const plans: AccountApiAdminPlans = {
   ok: true,
-  correlation_id: "qt-entitlements",
-  user_id: TARGET_ID,
-  profile_version: 4,
-  plan: "pro",
-  entitlement_version: 6,
+  correlation_id: "qt-plans",
   generated_at: "2026-09-12T11:00:00Z",
-  ttl_seconds: 300,
-  features: {
-    ai_chat: {
-      period: "month",
-      source: "plan",
-      limit: 300,
-      used: 299,
-      reserved: 0,
-      remaining: 1,
-      period_key: "2026-09",
-      resets_at: "2026-10-01T00:00:00Z",
-    },
-    deep_research: {
-      period: "month",
-      source: "override",
-      limit: 100,
-      used: 12,
-      reserved: 0,
-      remaining: 88,
-      period_key: "2026-09",
-      resets_at: "2026-10-01T00:00:00Z",
-      reason: "Northgate pilot",
-    },
+  can_edit: true,
+  settings: [{ key: "ai_chat", kind: "quota", unit: "messages a month", unlimited_allowed: true }],
+  models: ["claude-haiku", "claude-sonnet", "claude-opus"],
+  ai_daily_budget_ceiling_usd: 100,
+  plans: [],
+  trial: {
+    plan: "trial",
+    revision: 0,
+    updated_at: null,
+    updated_by: null,
+    effective: {},
+    defaults: {},
+    overrides: {},
+    accounts: { total: 0, active: 0, on_trial: 0 },
   },
 };
 
@@ -140,8 +129,8 @@ const auditEvents = {
 type HarnessOptions = {
   mePayload?: AccountApiMe;
   assurancePayload?: AssuranceState;
-  failUsage?: boolean;
-  failDistribution?: boolean;
+  failList?: boolean;
+  failPlans?: boolean;
 };
 
 async function loadHarness(options: HarnessOptions = {}) {
@@ -149,13 +138,18 @@ async function loadHarness(options: HarnessOptions = {}) {
 
   const fetchAccountApiMe = vi.fn(async () => options.mePayload ?? me);
   const fetchAccountApiAdminSubscriptions = vi.fn(async () => {
-    if (options.failDistribution) throw new Error("unavailable");
+    if (options.failList) throw new Error("unavailable");
     return subscriptions;
   });
-  const fetchAccountApiAdminUsers = vi.fn(async () => users);
+  const fetchAccountApiAdminPlans = vi.fn(async () => {
+    if (options.failPlans) throw new Error("unavailable");
+    return plans;
+  });
+  const fetchAccountApiAdminUsers = vi.fn(async () => {
+    throw new Error("the list must not be built from the directory any more");
+  });
   const fetchAccountApiAdminUserEntitlements = vi.fn(async () => {
-    if (options.failUsage) throw new Error("unavailable");
-    return entitlements;
+    throw new Error("the list must not read accounts one by one any more");
   });
   const fetchAccountApiAdminAuditEvents = vi.fn(async () => auditEvents);
   const getCurrentAssurance = vi.fn(async () => options.assurancePayload ?? assurance);
@@ -176,6 +170,7 @@ async function loadHarness(options: HarnessOptions = {}) {
       ...actual,
       fetchAccountApiMe,
       fetchAccountApiAdminSubscriptions,
+      fetchAccountApiAdminPlans,
       fetchAccountApiAdminUsers,
       fetchAccountApiAdminUserEntitlements,
       fetchAccountApiAdminAuditEvents,
@@ -186,6 +181,7 @@ async function loadHarness(options: HarnessOptions = {}) {
   return {
     access,
     fetchAccountApiAdminSubscriptions,
+    fetchAccountApiAdminPlans,
     fetchAccountApiAdminUsers,
     fetchAccountApiAdminUserEntitlements,
     fetchAccountApiAdminAuditEvents,
@@ -193,63 +189,62 @@ async function loadHarness(options: HarnessOptions = {}) {
 }
 
 describe("admin subscriptions access", () => {
-  it("reads the distribution, the accounts to scan, and both change event types", async () => {
+  it("reads every account from the service's list in one read, with the page and filters asked", async () => {
     const harness = await loadHarness();
 
-    const result = await harness.access.getAdminSubscriptionsAccess();
-
-    expect(result.status).toBe("authorized");
-    if (result.status !== "authorized") return;
-    expect(result.subscriptions?.total_accounts).toBe(3);
-    expect(result.accounts).toHaveLength(1);
-    expect(result.accounts[0]?.entitlements?.features.ai_chat?.used).toBe(299);
-    // The limit comes back with the spend, so the page never has to guess it from a plan.
-    expect(result.accounts[0]?.entitlements?.features.ai_chat?.limit).toBe(300);
-    expect(result.canReadChanges).toBe(true);
-    expect(result.degraded).toEqual([]);
-    expect(harness.fetchAccountApiAdminUserEntitlements).toHaveBeenCalledWith(
-      "bearer-token",
-      TARGET_ID,
+    const result = await harness.access.getAdminSubscriptionsAccess(
+      { plan: "pro", over_allowance: true },
+      25,
+      50,
     );
-    expect(harness.fetchAccountApiAdminAuditEvents).toHaveBeenCalledTimes(2);
-    expect(harness.fetchAccountApiAdminAuditEvents).toHaveBeenCalledWith("bearer-token", {
-      filters: { event_type: "account.subscription_changed" },
+
+    expect(result.status).toBe("authorized");
+    if (result.status !== "authorized") return;
+    expect(result.subscriptions?.accounts[0]?.usage.ai_chat?.used).toBe(299);
+    // The limit comes back with the spend, so the page never has to guess it from a plan.
+    expect(result.subscriptions?.accounts[0]?.usage.ai_chat?.limit).toBe(300);
+    expect(harness.fetchAccountApiAdminSubscriptions).toHaveBeenCalledWith("bearer-token", {
+      filters: { plan: "pro", over_allowance: true },
       limit: 25,
-      offset: 0,
+      offset: 50,
     });
-    expect(harness.fetchAccountApiAdminAuditEvents).toHaveBeenCalledWith("bearer-token", {
-      filters: { event_type: "account.entitlement_changed" },
-      limit: 25,
-      offset: 0,
-    });
+    expect(result.filters).toEqual({ plan: "pro", over_allowance: true });
+    expect(result.degraded).toEqual([]);
+    // No sampling: nothing is read account by account any more.
+    expect(harness.fetchAccountApiAdminUsers).not.toHaveBeenCalled();
+    expect(harness.fetchAccountApiAdminUserEntitlements).not.toHaveBeenCalled();
   });
 
-  it("bounds the allowance scan rather than reading every account's counters", async () => {
+  it("reads every kind of plan and allowance change into one log", async () => {
     const harness = await loadHarness();
 
     const result = await harness.access.getAdminSubscriptionsAccess();
 
     expect(result.status).toBe("authorized");
     if (result.status !== "authorized") return;
-    expect(result.scanLimit).toBe(24);
-    expect(harness.fetchAccountApiAdminUsers).toHaveBeenCalledWith("bearer-token", {
-      limit: 24,
-      offset: 0,
-    });
+    expect(result.canReadChanges).toBe(true);
+    const asked = harness.fetchAccountApiAdminAuditEvents.mock.calls.map(
+      (call) =>
+        (call as unknown as [string, { filters: { event_type: string } }])[1].filters.event_type,
+    );
+    expect(asked).toEqual([
+      "account.subscription_changed",
+      "account.entitlement_changed",
+      "account.usage_reset",
+      "plan.settings_changed",
+    ]);
   });
 
-  it("degrades one panel at a time instead of failing the page", async () => {
-    const harness = await loadHarness({ failDistribution: true, failUsage: true });
+  it("keeps the change log when the list could not be read", async () => {
+    const harness = await loadHarness({ failList: true });
 
     const result = await harness.access.getAdminSubscriptionsAccess();
 
     expect(result.status).toBe("authorized");
     if (result.status !== "authorized") return;
     expect(result.subscriptions).toBeNull();
-    expect(result.degraded).toContain("distribution");
-    expect(result.degraded).toContain("usage");
-    expect(result.accounts[0]?.entitlements).toBeNull();
-    expect(result.changes).toHaveLength(2);
+    expect(result.degraded).toEqual(["accounts"]);
+    expect(result.changes.length).toBeGreaterThan(0);
   });
 
   it("does not read the change log without the audit capability", async () => {
@@ -286,5 +281,48 @@ describe("admin subscriptions access", () => {
       status: "mfa-required",
     });
     expect(harness.fetchAccountApiAdminSubscriptions).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin plans access", () => {
+  it("lets the Owner edit only when the session holds the capability and the service agrees", async () => {
+    const owner = await loadHarness({
+      mePayload: { ...me, capabilities: [...me.capabilities, "plans:write"] },
+    });
+    await expect(owner.access.getAdminPlansAccess()).resolves.toMatchObject({
+      status: "authorized",
+      canEdit: true,
+    });
+
+    const admin = await loadHarness();
+    await expect(admin.access.getAdminPlansAccess()).resolves.toMatchObject({
+      status: "authorized",
+      canEdit: false,
+    });
+  });
+
+  it("says the plans could not be read rather than drawing an empty table", async () => {
+    const harness = await loadHarness({ failPlans: true });
+    await expect(harness.access.getAdminPlansAccess()).resolves.toMatchObject({
+      status: "unavailable",
+    });
+  });
+
+  it("refuses a caller with no administration access, or one owing a second factor, before any read", async () => {
+    const customer = await loadHarness({
+      mePayload: { ...me, capabilities: ["account:read-self"] },
+    });
+    await expect(customer.access.getAdminPlansAccess()).resolves.toMatchObject({
+      status: "forbidden",
+    });
+    expect(customer.fetchAccountApiAdminPlans).not.toHaveBeenCalled();
+
+    const owing = await loadHarness({
+      assurancePayload: { ...assurance, currentLevel: "aal1", challengeRequired: true },
+    });
+    await expect(owing.access.getAdminPlansAccess()).resolves.toMatchObject({
+      status: "mfa-required",
+    });
+    expect(owing.fetchAccountApiAdminPlans).not.toHaveBeenCalled();
   });
 });

@@ -168,14 +168,40 @@ describe("AccountSubscription", () => {
   });
 
   it("marks a granted allowance as granted, beside what the plan alone includes", () => {
-    render(<AccountSubscription view={view} now={NOW} />);
+    // What the plan includes is the service's (`plan_defaults`), now that the Owner edits the
+    // plans: a figure from the console's own copy would be wrong after the first edit.
+    render(
+      <AccountSubscription
+        view={{ ...view, entitlements: { ...entitlements, plan_defaults: { deep_research: 12 } } }}
+        now={NOW}
+      />,
+    );
 
     const research = cellsOf(screen.getByRole("row", { name: /Deep Research/iu }));
     expect(research[1]).toHaveTextContent("100 reports a month");
     expect(research[1]).toHaveTextContent("Granted for your account");
     expect(research[1]).toHaveTextContent("Northgate pilot, agreed 60 days");
     // The plan's own figure earns its place here, because this is the case where it differs.
-    expect(research[1]).toHaveTextContent("Pro includes 10 reports a month");
+    expect(research[1]).toHaveTextContent("Pro includes 12 reports a month");
+  });
+
+  it("quotes no plan figure when the service did not say what the plan includes", () => {
+    render(<AccountSubscription view={view} now={NOW} />);
+
+    const research = cellsOf(screen.getByRole("row", { name: /Deep Research/iu }));
+    expect(research[1]).toHaveTextContent("Granted for your account");
+    expect(research[1]).not.toHaveTextContent("Pro includes");
+  });
+
+  it("says how much AI the account may spend in a day, as the service said it", () => {
+    render(
+      <AccountSubscription
+        view={{ ...view, entitlements: { ...entitlements, ai_daily_budget_usd: 7.5 } }}
+        now={NOW}
+      />,
+    );
+
+    expect(screen.getByText("Up to $7.50")).toBeVisible();
   });
 
   it("renders a reset as an instant the reader's browser can localise", () => {

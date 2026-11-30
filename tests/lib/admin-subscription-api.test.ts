@@ -1,12 +1,16 @@
 import {
   AccountApiRequestError,
   AccountApiUnavailableError,
+  fetchAccountApiAdminPlans,
   fetchAccountApiAdminSubscriptions,
   fetchAccountApiAdminUserUsage,
   fetchAccountApiEntitlements,
+  PLANS_WRITE_CAPABILITY,
+  resetAccountApiAdminUserUsage,
   setAccountApiAdminUserEntitlement,
   setAccountApiAdminUserSubscription,
   SUBSCRIPTION_WRITE_CAPABILITY,
+  updateAccountApiAdminPlan,
   type AccountApiAdminSubscriptionUpdate,
   type AccountApiAdminSubscriptions,
   type AccountApiAdminUserUsage,
@@ -74,6 +78,7 @@ const distribution: AccountApiAdminSubscriptions = {
   generated_at: "2026-09-12T10:00:00Z",
   plans: { free: 900, professional: 320, pro: 64 },
   total_accounts: 1284,
+  accounts: [],
 };
 
 const usage: AccountApiAdminUserUsage = {
@@ -148,14 +153,41 @@ describe("subscription Account API client", () => {
     expect(result.research_model).toBe("claude-sonnet");
   });
 
-  it("refuses an entitlement document carrying a field the contract does not publish", async () => {
+  // This pinned the opposite once: a field the console did not know made the whole document
+  // unreadable. The service adds fields over time (`account_id` and `role` for the AI gateway,
+  // `ai_daily_budget_usd` and `plan_defaults` for the plans), and each one took every page
+  // that reads the document down with it until the console caught up.
+  it("keeps reading an entitlement document the service has added fields to", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ...entitlements,
+        account_id: USER_ID,
+        role: "user",
+        ai_daily_budget_usd: 5,
+        plan_defaults: { ai_chat: 300, export: true, chat_model: "claude-haiku" },
+        something_new: { nested: true },
+        features: {
+          ...entitlements.features,
+          ai_chat: { ...entitlements.features.ai_chat!, price: 9 },
+        },
+      }),
+    );
+
+    const result = await fetchAccountApiEntitlements("bearer-token", { environment, fetcher });
+
+    expect(result.ai_daily_budget_usd).toBe(5);
+    expect(result.plan_defaults?.ai_chat).toBe(300);
+    expect(result.features.ai_chat?.limit).toBe(300);
+  });
+
+  it("still refuses a document whose known fields are the wrong shape", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetcher = vi.fn<TestFetcher>(async () =>
       jsonResponse({
         ...entitlements,
         features: {
           ...entitlements.features,
-          ai_chat: { period: "month", source: "plan", price: 9 },
+          ai_chat: { period: "month", source: "plan", limit: "lots" },
         },
       }),
     );
@@ -312,5 +344,176 @@ describe("subscription Account API client", () => {
       ),
     ).rejects.toBeInstanceOf(AccountApiUnavailableError);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("sends the subscriptions list's filters as the service names them, and nothing unset", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () => jsonResponse(distribution));
+
+    await fetchAccountApiAdminSubscriptions("bearer-token", {
+      environment,
+      fetcher,
+      filters: { q: "fund", plan: "pro", source: "paid", past_due: true, trial_ending: false },
+      limit: 25,
+      offset: 50,
+    });
+
+    const url = new URL(fetcher.mock.calls[0]![0].toString());
+    expect(url.pathname).toBe("/api/v1/admin/subscriptions");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: "fund",
+      plan: "pro",
+      source: "paid",
+      past_due: "1",
+      limit: "25",
+      offset: "50",
+    });
+  });
+
+  it("reads the plans and edits one with a PUT, its revision and an idempotency key", async () => {
+    const plans = {
+      ok: true,
+      correlation_id: "qt-plans",
+      generated_at: "2026-11-30T10:00:00Z",
+      can_edit: true,
+      settings: [
+        {
+          key: "ai_chat",
+          kind: "quota",
+          unit: "messages a month",
+          maximum: 1000000,
+          unlimited_allowed: true,
+        },
+      ],
+      models: ["claude-haiku", "claude-sonnet", "claude-opus"],
+      ai_daily_budget_ceiling_usd: 100,
+      plans: [
+        {
+          plan: "pro",
+          revision: 2,
+          updated_at: null,
+          updated_by: null,
+          effective: { ai_chat: 500 },
+          defaults: { ai_chat: 300 },
+          overrides: { ai_chat: 500 },
+          accounts: { total: 12, active: 11, on_trial: 0 },
+          something_new: 1,
+        },
+      ],
+      trial: {
+        plan: "trial",
+        revision: 0,
+        updated_at: null,
+        updated_by: null,
+        effective: { plan: "desk", days: 14, deep_research_cap: 8 },
+        defaults: { plan: "desk", days: 14, deep_research_cap: 8 },
+        overrides: {},
+        accounts: { total: 1, active: 1, on_trial: 1 },
+      },
+    };
+    const reader = vi.fn<TestFetcher>(async () => jsonResponse(plans));
+    const read = await fetchAccountApiAdminPlans("bearer-token", { environment, fetcher: reader });
+    expect(read.plans[0]?.accounts.total).toBe(12);
+
+    const writer = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ok: true,
+        correlation_id: "qt-put",
+        plan: "pro",
+        revision: 3,
+        changed: ["ai_chat"],
+        affected_accounts: 12,
+        unchanged: false,
+        overrides: { ai_chat: null },
+        effective: { ai_chat: null },
+        event: { id: "e1", event_type: "plan.settings_changed" },
+      }),
+    );
+    const result = await updateAccountApiAdminPlan(
+      "bearer-token",
+      "pro",
+      { expected_revision: 2, overrides: { ai_chat: null }, reason: "launch" },
+      { environment, fetcher: writer, idempotencyKey: "portal-plan-1" },
+    );
+    expect(result.affected_accounts).toBe(12);
+    const [url, init] = writer.mock.calls[0]!;
+    expect(url.toString()).toBe(`${ACCOUNT_API_URL}/admin/plans/pro`);
+    expect(init.method).toBe("PUT");
+    expect(new Headers(init.headers).get("idempotency-key")).toBe("portal-plan-1");
+    expect(JSON.parse(String(init.body))).toEqual({
+      expected_revision: 2,
+      overrides: { ai_chat: null },
+      reason: "launch",
+    });
+    expect(PLANS_WRITE_CAPABILITY).toBe("plans:write");
+  });
+
+  it("names no plan the service does not have, before anything is sent", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () => jsonResponse({}));
+    await expect(
+      updateAccountApiAdminPlan(
+        "bearer-token",
+        "../users",
+        { expected_revision: 0, overrides: {} },
+        { environment, fetcher, idempotencyKey: "portal-plan-2" },
+      ),
+    ).rejects.toBeInstanceOf(AccountApiUnavailableError);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("resets one account's month with the features and the reason, and only for an account id", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ok: true,
+        correlation_id: "qt-reset",
+        user_id: USER_ID,
+        period_keys: { ai_chat: "2026-11" },
+        cleared: { ai_chat: 20 },
+        event: { id: "e2", event_type: "account.usage_reset" },
+      }),
+    );
+    const result = await resetAccountApiAdminUserUsage(
+      "bearer-token",
+      USER_ID,
+      { features: ["ai_chat"], reason: "failed reports" },
+      { environment, fetcher, idempotencyKey: "portal-reset-1" },
+    );
+    expect(result.cleared.ai_chat).toBe(20);
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url.toString()).toBe(`${ACCOUNT_API_URL}/admin/users/${USER_ID}/usage/reset`);
+    expect(JSON.parse(String(init.body))).toEqual({
+      features: ["ai_chat"],
+      reason: "failed reports",
+    });
+
+    await expect(
+      resetAccountApiAdminUserUsage(
+        "bearer-token",
+        "not-an-id",
+        { features: ["ai_chat"], reason: "x" },
+        { environment, fetcher, idempotencyKey: "portal-reset-2" },
+      ),
+    ).rejects.toBeInstanceOf(AccountApiUnavailableError);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a model or a day's budget override as value", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () => jsonResponse(receipt));
+    await setAccountApiAdminUserEntitlement(
+      "bearer-token",
+      USER_ID,
+      {
+        feature_key: "ai_daily_budget_usd",
+        value: 12.5,
+        expires_in_days: 30,
+        reason: "Pilot fund",
+      },
+      { environment, fetcher, idempotencyKey: "portal-key-9" },
+    );
+    expect(JSON.parse(String(fetcher.mock.calls[0]![1].body))).toEqual({
+      feature_key: "ai_daily_budget_usd",
+      value: 12.5,
+      expires_in_days: 30,
+      reason: "Pilot fund",
+    });
   });
 });

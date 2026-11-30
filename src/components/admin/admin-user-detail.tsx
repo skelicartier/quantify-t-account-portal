@@ -31,6 +31,8 @@ import { mismatchLabel, mismatchTone, roleLabel } from "@/lib/admin/role-labels"
 import type {
   AdminEntitlementOverrideState,
   AdminSubscriptionPlanState,
+  AdminTrialState,
+  AdminUsageResetState,
 } from "@/lib/admin/subscription";
 import { accessLabel, accessTone } from "@/lib/admin/user-access";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
@@ -58,6 +60,8 @@ type AdminUserDetailProps = {
     state: AdminEntitlementOverrideState,
     formData: FormData,
   ) => Promise<AdminEntitlementOverrideState>;
+  trialAction?: (state: AdminTrialState, formData: FormData) => Promise<AdminTrialState>;
+  resetAction?: (state: AdminUsageResetState, formData: FormData) => Promise<AdminUsageResetState>;
   now?: number | undefined;
 };
 
@@ -103,6 +107,8 @@ export function AdminUserDetail({
   accessAction,
   planAction,
   overrideAction,
+  trialAction,
+  resetAction,
   now,
 }: AdminUserDetailProps) {
   const { me } = access;
@@ -111,6 +117,7 @@ export function AdminUserDetail({
   // does not send the block.
   const application = detail ? (detail.access?.status ?? accessStatusOf(detail.user)) : "pending";
   const usage = access.status === "authorized" ? access.usage : null;
+  const entitlements = access.status === "authorized" ? access.entitlements : undefined;
   const isSelf = Boolean(detail) && me.user.user_id === detail?.user.user_id;
   const canManageSubscription =
     Boolean(detail) && !isSelf && me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY);
@@ -155,7 +162,9 @@ export function AdminUserDetail({
                 <Stat label="Role" value={<RoleBadge role={detail.role.effective} />} text />
                 <Stat
                   label="Plan"
-                  value={planLabel(usage?.plan ?? detail.user.subscription_tier)}
+                  value={planLabel(
+                    entitlements?.plan ?? usage?.plan ?? detail.user.subscription_tier,
+                  )}
                   hint={detail.user.subscription_tier || "free"}
                   text
                 />
@@ -288,10 +297,13 @@ export function AdminUserDetail({
                 userId={detail.user.user_id}
                 storedTier={detail.user.subscription_tier}
                 usage={usage}
+                entitlements={entitlements}
                 canManage={canManageSubscription}
                 isSelf={isSelf}
                 planAction={planAction}
                 overrideAction={overrideAction}
+                trialAction={trialAction}
+                resetAction={resetAction}
                 now={now}
               />
 

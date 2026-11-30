@@ -9,20 +9,20 @@ import { Card, Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
+import { LocalTime } from "@/components/ui/local-time";
 import { Meter } from "@/components/ui/meter";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type {
+  AccountApiAdminUserEntitlements,
   AccountApiAdminUserUsage,
-  AccountApiEntitlementOverride,
+  AccountApiEntitlementFeature,
+  AccountApiPlanValue,
 } from "@/lib/admin/account-api";
 import {
   allowanceStanding,
   canonicalPlan,
   CANONICAL_PLANS,
-  chatModelForPlan,
-  researchModelForPlan,
-  modelLabel,
   featureLabel,
   featureNote,
   featurePeriod,
@@ -31,23 +31,30 @@ import {
   formatAllowance,
   isBooleanFeature,
   isQuotaFeature,
+  modelLabel,
   planDescription,
   planLabel,
-  TRIAL_DAYS,
-  TRIAL_DEEP_RESEARCH_CAP,
+  QUOTA_FEATURES,
   type FeatureKey,
-  type PlanDefault,
   type PlanKey,
 } from "@/lib/admin/plan-catalogue";
+import { formatUsd, settingLabel, settingNote } from "@/lib/admin/plans";
 import {
-  effectiveEntitlements,
   INITIAL_ADMIN_ENTITLEMENT_OVERRIDE_STATE,
   INITIAL_ADMIN_SUBSCRIPTION_PLAN_STATE,
+  INITIAL_ADMIN_TRIAL_STATE,
+  INITIAL_ADMIN_USAGE_RESET_STATE,
+  isPlanValueKey,
   OVERRIDE_EXPIRY_CHOICES,
   OVERRIDE_REASON_MAX,
   OVERRIDE_REASON_MIN,
+  PLAN_MODELS,
+  PLAN_VALUE_KEYS,
   type AdminEntitlementOverrideState,
   type AdminSubscriptionPlanState,
+  type AdminTrialState,
+  type AdminUsageResetState,
+  type PlanValueKey,
 } from "@/lib/admin/subscription";
 import { formatNumber } from "@/lib/format";
 
@@ -61,113 +68,120 @@ type OverrideAction = (
   formData: FormData,
 ) => Promise<AdminEntitlementOverrideState>;
 
+type TrialAction = (state: AdminTrialState, formData: FormData) => Promise<AdminTrialState>;
+
+type ResetAction = (
+  state: AdminUsageResetState,
+  formData: FormData,
+) => Promise<AdminUsageResetState>;
+
 type AdminUserSubscriptionProps = {
   userId: string;
   /** The tier string as stored on the profile, before canonicalisation. */
   storedTier: string;
   usage: AccountApiAdminUserUsage | null;
+  /**
+   * The account's resolved document as the operator reads it. `undefined` from a page that
+   * did not ask for it; `null` when it could not be read.
+   */
+  entitlements?: AccountApiAdminUserEntitlements | null | undefined;
   canManage: boolean;
   isSelf: boolean;
   planAction?: PlanAction | undefined;
   overrideAction?: OverrideAction | undefined;
+  trialAction?: TrialAction | undefined;
+  resetAction?: ResetAction | undefined;
   now?: number | undefined;
 };
 
-const ENTITLEMENT_COLUMNS = [
-  { key: "feature", label: "Feature" },
-  { key: "default", label: "Plan default" },
-  { key: "override", label: "Override" },
-  { key: "effective", label: "Effective" },
-  { key: "used", label: "Used this period" },
+const LIMIT_COLUMNS = [
+  { key: "limit", label: "Limit" },
+  { key: "plan", label: "Plan gives" },
+  { key: "account", label: "This account" },
+  { key: "used", label: "Used" },
+  { key: "source", label: "Source" },
 ] as const;
 
-function instant(value: string | null | undefined): number {
-  const parsed = Date.parse(String(value ?? ""));
-  return Number.isNaN(parsed) ? 0 : parsed;
+type Origin = "plan" | "trial" | "override";
+
+const ORIGIN_LABEL: Record<Origin, string> = {
+  plan: "Plan",
+  trial: "Trial",
+  override: "Override",
+};
+
+function originOf(value: string | undefined): Origin {
+  return value === "override" || value === "trial" ? value : "plan";
 }
 
-/** The counter the API most recently touched for a feature. */
-function latestCounter(
-  usage: AccountApiAdminUserUsage | null,
+function featureText(feature: FeatureKey, value: AccountApiPlanValue | undefined): string {
+  if (value === undefined) return "Not published";
+  if (isBooleanFeature(feature)) return value === true ? "Included" : "Not included";
+  if (value === null) return "Unlimited";
+  const unit = featureUnit(feature);
+  return typeof value === "number"
+    ? `${formatNumber(value)}${unit ? ` ${unit}` : ""}`
+    : "Not published";
+}
+
+function planValueText(key: PlanValueKey, value: AccountApiPlanValue | undefined): string {
+  if (value === undefined || value === null) return "Not published";
+  if (key === "ai_daily_budget_usd")
+    return typeof value === "number" ? `${formatUsd(value)} a day` : "Not published";
+  return modelLabel(String(value));
+}
+
+function accountFeatureValue(
   feature: FeatureKey,
-): AccountApiAdminUserUsage["counters"][number] | null {
-  let best: AccountApiAdminUserUsage["counters"][number] | null = null;
-  for (const counter of usage?.counters ?? []) {
-    if (counter.feature_key !== feature) continue;
-    if (!best || instant(counter.updated_at) >= instant(best.updated_at)) best = counter;
-  }
-  return best;
+  entry: AccountApiEntitlementFeature | undefined,
+): AccountApiPlanValue | undefined {
+  if (!entry) return undefined;
+  if (isBooleanFeature(feature)) return entry.enabled === true;
+  return entry.limit ?? null;
 }
 
-function AllowanceValue({ value }: { value: PlanDefault }) {
-  if (value.kind === "boolean") {
-    return <StatusPill value={value.enabled ? "on" : "off"} />;
-  }
-  return <span className="num">{formatAllowance(value.limit)}</span>;
-}
-
-function sameValue(left: PlanDefault, right: PlanDefault): boolean {
-  if (left.kind === "boolean" && right.kind === "boolean") return left.enabled === right.enabled;
-  if (left.kind === "limit" && right.kind === "limit") return left.limit === right.limit;
-  return false;
-}
-
-function OverrideCell({
+/** An override's reason and its end, under its source, so nobody has to open the audit. */
+function OverrideNote({
+  entitlements,
   feature,
-  override,
   now,
 }: {
-  feature: FeatureKey;
-  override: AccountApiEntitlementOverride | null;
+  entitlements: AccountApiAdminUserEntitlements;
+  feature: string;
   now: number | undefined;
 }) {
-  if (!override) return <span className="quiet">None applied</span>;
-  const value: PlanDefault = isBooleanFeature(feature)
-    ? { kind: "boolean", enabled: override.bool_value === true }
-    : { kind: "limit", limit: override.limit_value };
+  const row = (entitlements.overrides ?? []).find(
+    (item) => item.feature_key === feature && item.active,
+  );
+  if (!row) return null;
   return (
-    <>
-      <span className="data-table__primary">
-        <AllowanceValue value={value} />
-      </span>
-      <span className="data-table__secondary">
-        {override.reason || "No reason recorded"}
-        {" · "}
-        {override.effective_to ? (
-          <Timestamp value={override.effective_to} now={now} prefix="expires" mode="both" />
-        ) : (
-          "no expiry recorded"
-        )}
-      </span>
-    </>
+    <span className="data-table__secondary">
+      {row.reason || "No reason recorded"}
+      {" · "}
+      {row.effective_to ? (
+        <Timestamp value={row.effective_to} now={now} prefix="expires" mode="date" />
+      ) : (
+        "no expiry recorded"
+      )}
+    </span>
   );
 }
 
 function UsedCell({
   feature,
-  usage,
-  limit,
-  now,
+  entry,
 }: {
   feature: FeatureKey;
-  usage: AccountApiAdminUserUsage | null;
-  limit: number | null;
-  now: number | undefined;
+  entry: AccountApiEntitlementFeature | undefined;
 }) {
-  if (!isQuotaFeature(feature)) {
-    return <span className="quiet">Not metered</span>;
-  }
-  if (!usage) return <span className="quiet">Counters unavailable</span>;
-  const counter = latestCounter(usage, feature);
-  if (!counter) return <span className="quiet">Nothing spent</span>;
-  const spent = counter.used + counter.reserved;
+  if (!isQuotaFeature(feature)) return <span className="quiet">Not metered</span>;
+  if (!entry) return <span className="quiet">Not published</span>;
+  const spent = (entry.used ?? 0) + (entry.reserved ?? 0);
+  const limit = entry.limit ?? null;
   const standing = allowanceStanding(spent, limit);
   return (
     <>
-      <span className="data-table__primary num">
-        {formatNumber(spent)}
-        {limit === null ? "" : ` of ${formatNumber(limit)}`}
-      </span>
+      <span className="data-table__primary num">{`${formatNumber(spent)} of ${formatAllowance(limit)}`}</span>
       <Meter
         label={`${featureLabel(feature)}: ${formatNumber(spent)} of ${formatAllowance(limit)} used`}
         value={spent}
@@ -175,31 +189,155 @@ function UsedCell({
         tone={standing === "over" ? "danger" : standing === "near" ? "attention" : "success"}
       />
       <span className="data-table__secondary">
-        {counter.period_key || "current period"}
-        {counter.reserved > 0 ? ` · ${formatNumber(counter.reserved)} reserved` : ""}
-        {" · "}
-        <Timestamp value={counter.updated_at} now={now} prefix="updated" />
+        {entry.period_key || "current period"}
+        {(entry.reserved ?? 0) > 0 ? ` · ${formatNumber(entry.reserved ?? 0)} reserved` : ""}
+        {entry.resets_at ? (
+          <>
+            {" · resets "}
+            <LocalTime value={entry.resets_at} />
+          </>
+        ) : null}
       </span>
     </>
+  );
+}
+
+function LimitsTable({
+  entitlements,
+  now,
+}: {
+  entitlements: AccountApiAdminUserEntitlements;
+  now: number | undefined;
+}) {
+  const defaults = entitlements.plan_defaults ?? {};
+  const values = entitlements.plan_values ?? {};
+  const origins = entitlements.origins ?? {};
+  const trialLive = entitlements.trial_live ?? Boolean(entitlements.trial_ends_at);
+  return (
+    <DataTable
+      columns={LIMIT_COLUMNS}
+      caption="Limits and what has been used"
+      minWidth={900}
+      scroll={false}
+    >
+      {FEATURE_KEYS.map((feature) => {
+        const entry = entitlements.features[feature];
+        const origin = originOf(
+          origins[feature] ??
+            (entry?.source !== "plan" ? "override" : trialLive ? "trial" : "plan"),
+        );
+        return (
+          <tr key={feature}>
+            <th scope="row">
+              <span className="data-table__primary">{featureLabel(feature)}</span>
+              <span className="data-table__secondary">
+                {featurePeriod(feature) === "month" ? "Resets monthly" : featureNote(feature)}
+              </span>
+            </th>
+            <td>
+              <span className="quiet">{featureText(feature, defaults[feature])}</span>
+            </td>
+            <td>
+              <span className="data-table__primary num">
+                {featureText(feature, accountFeatureValue(feature, entry))}
+              </span>
+            </td>
+            <td>
+              <UsedCell feature={feature} entry={entry} />
+            </td>
+            <td>
+              <StatusPill
+                value={origin}
+                tone={origin === "override" ? "attention" : "neutral"}
+                label={ORIGIN_LABEL[origin]}
+              />
+              {origin === "override" && (
+                <OverrideNote entitlements={entitlements} feature={feature} now={now} />
+              )}
+              {origin === "trial" && entry?.reason === "trial" && (
+                <span className="data-table__secondary">
+                  Held below the trial plan during a trial
+                </span>
+              )}
+            </td>
+          </tr>
+        );
+      })}
+      {PLAN_VALUE_KEYS.map((key) => {
+        const detail = values[key];
+        const origin = originOf(detail?.source);
+        const budget = key === "ai_daily_budget_usd";
+        return (
+          <tr key={key}>
+            <th scope="row">
+              <span className="data-table__primary">{settingLabel(key)}</span>
+              <span className="data-table__secondary">{settingNote(key)}</span>
+            </th>
+            <td>
+              <span className="quiet">{planValueText(key, defaults[key])}</span>
+            </td>
+            <td>
+              <span className="data-table__primary num">{planValueText(key, detail?.value)}</span>
+            </td>
+            <td>
+              {budget && entitlements.ai_spend ? (
+                <>
+                  <span className="data-table__primary num">{`${formatUsd(entitlements.ai_spend.today_usd)} today`}</span>
+                  <span className="data-table__secondary">{`${formatUsd(entitlements.ai_spend.month_usd)} this month`}</span>
+                </>
+              ) : budget ? (
+                <span className="quiet">Not recorded</span>
+              ) : (
+                <span className="quiet">Not metered</span>
+              )}
+            </td>
+            <td>
+              <StatusPill
+                value={origin}
+                tone={origin === "override" ? "attention" : "neutral"}
+                label={ORIGIN_LABEL[origin]}
+              />
+              {origin === "override" && (
+                <OverrideNote entitlements={entitlements} feature={key} now={now} />
+              )}
+            </td>
+          </tr>
+        );
+      })}
+    </DataTable>
+  );
+}
+
+function StateCallout({ state }: { state: { status: string; message: string } }) {
+  if (!state.message) return null;
+  return (
+    <Callout
+      tone={state.status === "success" ? "success" : "danger"}
+      role={state.status === "success" ? "status" : "alert"}
+      compact
+    >
+      {state.message}
+    </Callout>
   );
 }
 
 function PlanForm({
   userId,
   currentPlan,
+  profileVersion,
   action,
 }: {
   userId: string;
   currentPlan: PlanKey;
+  profileVersion: number;
   action: PlanAction;
 }) {
-  const [state, formAction, pending] = useActionState(
-    action,
-    INITIAL_ADMIN_SUBSCRIPTION_PLAN_STATE,
-  );
+  const [state, formAction, pending] = useActionState(action, {
+    ...INITIAL_ADMIN_SUBSCRIPTION_PLAN_STATE,
+    expectedProfileVersion: Math.max(1, profileVersion),
+  });
   const [selected, setSelected] = useState<PlanKey>(currentPlan);
-  const [trial, setTrial] = useState(false);
-  const unchanged = selected === currentPlan && !trial;
+  const unchanged = selected === currentPlan;
   const downgrade = CANONICAL_PLANS.indexOf(selected) < CANONICAL_PLANS.indexOf(currentPlan);
 
   return (
@@ -207,14 +345,7 @@ function PlanForm({
     // behind them is put back at the same moment. Without this the select would show the
     // current plan while the component still believed the operator had chosen another —
     // and the next submission would send the one they could no longer see.
-    <form
-      className="role-form"
-      action={formAction}
-      onReset={() => {
-        setSelected(currentPlan);
-        setTrial(false);
-      }}
-    >
+    <form className="role-form" action={formAction} onReset={() => setSelected(currentPlan)}>
       <input type="hidden" name="userId" value={userId} />
       {/* The API compares this against the stored profile; a conflict returns the real
           version and the operator confirms against it rather than the console retrying. */}
@@ -237,15 +368,6 @@ function PlanForm({
         </Select>
       </Field>
       <Checkbox
-        id={`plan-trial-${userId}`}
-        name="startTrial"
-        label={`Start a ${TRIAL_DAYS}-day trial`}
-        description={`A trial is Desk for ${TRIAL_DAYS} days with Deep Research capped at ${TRIAL_DEEP_RESEARCH_CAP}. When it ends the account falls back to the plan above.`}
-        checked={trial}
-        disabled={pending}
-        onChange={(event) => setTrial(event.target.checked)}
-      />
-      <Checkbox
         id={`plan-confirm-${userId}`}
         name="confirm"
         label="I understand this changes what this account may spend"
@@ -256,15 +378,7 @@ function PlanForm({
         required
         disabled={pending}
       />
-      {state.message && (
-        <Callout
-          tone={state.status === "success" ? "success" : "danger"}
-          role={state.status === "success" ? "status" : "alert"}
-          compact
-        >
-          {state.message}
-        </Callout>
-      )}
+      <StateCallout state={state} />
       <div className="form-actions">
         <Button variant="primary" type="submit" disabled={pending || unchanged}>
           {pending ? "Applying plan…" : "Apply plan"}
@@ -274,20 +388,80 @@ function PlanForm({
   );
 }
 
-function OverrideForm({
+function TrialForm({
   userId,
-  state,
-  formAction,
-  pending,
+  trialPlan,
+  defaultDays,
+  trialEndsAt,
+  action,
 }: {
   userId: string;
-  state: AdminEntitlementOverrideState;
-  formAction: (formData: FormData) => void;
-  pending: boolean;
+  trialPlan: string;
+  defaultDays: number;
+  trialEndsAt: string | undefined;
+  action: TrialAction;
 }) {
-  const [feature, setFeature] = useState<FeatureKey>("deep_research");
+  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_TRIAL_STATE);
+  return (
+    <form className="role-form" action={formAction}>
+      <input type="hidden" name="userId" value={userId} />
+      <p className="field__hint">
+        {trialEndsAt ? (
+          <>
+            {`A ${planLabel(trialPlan)} trial is running until `}
+            <LocalTime value={trialEndsAt} />
+            {". Setting a length counts it again from now."}
+          </>
+        ) : (
+          `A trial grants ${planLabel(trialPlan)} from now; the account returns to its own plan when it ends.`
+        )}
+      </p>
+      <Field id={`trial-days-${userId}`} label="Length" hint="Days from now, 1 to 90.">
+        <Input
+          id={`trial-days-${userId}`}
+          name="trialDays"
+          inputMode="numeric"
+          pattern="\d{1,2}"
+          defaultValue={String(defaultDays)}
+          autoComplete="off"
+          disabled={pending}
+          aria-describedby={`trial-days-${userId}-hint`}
+        />
+      </Field>
+      <Checkbox
+        id={`trial-confirm-${userId}`}
+        name="confirm"
+        label="I understand this changes what this account may spend"
+        required
+        disabled={pending}
+      />
+      <StateCallout state={state} />
+      <div className="form-actions">
+        <Button variant="primary" type="submit" name="intent" value="grant" disabled={pending}>
+          {pending ? "Saving trial…" : trialEndsAt ? "Extend trial" : "Grant trial"}
+        </Button>
+        {trialEndsAt && (
+          <Button type="submit" name="intent" value="end" variant="danger" disabled={pending}>
+            End trial now
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+type OverrideKey = FeatureKey | PlanValueKey;
+
+function OverrideForm({ userId, action }: { userId: string; action: OverrideAction }) {
+  const [state, formAction, pending] = useActionState(
+    action,
+    INITIAL_ADMIN_ENTITLEMENT_OVERRIDE_STATE,
+  );
+  const [feature, setFeature] = useState<OverrideKey>("deep_research");
   const [unlimited, setUnlimited] = useState(false);
-  const boolean = isBooleanFeature(feature);
+  const valueKey = isPlanValueKey(feature);
+  const boolean = !valueKey && isBooleanFeature(feature);
+  const label = (key: OverrideKey) => (isPlanValueKey(key) ? settingLabel(key) : featureLabel(key));
 
   return (
     // Same reason as the plan form: when React puts the fields back, the state that
@@ -303,16 +477,15 @@ function OverrideForm({
       <input type="hidden" name="userId" value={userId} />
       <Field
         id={`override-feature-${userId}`}
-        label="Feature"
-        hint={featureNote(feature)}
-        note={featurePeriod(feature) === "month" ? "Monthly" : "Ceiling"}
+        label="Value"
+        hint={valueKey ? settingNote(feature) : featureNote(feature)}
       >
         <Select
           id={`override-feature-${userId}`}
           name="featureKey"
           value={feature}
           disabled={pending}
-          onChange={(event) => setFeature(event.target.value as FeatureKey)}
+          onChange={(event) => setFeature(event.target.value as OverrideKey)}
           aria-describedby={`override-feature-${userId}-hint`}
         >
           {FEATURE_KEYS.map((key) => (
@@ -320,10 +493,54 @@ function OverrideForm({
               {featureLabel(key)}
             </option>
           ))}
+          {PLAN_VALUE_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {settingLabel(key)}
+            </option>
+          ))}
         </Select>
       </Field>
 
-      {boolean ? (
+      {valueKey ? (
+        feature === "ai_daily_budget_usd" ? (
+          <Field
+            id={`override-budget-${userId}`}
+            label="New day's budget"
+            hint="US dollars a day, up to 100. Only ever larger than the plan's."
+          >
+            <Input
+              id={`override-budget-${userId}`}
+              name="planValue"
+              inputMode="decimal"
+              pattern="\d{1,3}(\.\d{1,2})?"
+              autoComplete="off"
+              required
+              disabled={pending}
+              aria-describedby={`override-budget-${userId}-hint`}
+            />
+          </Field>
+        ) : (
+          <Field
+            id={`override-model-${userId}`}
+            label="Model"
+            hint="Only ever a stronger model than the plan's."
+          >
+            <Select
+              id={`override-model-${userId}`}
+              name="planValue"
+              defaultValue="claude-sonnet"
+              disabled={pending}
+              aria-describedby={`override-model-${userId}-hint`}
+            >
+              {PLAN_MODELS.map((model) => (
+                <option key={model} value={model}>
+                  {modelLabel(model)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )
+      ) : boolean ? (
         <Checkbox
           id={`override-enabled-${userId}`}
           name="enabled"
@@ -350,7 +567,7 @@ function OverrideForm({
           />
         </Field>
       )}
-      {!boolean && (
+      {!valueKey && !boolean && (
         <Checkbox
           id={`override-unlimited-${userId}`}
           name="unlimited"
@@ -399,19 +616,11 @@ function OverrideForm({
         />
       </Field>
 
-      {state.message && (
-        <Callout
-          tone={state.status === "success" ? "success" : "danger"}
-          role={state.status === "success" ? "status" : "alert"}
-          compact
-        >
-          {state.message}
-        </Callout>
-      )}
+      <StateCallout state={state} />
 
       <div className="form-actions">
         <Button variant="primary" type="submit" name="intent" value="grant" disabled={pending}>
-          {pending ? "Recording override…" : "Record override"}
+          {pending ? "Recording override…" : `Record ${label(feature)} override`}
         </Button>
         {/* Removing needs no reason or expiry, so it skips the constraints the grant sets. */}
         <Button
@@ -429,104 +638,152 @@ function OverrideForm({
   );
 }
 
+function ResetForm({ userId, action }: { userId: string; action: ResetAction }) {
+  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_USAGE_RESET_STATE);
+  return (
+    <form className="role-form" action={formAction}>
+      <input type="hidden" name="userId" value={userId} />
+      {QUOTA_FEATURES.map((feature) => (
+        <Checkbox
+          key={feature}
+          id={`reset-${feature}-${userId}`}
+          name={`reset:${feature}`}
+          label={`${featureLabel(feature)} this month`}
+          defaultChecked
+          disabled={pending}
+        />
+      ))}
+      <Field
+        id={`reset-reason-${userId}`}
+        label="Reason"
+        hint={`${OVERRIDE_REASON_MIN}–${OVERRIDE_REASON_MAX} characters. Recorded in the audit trail.`}
+      >
+        <Input
+          id={`reset-reason-${userId}`}
+          name="reason"
+          autoComplete="off"
+          minLength={OVERRIDE_REASON_MIN}
+          maxLength={OVERRIDE_REASON_MAX}
+          required
+          disabled={pending}
+          aria-describedby={`reset-reason-${userId}-hint`}
+        />
+      </Field>
+      <Checkbox
+        id={`reset-confirm-${userId}`}
+        name="confirm"
+        label="Give this account this month's allowance back"
+        description="Work in flight is left alone, and the AI money already spent is not refunded by this."
+        tone="danger"
+        required
+        disabled={pending}
+      />
+      <StateCallout state={state} />
+      <div className="form-actions">
+        <Button variant="primary" type="submit" disabled={pending}>
+          {pending ? "Resetting…" : "Reset usage"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /**
- * The plan, the allowances behind it, and the two controls that change them.
+ * The plan in force and every limit, with what has been used and where each limit came
+ * from (the plan, a trial or an override), and the four controls that change them: the
+ * plan, a trial, an override of any plan value, and a reset of this month's use.
  *
- * The Account API publishes an account's resolved entitlements only to that account, so
- * this card renders the plan template from the catalogue and shows an override beside
- * the default it replaces. Overrides appear once a change on this screen returns them;
- * the account's own document at /account/subscription is the authority.
+ * Every value is the service's own resolution for this account (`admin/users/{id}/entitlements`),
+ * which is what the account's desktop and the AI gateway are served. The Billing section
+ * below says why a paid plan is what it is.
  */
 export function AdminUserSubscription({
   userId,
   storedTier,
   usage,
+  entitlements,
   canManage,
   isSelf,
   planAction,
   overrideAction,
+  trialAction,
+  resetAction,
   now,
 }: AdminUserSubscriptionProps) {
-  const [overrideState, overrideFormAction, overridePending] = useActionState(
-    overrideAction ?? (async (state: AdminEntitlementOverrideState) => state),
-    INITIAL_ADMIN_ENTITLEMENT_OVERRIDE_STATE,
-  );
-  const plan = canonicalPlan(usage?.plan ?? storedTier);
-  const rows = effectiveEntitlements(plan, overrideState.overrides, now);
+  const resolved = entitlements ?? null;
+  const plan = canonicalPlan(resolved?.plan ?? usage?.plan ?? storedTier);
+  const ownPlan = canonicalPlan(resolved?.stored_plan ?? (resolved ? resolved.plan : storedTier));
+  const trialEndsAt = resolved?.trial_ends_at;
+  const values = resolved?.plan_values ?? {};
 
   return (
     <Section
       id="admin-user-subscription"
       eyebrow="Plan"
-      title="Subscription"
-      description="What this account is entitled to, and what it has spent in the current period."
+      title="Subscription and limits"
+      description="The plan this account is served, every limit with what has been used, and where each one came from."
     >
       <Card
         eyebrow="Current"
-        title={`${planLabel(plan)} plan`}
+        title={trialEndsAt ? `${planLabel(plan)} plan (trial)` : `${planLabel(plan)} plan`}
         titleId="admin-user-subscription-current"
         description={planDescription(plan)}
       >
         <KeyValue columns={2}>
-          <KeyValueRow label="Plan">
+          <KeyValueRow label="Plan in force">
             <Badge>{planLabel(plan)}</Badge>
+            {trialEndsAt && (
+              <span className="data-table__secondary">
+                {"Trial until "}
+                <LocalTime value={trialEndsAt} />
+                {` · returns to ${planLabel(ownPlan)}`}
+              </span>
+            )}
           </KeyValueRow>
           <KeyValueRow label="Stored tier" mono>
             {storedTier || "not set"}
           </KeyValueRow>
-          <KeyValueRow label="Chat model">{modelLabel(chatModelForPlan(plan))}</KeyValueRow>
-          {/* Deep Research runs on its own model, and on Pro it is the stronger one. Showing
-              only the chat model told an operator the plan ran Haiku for everything. */}
-          <KeyValueRow label="Research model">{modelLabel(researchModelForPlan(plan))}</KeyValueRow>
-          <KeyValueRow label="Counters read">
-            <Timestamp value={usage?.generated_at} now={now} fallback="Unavailable" />
+          <KeyValueRow label="Chat model">
+            {resolved
+              ? planValueText("chat_model", values.chat_model?.value ?? resolved.chat_model)
+              : "Not read"}
+          </KeyValueRow>
+          <KeyValueRow label="Research model">
+            {resolved
+              ? planValueText(
+                  "research_model",
+                  values.research_model?.value ?? resolved.research_model,
+                )
+              : "Not read"}
+          </KeyValueRow>
+          <KeyValueRow label="AI spend a day">
+            {resolved?.ai_daily_budget_usd !== undefined
+              ? `${formatUsd(resolved.ai_daily_budget_usd)} a day`
+              : "Not read"}
+          </KeyValueRow>
+          <KeyValueRow label="Read">
+            <Timestamp
+              value={resolved?.generated_at ?? usage?.generated_at}
+              now={now}
+              fallback="Unavailable"
+            />
           </KeyValueRow>
         </KeyValue>
       </Card>
 
-      {!usage && (
-        <Callout tone="attention" role="status" compact title="Usage counters are unavailable">
-          The plan and its allowances are shown from the account&rsquo;s stored tier. Spend for this
-          period could not be read; nothing about the account has changed.
+      {resolved ? (
+        <LimitsTable entitlements={resolved} now={now} />
+      ) : (
+        <Callout
+          tone="attention"
+          role="status"
+          compact
+          title="This account's limits could not be read"
+        >
+          The plan is shown from the account&rsquo;s stored tier. Its limits and use could not be
+          read just now; nothing about the account has changed.
         </Callout>
       )}
-
-      <Callout tone="neutral" compact title="Where these numbers come from">
-        Plan defaults are the published catalogue. An override appears beside the default it
-        replaces once a change made here returns it; resolved allowances are published only to the
-        account that holds them, which sees them on its own subscription page.
-      </Callout>
-
-      <DataTable columns={ENTITLEMENT_COLUMNS} caption="Effective entitlements" minWidth={860}>
-        {rows.map((row) => {
-          const limit = row.effective.kind === "limit" ? row.effective.limit : null;
-          const changed = !sameValue(row.planValue, row.effective);
-          return (
-            <tr key={row.feature}>
-              <td>
-                <span className="data-table__primary">{featureLabel(row.feature)}</span>
-                <span className="data-table__secondary">
-                  {featureUnit(row.feature) || "on or off"}
-                  {featurePeriod(row.feature) === "month" ? " · resets monthly" : ""}
-                </span>
-              </td>
-              <td>
-                <AllowanceValue value={row.planValue} />
-              </td>
-              <td>
-                <OverrideCell feature={row.feature} override={row.override} now={now} />
-              </td>
-              <td>
-                <AllowanceValue value={row.effective} />
-                {changed && <span className="data-table__secondary">Raised by override</span>}
-              </td>
-              <td>
-                <UsedCell feature={row.feature} usage={usage} limit={limit} now={now} />
-              </td>
-            </tr>
-          );
-        })}
-      </DataTable>
 
       {canManage && planAction && overrideAction ? (
         <div className="card-grid card-grid--2">
@@ -535,24 +792,52 @@ export function AdminUserSubscription({
             title="Plan"
             titleId="admin-user-plan-heading"
             important
-            description="Moves the account between published plans. The API refuses a plan change on your own account."
+            description="Moves the account between plans. Refused while a paid subscription pays for its plan, and on your own account."
           >
-            <PlanForm userId={userId} currentPlan={plan} action={planAction} />
-          </Card>
-          <Card
-            eyebrow="Change"
-            title="Allowance override"
-            titleId="admin-user-override-heading"
-            important
-            description="Raises one feature above its plan default for a fixed period, with a reason recorded against it."
-          >
-            <OverrideForm
+            <PlanForm
               userId={userId}
-              state={overrideState}
-              formAction={overrideFormAction}
-              pending={overridePending}
+              currentPlan={ownPlan}
+              profileVersion={resolved?.profile_version ?? 1}
+              action={planAction}
             />
           </Card>
+          {trialAction && (
+            <Card
+              eyebrow="Change"
+              title="Trial"
+              titleId="admin-user-trial-heading"
+              important
+              description="Grants the trial plan for a while, extends a running trial, or ends it now."
+            >
+              <TrialForm
+                userId={userId}
+                trialPlan={resolved?.trial_plan ?? "desk"}
+                defaultDays={resolved?.trial_days_default ?? 14}
+                trialEndsAt={trialEndsAt}
+                action={trialAction}
+              />
+            </Card>
+          )}
+          <Card
+            eyebrow="Change"
+            title="Override"
+            titleId="admin-user-override-heading"
+            important
+            description="Raises one limit, turns a feature on, gives a stronger model or a larger day of AI, for a fixed period with a reason."
+          >
+            <OverrideForm userId={userId} action={overrideAction} />
+          </Card>
+          {resetAction && (
+            <Card
+              eyebrow="Change"
+              title="This month's use"
+              titleId="admin-user-reset-heading"
+              important
+              description="Gives the account back what it has used of this month's AI chat and Deep Research."
+            >
+              <ResetForm userId={userId} action={resetAction} />
+            </Card>
+          )}
         </div>
       ) : (
         <p className="field__hint">

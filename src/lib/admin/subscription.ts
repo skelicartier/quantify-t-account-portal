@@ -47,6 +47,26 @@ export const INITIAL_ADMIN_ENTITLEMENT_OVERRIDE_STATE: AdminEntitlementOverrideS
   overrides: [],
 };
 
+export type AdminTrialState = { status: "idle" | "success" | "error"; message: string };
+export const INITIAL_ADMIN_TRIAL_STATE: AdminTrialState = { status: "idle", message: "" };
+
+export type AdminUsageResetState = { status: "idle" | "success" | "error"; message: string };
+export const INITIAL_ADMIN_USAGE_RESET_STATE: AdminUsageResetState = {
+  status: "idle",
+  message: "",
+};
+
+/** The plan values that are not features: an override of one gives a stronger model or a larger day. */
+export const PLAN_VALUE_KEYS = ["chat_model", "research_model", "ai_daily_budget_usd"] as const;
+export type PlanValueKey = (typeof PLAN_VALUE_KEYS)[number];
+
+export function isPlanValueKey(value: unknown): value is PlanValueKey {
+  return typeof value === "string" && (PLAN_VALUE_KEYS as readonly string[]).includes(value);
+}
+
+/** The models a plan or an override may name, weakest first, as the service publishes them. */
+export const PLAN_MODELS = ["claude-haiku", "claude-sonnet", "claude-opus"] as const;
+
 /** Expiries the console offers. An override with no end date is not one of them. */
 export const OVERRIDE_EXPIRY_CHOICES = [
   { value: "30", label: "30 days" },
@@ -73,6 +93,8 @@ export function isOverrideExpiryChoice(value: unknown): boolean {
 export function subscriptionEventLabel(eventType: string): string {
   if (eventType === "account.subscription_changed") return "Plan changed";
   if (eventType === "account.entitlement_changed") return "Override changed";
+  if (eventType === "account.usage_reset") return "Usage reset";
+  if (eventType === "plan.settings_changed") return "Plan settings changed";
   return eventType;
 }
 

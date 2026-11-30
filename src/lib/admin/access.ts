@@ -31,6 +31,7 @@ import {
   fetchAccountApiAdminCredentialStatus,
   fetchAccountApiAdminMetrics,
   fetchAccountApiAdminReleaseStatus,
+  fetchAccountApiAdminPlans,
   fetchAccountApiAdminSubscriptions,
   fetchAccountApiAdminUser,
   fetchAccountApiAdminUsers,
@@ -41,6 +42,8 @@ import {
   fetchAccountApiRoleReport,
   ENTITLEMENT_CHANGED_EVENT,
   NOTIFICATIONS_CAPABILITY,
+  PLAN_SETTINGS_CHANGED_EVENT,
+  PLANS_WRITE_CAPABILITY,
   RELEASE_PUBLISH_CAPABILITY,
   RELEASE_STATUS_CAPABILITY,
   ROLE_REPORT_CAPABILITY,
@@ -54,6 +57,7 @@ import {
   SUPPORT_READ_ALL_CAPABILITY,
   SUPPORT_READ_CAPABILITY,
   SUPPORT_REPLY_CAPABILITY,
+  USAGE_RESET_EVENT,
   type AccountApiAdminConfiguration,
   type AccountApiAdminCredentialStatus,
   type AccountApiAdminNotificationEmailQueue,
@@ -62,8 +66,10 @@ import {
   type AccountApiAdminAuditFilters,
   type AccountApiAdminMetrics,
   type AccountApiAdminReports,
+  type AccountApiAdminPlans,
   type AccountApiAdminReleaseStatus,
   type AccountApiAdminSubscriptions,
+  type AccountApiSubscriptionFilters,
   type AccountApiAdminUserDetail,
   type AccountApiAdminUserFilters,
   type AccountApiAdminUsers,
@@ -147,6 +153,12 @@ export type AdminUserDetailAccess =
       detail: AccountApiAdminUserDetail;
       /** `null` when the usage read failed; the subscription card says so and stays. */
       usage: AccountApiAdminUserUsage | null;
+      /**
+       * The account's resolved document as the operator reads it: every limit with what
+       * was used and where it came from (plan, trial or override). `null` when it could not
+       * be read; the section says so and keeps the plan form.
+       */
+      entitlements?: AccountApiAdminUserEntitlements | null;
       /** `null` when billing could not be read (or is not served yet); the section says so. */
       billing?: AccountApiAdminUserBilling | null;
     }
@@ -390,34 +402,42 @@ export type AdminReleaseStatusAccess =
     };
 
 /** Which parts of the subscriptions page could not be loaded; the page renders around them. */
-export type AdminSubscriptionsDegradation = "distribution" | "accounts" | "usage" | "changes";
-
-/** One sampled account and the counters behind it, for the allowance scan. */
-export type AdminSubscriptionAccount = {
-  user: AccountApiAdminUsers["users"][number]["user"];
-  /**
-   * The account's own resolved entitlements: what it has spent and the limit it is
-   * measured against, both as the server resolved them. Reading usage alone left the page
-   * comparing against the plan template, so a comped account with a raised override read
-   * as "over allowance" when it was well inside its own.
-   */
-  entitlements: AccountApiAdminUserEntitlements | null;
-};
+export type AdminSubscriptionsDegradation = "accounts" | "changes";
 
 export type AdminSubscriptionsAccess =
   | {
       status: "authorized";
       me: AccountApiMe;
       assurance: AssuranceState;
-      /** `null` when the distribution read failed; the rest of the page still renders. */
+      /**
+       * The list and the distribution, from one read. `null` when it failed; the change log
+       * still renders.
+       */
       subscriptions: AccountApiAdminSubscriptions | null;
-      accounts: AdminSubscriptionAccount[];
-      /** How many accounts the allowance scan could cover, and its ceiling. */
-      scanLimit: number;
+      filters: AccountApiSubscriptionFilters;
+      limit: number;
+      offset: number;
       changes: AccountApiAdminAuditEvents["events"];
       canReadChanges: boolean;
       degraded: AdminSubscriptionsDegradation[];
     }
+  | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "forbidden"; me: AccountApiMe };
+
+/**
+ * The plans. Everybody who administers accounts reads them; `canEdit` is the service's own
+ * answer for this caller (the Owner) and every control on the page is built from it, so an
+ * Admin is never shown a button that would be refused.
+ */
+export type AdminPlansAccess =
+  | {
+      status: "authorized";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      plans: AccountApiAdminPlans;
+      canEdit: boolean;
+    }
+  | { status: "unavailable"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "forbidden"; me: AccountApiMe };
 
@@ -454,6 +474,10 @@ export function canReadCredentialStatus(me: AccountApiMe): boolean {
 
 export function canManageSubscriptions(me: AccountApiMe): boolean {
   return me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY);
+}
+
+export function canEditPlans(me: AccountApiMe): boolean {
+  return me.capabilities.includes(PLANS_WRITE_CAPABILITY);
 }
 
 export function canReadManagedSecrets(me: AccountApiMe): boolean {
@@ -835,13 +859,14 @@ export const getAdminUserDetailAccess = cache(
     try {
       const detail = await fetchAccountApiAdminUser(accessToken, userId);
       // The account itself must render even when the counters are unreadable: a usage
-      // outage is not a reason to hide someone's sessions, role and activity. Billing the
-      // same: it is read beside them and degrades on its own.
-      const [usage, billing] = await Promise.all([
+      // outage is not a reason to hide someone's sessions, role and activity. Billing and
+      // the resolved allowances the same: each is read beside them and degrades on its own.
+      const [usage, billing, entitlements] = await Promise.all([
         fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
+        fetchAccountApiAdminUserEntitlements(accessToken, userId).catch(() => null),
       ]);
-      return { status: "authorized", me, assurance, detail, usage, billing };
+      return { status: "authorized", me, assurance, detail, usage, billing, entitlements };
     } catch (error) {
       if (isAccountApiNotFound(error)) {
         return { status: "not-found", me, assurance };
@@ -851,20 +876,87 @@ export const getAdminUserDetailAccess = cache(
   },
 );
 
-/**
- * Accounts the allowance scan covers. There is no API that answers "who is near their
- * limit" in one call — usage is read one account at a time — so the page samples the
- * most recently updated accounts and says so rather than implying it scanned all of
- * them. Raising this raises the request count on every page view one for one.
- */
-const SUBSCRIPTION_SCAN_LIMIT = 24;
+/** The change log on the subscriptions page: every plan, override, reset and plan edit. */
+const SUBSCRIPTION_CHANGE_EVENTS = [
+  SUBSCRIPTION_CHANGED_EVENT,
+  ENTITLEMENT_CHANGED_EVENT,
+  USAGE_RESET_EVENT,
+  PLAN_SETTINGS_CHANGED_EVENT,
+] as const;
 
-export const getAdminSubscriptionsAccess = cache(async (): Promise<AdminSubscriptionsAccess> => {
-  const { accessToken, me } = await currentAccountApiIdentity("/admin/subscriptions");
+export const getAdminSubscriptionsAccess = cache(
+  async (
+    filters: AccountApiSubscriptionFilters = {},
+    limit = 50,
+    offset = 0,
+  ): Promise<AdminSubscriptionsAccess> => {
+    const { accessToken, me } = await currentAccountApiIdentity("/admin/subscriptions");
 
-  // Admin entry IS `account:read-any` (see ADMIN_ENTRY_CAPABILITY), which is exactly what
-  // every read on this page needs. Stated here because the helper's name says "portal
-  // access" and reads as a weaker check than it is.
+    // Admin entry IS `account:read-any` (see ADMIN_ENTRY_CAPABILITY), which is exactly what
+    // every read on this page needs. Stated here because the helper's name says "portal
+    // access" and reads as a weaker check than it is.
+    if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
+
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
+      return { status: "mfa-required", me, assurance };
+    }
+
+    const canReadChanges = canReadAuditEvents(me);
+    // The list comes from one read the service answers for every account; it used to be a
+    // sample of 24 accounts read one by one. The change log fails apart from it. The audit
+    // search filters on one event type at a time, so the four kinds are four reads merged.
+    const listPromise = fetchAccountApiAdminSubscriptions(accessToken, { filters, limit, offset })
+      .then((value) => ({ ok: true as const, value }))
+      .catch((error: unknown) => ({ ok: false as const, error }));
+    const changesPromise = Promise.allSettled(
+      canReadChanges
+        ? SUBSCRIPTION_CHANGE_EVENTS.map((eventType) =>
+            fetchAccountApiAdminAuditEvents(accessToken, {
+              filters: { event_type: eventType },
+              limit: 25,
+              offset: 0,
+            }),
+          )
+        : [],
+    );
+    const list = await listPromise;
+    const changeResults = await changesPromise;
+    if (!list.ok && list.error instanceof AccountApiRequestError && list.error.status === 401) {
+      throw list.error;
+    }
+
+    const degraded: AdminSubscriptionsDegradation[] = [];
+    if (!list.ok) degraded.push("accounts");
+    if (changeResults.some((result) => result.status === "rejected")) degraded.push("changes");
+
+    const instant = (value: string): number => {
+      const parsed = Date.parse(value);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const changes = changeResults
+      .flatMap((result) => (result.status === "fulfilled" ? result.value.events : []))
+      .sort((left, right) => instant(right.occurred_at) - instant(left.occurred_at))
+      .slice(0, 25);
+
+    return {
+      status: "authorized",
+      me,
+      assurance,
+      subscriptions: list.ok ? list.value : null,
+      filters,
+      limit,
+      offset,
+      changes,
+      canReadChanges,
+      degraded,
+    };
+  },
+);
+
+export const getAdminPlansAccess = cache(async (): Promise<AdminPlansAccess> => {
+  const { accessToken, me } = await currentAccountApiIdentity("/admin/plans");
+
   if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
 
   const assurance = await getCurrentAssurance();
@@ -872,74 +964,20 @@ export const getAdminSubscriptionsAccess = cache(async (): Promise<AdminSubscrip
     return { status: "mfa-required", me, assurance };
   }
 
-  const canReadChanges = canReadAuditEvents(me);
-  // The three panels fail independently: a plan distribution that times out must not
-  // take the allowance scan or the change log down with it. Both groups are started
-  // before either is awaited, so the reads still overlap.
-  const corePromise = Promise.allSettled([
-    fetchAccountApiAdminSubscriptions(accessToken),
-    fetchAccountApiAdminUsers(accessToken, { limit: SUBSCRIPTION_SCAN_LIMIT, offset: 0 }),
-  ] as const);
-  // The audit search filters on one event type at a time, so a plan change and an
-  // override change are two reads merged into one log.
-  const changesPromise = Promise.allSettled(
-    canReadChanges
-      ? [SUBSCRIPTION_CHANGED_EVENT, ENTITLEMENT_CHANGED_EVENT].map((eventType) =>
-          fetchAccountApiAdminAuditEvents(accessToken, {
-            filters: { event_type: eventType },
-            limit: 25,
-            offset: 0,
-          }),
-        )
-      : [],
-  );
-  const [distributionResult, usersResult] = await corePromise;
-  const changeResults = await changesPromise;
-
-  const degraded: AdminSubscriptionsDegradation[] = [];
-  if (distributionResult.status === "rejected") degraded.push("distribution");
-  if (usersResult.status === "rejected") degraded.push("accounts");
-  if (changeResults.some((result) => result.status === "rejected")) degraded.push("changes");
-
-  const directory = usersResult.status === "fulfilled" ? usersResult.value : null;
-  // One read per account, run together. There is no route that answers "who is near their
-  // limit", so the page samples and says so; what it must not do is compare a spend
-  // against a limit the account does not actually have.
-  const entitlementResults = await Promise.allSettled(
-    (directory?.users ?? []).map((entry) =>
-      fetchAccountApiAdminUserEntitlements(accessToken, entry.user.user_id),
-    ),
-  );
-  if (entitlementResults.some((result) => result.status === "rejected")) degraded.push("usage");
-
-  const accounts: AdminSubscriptionAccount[] = (directory?.users ?? []).map((entry, index) => {
-    const result = entitlementResults[index];
+  try {
+    const plans = await fetchAccountApiAdminPlans(accessToken);
+    // Both must agree: the capability this session holds and the service's own answer.
     return {
-      user: entry.user,
-      entitlements: result?.status === "fulfilled" ? result.value : null,
+      status: "authorized",
+      me,
+      assurance,
+      plans,
+      canEdit: canEditPlans(me) && plans.can_edit,
     };
-  });
-
-  const instant = (value: string): number => {
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? 0 : parsed;
-  };
-  const changes = changeResults
-    .flatMap((result) => (result.status === "fulfilled" ? result.value.events : []))
-    .sort((left, right) => instant(right.occurred_at) - instant(left.occurred_at))
-    .slice(0, 25);
-
-  return {
-    status: "authorized",
-    me,
-    assurance,
-    subscriptions: distributionResult.status === "fulfilled" ? distributionResult.value : null,
-    accounts,
-    scanLimit: SUBSCRIPTION_SCAN_LIMIT,
-    changes,
-    canReadChanges,
-    degraded,
-  };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+    return { status: "unavailable", me, assurance };
+  }
 });
 
 export const getAdminAuditEventsAccess = cache(

@@ -81,3 +81,52 @@ export function parseUserFilters(params: SearchParams): UserDirectoryFilters {
       : undefined;
   return { ...(q ? { q } : {}), ...(status ? { status } : {}), ...(access ? { access } : {}) };
 }
+
+export type SubscriptionListFilters = {
+  q?: string | undefined;
+  plan?: "free" | "pro" | "desk" | "teams" | undefined;
+  status?: "active" | "inactive" | undefined;
+  source?: "paid" | "staff" | "trial" | "free" | undefined;
+  past_due?: boolean | undefined;
+  trial_ending?: boolean | undefined;
+  over_allowance?: boolean | undefined;
+};
+
+function flag(value: SearchParamValue): boolean {
+  const raw = (firstSearchValue(value) ?? "").trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "on";
+}
+
+/** The subscriptions list's search box and filters; anything unrecognised is dropped. */
+export function parseSubscriptionFilters(params: SearchParams): SubscriptionListFilters {
+  const q = (firstSearchValue(params.q) ?? "").trim().slice(0, 120);
+  const plan = (firstSearchValue(params.plan) ?? "").trim().toLowerCase();
+  const status = (firstSearchValue(params.status) ?? "").trim().toLowerCase();
+  const source = (firstSearchValue(params.source) ?? "").trim().toLowerCase();
+  return {
+    ...(q ? { q } : {}),
+    ...(plan === "free" || plan === "pro" || plan === "desk" || plan === "teams" ? { plan } : {}),
+    ...(status === "active" || status === "inactive" ? { status } : {}),
+    ...(source === "paid" || source === "staff" || source === "trial" || source === "free"
+      ? { source }
+      : {}),
+    ...(flag(params.past_due) ? { past_due: true } : {}),
+    ...(flag(params.trial_ending) ? { trial_ending: true } : {}),
+    ...(flag(params.over_allowance) ? { over_allowance: true } : {}),
+  };
+}
+
+/** The same filters as query values, for links that keep them (paging, clearing one). */
+export function subscriptionFilterValues(
+  filters: SubscriptionListFilters,
+): Record<string, string | undefined> {
+  return {
+    q: filters.q,
+    plan: filters.plan,
+    status: filters.status,
+    source: filters.source,
+    past_due: filters.past_due ? "1" : undefined,
+    trial_ending: filters.trial_ending ? "1" : undefined,
+    over_allowance: filters.over_allowance ? "1" : undefined,
+  };
+}

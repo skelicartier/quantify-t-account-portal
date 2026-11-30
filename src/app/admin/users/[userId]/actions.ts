@@ -9,7 +9,9 @@ import {
   AccountApiRequestError,
   ASSIGNABLE_ROLES,
   decideAccountApiAdminUserAccess,
+  fetchAccountApiAdminUserEntitlements,
   fetchAccountApiMe,
+  resetAccountApiAdminUserUsage,
   revokeAccountApiAdminUserSession,
   ROLE_WRITE_CAPABILITY,
   setAccountApiAdminUserActive,
@@ -34,18 +36,26 @@ import {
   isBooleanFeature,
   isCanonicalPlan,
   isFeatureKey,
+  modelLabel,
   planLabel,
+  QUOTA_FEATURES,
   TRIAL_DAYS,
   type FeatureKey,
   type PlanKey,
 } from "@/lib/admin/plan-catalogue";
+import { formatUsd, settingLabel } from "@/lib/admin/plans";
 import { roleLabel } from "@/lib/admin/role-labels";
 import {
   isOverrideExpiryChoice,
+  isPlanValueKey,
   OVERRIDE_REASON_MAX,
   OVERRIDE_REASON_MIN,
+  PLAN_MODELS,
   type AdminEntitlementOverrideState,
   type AdminSubscriptionPlanState,
+  type AdminTrialState,
+  type AdminUsageResetState,
+  type PlanValueKey,
 } from "@/lib/admin/subscription";
 import { DEFAULT_APPROVAL_REASON, type AdminUserAccessState } from "@/lib/admin/user-access";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
@@ -390,10 +400,14 @@ function parsePlan(value: FormDataEntryValue | null): PlanKey | null {
   return isCanonicalPlan(candidate) ? candidate : null;
 }
 
-function parseFeature(value: FormDataEntryValue | null): FeatureKey | null {
+function parseFeature(value: FormDataEntryValue | null): FeatureKey | PlanValueKey | null {
   const candidate = String(value ?? "").trim();
-  return isFeatureKey(candidate) ? candidate : null;
+  return isFeatureKey(candidate) || isPlanValueKey(candidate) ? candidate : null;
 }
+
+/** A paid subscription governs this account's plan; the service says so with `billing_conflict`. */
+const BILLING_CONFLICT =
+  "This account's plan is paid for through Razorpay, so it cannot be set here: the next renewal would undo it. Raise an allowance with an override instead, or change the subscription in Razorpay.";
 
 function parsePositiveInteger(value: FormDataEntryValue | null): number | null {
   const candidate = String(value ?? "").trim();
@@ -505,10 +519,7 @@ export async function updateAdminUserSubscription(
 
     const assurance = await getCurrentAssurance();
     if (hasPrivilegedRole(me) && !hasFreshPrivilegedAssurance(assurance)) {
-      return planFailure(
-        "Confirm with your passkey before changing plans.",
-        expected,
-      );
+      return planFailure("Confirm with your passkey before changing plans.", expected);
     }
 
     const result = await setAccountApiAdminUserSubscription(
@@ -557,6 +568,9 @@ export async function updateAdminUserSubscription(
           expected,
         );
       }
+      if (error.status === 409 && error.code === "billing_conflict") {
+        return planFailure(BILLING_CONFLICT, expected);
+      }
       if (error.status === 409) {
         const current = conflictProfileVersion(error);
         return {
@@ -596,10 +610,40 @@ export async function updateAdminUserEntitlement(
   const allowance = String(formData.get("allowance") ?? "").trim();
   const unlimited = formData.get("unlimited") === "on";
   const enabled = formData.get("enabled") === "on";
+  const choice = String(formData.get("planValue") ?? "").trim();
 
   let body: AccountApiEntitlementUpdateBody;
   if (remove) {
     body = { feature_key: feature, remove: true };
+  } else if (isPlanValueKey(feature)) {
+    if (reason.length < OVERRIDE_REASON_MIN || reason.length > OVERRIDE_REASON_MAX) {
+      return overrideFailure(
+        `Give a reason of ${OVERRIDE_REASON_MIN}–${OVERRIDE_REASON_MAX} characters so this grant can be attributed later.`,
+        previousState,
+      );
+    }
+    if (!isOverrideExpiryChoice(expiry)) {
+      return overrideFailure("Choose when this override expires.", previousState);
+    }
+    if (feature === "ai_daily_budget_usd") {
+      if (!/^\d{1,3}(\.\d{1,2})?$/u.test(choice) || Number(choice) > 100) {
+        return overrideFailure(
+          "Enter a day's AI budget in US dollars and cents, up to 100.",
+          previousState,
+        );
+      }
+      body = {
+        feature_key: feature,
+        value: Number(choice),
+        expires_in_days: Number(expiry),
+        reason,
+      };
+    } else {
+      if (!(PLAN_MODELS as readonly string[]).includes(choice)) {
+        return overrideFailure("Choose one of the models.", previousState);
+      }
+      body = { feature_key: feature, value: choice, expires_in_days: Number(expiry), reason };
+    }
   } else {
     if (reason.length < OVERRIDE_REASON_MIN || reason.length > OVERRIDE_REASON_MAX) {
       return overrideFailure(
@@ -666,11 +710,18 @@ export async function updateAdminUserEntitlement(
     revalidatePath("/admin/users");
     revalidatePath(`/admin/users/${userId}`);
     revalidatePath("/admin/subscriptions");
+    const name = isPlanValueKey(feature) ? settingLabel(feature) : featureLabel(feature);
+    const granted =
+      isPlanValueKey(feature) && body.value !== undefined
+        ? feature === "ai_daily_budget_usd"
+          ? ` (${formatUsd(Number(body.value))} a day)`
+          : ` (${modelLabel(String(body.value))})`
+        : "";
     return {
       status: "success",
       message: remove
-        ? `Override removed from ${featureLabel(feature)}. ${planLabel(result.plan)} defaults apply again.`
-        : `${featureLabel(feature)} override recorded on the ${planLabel(result.plan)} plan.`,
+        ? `Override removed from ${name}. ${planLabel(result.plan)} defaults apply again.`
+        : `${name} override${granted} recorded on the ${planLabel(result.plan)} plan.`,
       overrides: result.overrides,
     };
   } catch (error) {
@@ -745,5 +796,216 @@ export async function revokeAdminUserSession(
       if (error.status === 403) return FORBIDDEN_ERROR;
     }
     return SERVICE_ERROR;
+  }
+}
+
+// ------------------------------------------------------------- trials
+
+const TRIAL_ERROR = "Trials cannot be changed just now. Nothing was changed; try again.";
+
+/**
+ * Grant, extend or end one account's trial.
+ *
+ * Through the plan route, as a trial always was: the plan written is the account's own,
+ * read here from the service and never from the form, so a trial cannot be used to move an
+ * account between plans. The length counts from now; extending is granting again with the
+ * new end. The profile version is read in the same breath, so there is no conflict to
+ * confirm on a first try.
+ */
+export async function updateAdminUserTrial(
+  _previousState: AdminTrialState,
+  formData: FormData,
+): Promise<AdminTrialState> {
+  try {
+    await requireSameOriginServerAction();
+  } catch {
+    return {
+      status: "error",
+      message: "This change could not be verified as coming from the console.",
+    };
+  }
+  const userId = parseUuid(formData.get("userId"));
+  const intent = formData.get("intent") === "end" ? "end" : "grant";
+  const daysText = String(formData.get("trialDays") ?? "").trim();
+  if (!userId) return { status: "error", message: "That account was not found." };
+  let days = 0;
+  if (intent === "grant") {
+    if (!/^\d{1,2}$/u.test(daysText) || Number(daysText) < 1 || Number(daysText) > 90) {
+      return { status: "error", message: "A trial lasts from 1 to 90 days." };
+    }
+    days = Number(daysText);
+  }
+  if (formData.get("confirm") !== "on") {
+    return { status: "error", message: "Confirm that you understand what the trial changes." };
+  }
+
+  try {
+    const azure = await createServerAzureClient();
+    const accessToken = azure.getAccessToken();
+    if (!accessToken) return { status: "error", message: AUTH_ERROR.message };
+    const me = await fetchAccountApiMe(accessToken);
+    if (
+      !hasAdminPortalAccess(me) ||
+      !me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY) ||
+      me.user.user_id === userId
+    ) {
+      return {
+        status: "error",
+        message: "This administrative session cannot change that account's trial.",
+      };
+    }
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasFreshPrivilegedAssurance(assurance)) {
+      return { status: "error", message: "Confirm with your passkey before changing a trial." };
+    }
+
+    const current = await fetchAccountApiAdminUserEntitlements(accessToken, userId);
+    const ownPlan = current.stored_plan ?? current.plan;
+    if (!isCanonicalPlan(ownPlan)) return { status: "error", message: TRIAL_ERROR };
+    if (intent === "end" && !current.trial_ends_at) {
+      return {
+        status: "success",
+        message: "This account has no trial running. Nothing was changed.",
+      };
+    }
+    const result = await setAccountApiAdminUserSubscription(
+      accessToken,
+      userId,
+      {
+        plan: ownPlan,
+        expected_profile_version: Math.max(1, current.profile_version),
+        trial_days: days,
+      },
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
+
+    revalidatePath("/admin/users");
+    revalidatePath(`/admin/users/${userId}`);
+    revalidatePath("/admin/subscriptions");
+    if (intent === "end") {
+      return {
+        status: "success",
+        message: `Trial ended. The account is on ${planLabel(result.plan)}.`,
+      };
+    }
+    return {
+      status: "success",
+      message: result.trial_ends_at
+        ? `Trial running until ${formatTrialEnd(result.trial_ends_at)}. The account returns to ${planLabel(result.plan)} after it.`
+        : "The account service did not confirm a trial. Reload to check before trying again.",
+    };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError) {
+      if (error.status === 404) return { status: "error", message: "That account was not found." };
+      if (error.status === 403) {
+        return {
+          status: "error",
+          message: "This administrative session cannot change that account's trial.",
+        };
+      }
+      if (error.status === 409 && error.code === "billing_conflict") {
+        return { status: "error", message: BILLING_CONFLICT };
+      }
+      if (error.status === 409) {
+        return {
+          status: "error",
+          message: "This account changed while the trial was being set. Try again.",
+        };
+      }
+    }
+    return { status: "error", message: TRIAL_ERROR };
+  }
+}
+
+// ------------------------------------------------------------- usage
+
+const RESET_ERROR = "Usage cannot be reset just now. Nothing was changed; try again.";
+
+/**
+ * Give one account back what it has used of this month's metered allowances.
+ *
+ * The service writes a correction into the usage ledger rather than overwriting the counter,
+ * and leaves work in flight alone; the AI money already spent is not touched. A reason is
+ * required, as for an override, because it is a comp.
+ */
+export async function resetAdminUserUsage(
+  _previousState: AdminUsageResetState,
+  formData: FormData,
+): Promise<AdminUsageResetState> {
+  try {
+    await requireSameOriginServerAction();
+  } catch {
+    return {
+      status: "error",
+      message: "This change could not be verified as coming from the console.",
+    };
+  }
+  const userId = parseUuid(formData.get("userId"));
+  if (!userId) return { status: "error", message: "That account was not found." };
+  const features = QUOTA_FEATURES.filter((feature) => formData.get(`reset:${feature}`) === "on");
+  if (features.length === 0) return { status: "error", message: "Choose what to reset." };
+  const reason = String(formData.get("reason") ?? "")
+    .trim()
+    .replace(/\s+/gu, " ");
+  if (reason.length < OVERRIDE_REASON_MIN || reason.length > OVERRIDE_REASON_MAX) {
+    return {
+      status: "error",
+      message: `Give a reason of ${OVERRIDE_REASON_MIN}–${OVERRIDE_REASON_MAX} characters so the reset can be attributed later.`,
+    };
+  }
+  if (formData.get("confirm") !== "on") {
+    return { status: "error", message: "Confirm that you are giving this month back." };
+  }
+
+  try {
+    const azure = await createServerAzureClient();
+    const accessToken = azure.getAccessToken();
+    if (!accessToken) return { status: "error", message: AUTH_ERROR.message };
+    const me = await fetchAccountApiMe(accessToken);
+    if (
+      !hasAdminPortalAccess(me) ||
+      !me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY) ||
+      me.user.user_id === userId
+    ) {
+      return {
+        status: "error",
+        message: "This administrative session cannot reset that account's usage.",
+      };
+    }
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasFreshPrivilegedAssurance(assurance)) {
+      return { status: "error", message: "Confirm with your passkey before resetting usage." };
+    }
+
+    const result = await resetAccountApiAdminUserUsage(
+      accessToken,
+      userId,
+      { features, reason },
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
+
+    revalidatePath(`/admin/users/${userId}`);
+    revalidatePath("/admin/subscriptions");
+    const parts = features.map(
+      (feature) => `${featureLabel(feature)}: ${result.cleared[feature] ?? 0} given back`,
+    );
+    return { status: "success", message: `Usage reset for this month. ${parts.join("; ")}.` };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError) {
+      if (error.status === 404) return { status: "error", message: "That account was not found." };
+      if (error.status === 403) {
+        return {
+          status: "error",
+          message: "This administrative session cannot reset that account's usage.",
+        };
+      }
+      if (error.status === 400) {
+        return {
+          status: "error",
+          message: "The account service refused that reset. Check the reason and try again.",
+        };
+      }
+    }
+    return { status: "error", message: RESET_ERROR };
   }
 }
