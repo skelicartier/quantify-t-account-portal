@@ -50,6 +50,36 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     );
   }
 
+  if (reason === "email-changed") {
+    return (
+      <AuthShell
+        title="Your new email is confirmed"
+        description="Your account has moved to this address. Sign in with it from now on; your password has not changed."
+      >
+        <div className="auth-form">
+          <ButtonLink href="/login" block>
+            Sign in
+          </ButtonLink>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (reason === "invalid-email-change-link") {
+    return (
+      <AuthShell
+        title="This link is invalid or has expired"
+        description="A link to confirm a new address works once and expires after a day, and only while the account still has the address it was sent to replace. Ask the Quantify Terminal team to send a new one."
+      >
+        <div className="auth-form">
+          <ButtonLink href="/login" block>
+            Sign in
+          </ButtonLink>
+        </div>
+      </AuthShell>
+    );
+  }
+
   if (invalid) {
     return (
       <AuthShell

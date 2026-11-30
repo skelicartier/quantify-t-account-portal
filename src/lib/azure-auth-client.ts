@@ -323,6 +323,17 @@ export class AzureAuthClient {
   }
 
   /**
+   * Use the link staff sent to a new address: the account moves to it here, once.
+   */
+  async confirmEmailChange(token: string): Promise<void> {
+    await this.request("/auth/email-change/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  /**
    * Request password reset email
    */
   async forgotPassword(email: string): Promise<void> {

@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sunrise,
+  Tags,
   TicketPercent,
   UserCog,
   UserRound,
@@ -65,6 +66,7 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users, activePrefix: "/admin/users/" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Gauge },
+  { href: "/admin/plans", label: "Plans", icon: Tags },
   {
     href: "/admin/coupons",
     label: "Coupons",

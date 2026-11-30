@@ -86,6 +86,15 @@ export const SUBSCRIPTION_WRITE_CAPABILITY = "subscription:write";
 /** The audit event types every plan and override change is recorded under. */
 export const SUBSCRIPTION_CHANGED_EVENT = "account.subscription_changed";
 export const ENTITLEMENT_CHANGED_EVENT = "account.entitlement_changed";
+/** A plan's own values changed (`PUT admin/plans/{plan}`), and an account given its month back. */
+export const PLAN_SETTINGS_CHANGED_EVENT = "plan.settings_changed";
+export const USAGE_RESET_EVENT = "account.usage_reset";
+/**
+ * Changing what a plan itself grants. The Owner's alone: one edit moves every account on the
+ * plan at once, the way a release reaches every desktop. Everybody who administers accounts
+ * may read the plans.
+ */
+export const PLANS_WRITE_CAPABILITY = "plans:write";
 /**
  * The support desk, split four ways because on a real desk these are four jobs.
  *
@@ -928,23 +937,26 @@ export const accountApiAdminUserAccessDecisionSchema = z
 // a boolean feature carries `enabled`, and exactly one of the two is present for a given
 // key — which is why the fields are optional here rather than a union of two objects the
 // caller would have to narrow before it could read `source`.
-const entitlementFeatureSchema = z
-  .object({
-    period: z.enum(["day", "month", "lifetime"]),
-    source: z.string().min(1).max(16),
-    /** `null` is unlimited, never zero. */
-    limit: z.number().int().nonnegative().nullable().optional(),
-    used: z.number().int().nonnegative().optional(),
-    reserved: z.number().int().nonnegative().optional(),
-    remaining: z.number().int().nonnegative().nullable().optional(),
-    /** An absolute instant, so the client renders it in the reader's own timezone. */
-    resets_at: z.string().min(1).max(64).optional(),
-    period_key: z.string().min(1).max(64).optional(),
-    enabled: z.boolean().optional(),
-    reason: z.string().max(200).optional(),
-  })
-  .strict();
+const entitlementFeatureSchema = z.object({
+  period: z.enum(["day", "month", "lifetime"]),
+  source: z.string().min(1).max(16),
+  /** `null` is unlimited, never zero. */
+  limit: z.number().int().nonnegative().nullable().optional(),
+  used: z.number().int().nonnegative().optional(),
+  reserved: z.number().int().nonnegative().optional(),
+  remaining: z.number().int().nonnegative().nullable().optional(),
+  /** An absolute instant, so the client renders it in the reader's own timezone. */
+  resets_at: z.string().min(1).max(64).optional(),
+  period_key: z.string().min(1).max(64).optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().max(200).optional(),
+});
 
+/**
+ * Response schemas here are not strict: the service adds fields over time (`account_id` and
+ * `role` for the inference gateway, `ai_daily_budget_usd` for the plans), and a strict schema
+ * turned each addition into an outage of every page that reads the document.
+ */
 export const accountApiEntitlementsSchema = z.object({
   ok: z.literal(true),
   correlation_id: correlationSchema,
@@ -965,22 +977,242 @@ export const accountApiEntitlementsSchema = z.object({
   ttl_seconds: z.number().int().nonnegative(),
   /** Present only while a trial is live. */
   trial_ends_at: z.string().min(1).max(64).optional(),
+  /** How many US dollars of AI this account may spend in a day: its plan's, or a grant's. */
+  ai_daily_budget_usd: z.number().nonnegative().max(1000).optional(),
+  /** The Owner's account: every feature, no limit, whatever `plan` names. */
+  all_access: z.boolean().optional(),
+  /**
+   * What the plan in force gives on its own, with no override and no trial cap. The plans
+   * are the Owner's to change, so "your plan includes" is read from here, never from a copy.
+   */
+  plan_defaults: z
+    .record(
+      z.string().min(1).max(64),
+      z.union([z.number(), z.boolean(), z.string().max(64)]).nullable(),
+    )
+    .optional(),
   features: z.record(z.string().min(1).max(64), entitlementFeatureSchema),
 });
-// Not strict at the top: the Account API adds fields here for other clients (account_id and
-// role for the AI gateway, 30 Nov 2026), and refusing the whole document took down the
-// Subscription page of every account. Unknown top-level fields are dropped, not trusted.
 
-export const accountApiAdminSubscriptionsSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    generated_at: z.string().min(1).max(64),
-    /** Keys are raw stored tiers, not canonical plans; the console canonicalises them. */
-    plans: metricCounterSchema,
-    total_accounts: z.number().int().nonnegative(),
-  })
-  .strict();
+const usageStandingSchema = z.enum(["unlimited", "healthy", "near", "over"]);
+
+const subscriptionUsageSchema = z.object({
+  used: z.number().int().nonnegative(),
+  reserved: z.number().int().nonnegative(),
+  limit: z.number().int().nonnegative().nullable(),
+  period_key: z.string().max(64),
+  resets_at: z.string().max(64).nullable(),
+  standing: usageStandingSchema,
+  origin: z.string().max(16),
+});
+
+/** One override, read back as the value it grants whatever its kind. */
+const overrideViewSchema = z.object({
+  feature_key: z.string().min(1).max(64),
+  value: z.union([z.number(), z.boolean(), z.string().max(64)]).nullable(),
+  source: z.string().max(16),
+  reason: z.string().max(200),
+  effective_from: z.string().max(64).nullable(),
+  effective_to: z.string().max(64).nullable(),
+  active: z.boolean(),
+});
+
+const subscriptionBillingSchema = z.object({
+  status: z.string().max(32),
+  raw_status: z.string().max(32),
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  paying: z.boolean(),
+  past_due: z.boolean(),
+  renews_at: z.string().max(64).nullable(),
+  ends_at: z.string().max(64).nullable(),
+  last_payment: z
+    .object({
+      at: z.string().max(64).nullable(),
+      amount: z.number().int().nonnegative(),
+      currency: z.string().max(3),
+      status: z.string().max(32),
+    })
+    .nullable(),
+});
+
+export const PLAN_SOURCES = ["owner", "paid", "staff", "trial", "free"] as const;
+export type PlanSource = (typeof PLAN_SOURCES)[number];
+
+const subscriptionAccountSchema = z.object({
+  user_id: z.guid(),
+  email: z.string().max(320),
+  name: z.string().max(200),
+  role: z.string().max(32),
+  is_active: z.boolean(),
+  access_status: z.string().max(16),
+  /** The plan in force: during a trial, the trial's. */
+  plan: z.string().min(1).max(20),
+  stored_tier: z.string().max(50),
+  stored_plan: z.string().max(20),
+  plan_source: z.enum(PLAN_SOURCES),
+  trial_ends_at: z.string().max(64).nullable(),
+  trial_live: z.boolean(),
+  trial_ending: z.boolean(),
+  /** The Owner's account: served everything, whatever its plan. */
+  all_access: z.boolean().optional(),
+  entitlement_version: z.number().int().nonnegative(),
+  /** `null` when the account has never had a Razorpay subscription, or payments are not set up. */
+  billing: subscriptionBillingSchema.nullable(),
+  usage: z.record(z.string().min(1).max(64), subscriptionUsageSchema),
+  over_allowance: z.boolean(),
+  /** `null` when the inference gateway's ledger is not there to read. */
+  ai_spend: z
+    .object({
+      month_usd: z.number().nonnegative(),
+      today_usd: z.number().nonnegative(),
+      daily_budget_usd: z.number().nonnegative(),
+    })
+    .nullable(),
+  chat_model: z.string().max(64),
+  research_model: z.string().max(64),
+  ai_daily_budget_usd: z.number().nonnegative(),
+  overrides: z.array(overrideViewSchema).max(64),
+});
+
+export const accountApiAdminSubscriptionsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  generated_at: z.string().min(1).max(64),
+  /** Keys are raw stored tiers, not canonical plans; the console canonicalises them. */
+  plans: metricCounterSchema,
+  total_accounts: z.number().int().nonnegative(),
+  /** Every account, one page of it, with the plan, its source, billing, trial and use. */
+  accounts: z.array(subscriptionAccountSchema).max(100).default([]),
+  pagination: z
+    .object({
+      limit: z.number().int().positive(),
+      offset: z.number().int().nonnegative(),
+      total: z.number().int().nonnegative(),
+      has_more: z.boolean(),
+    })
+    .optional(),
+  summary: z
+    .object({
+      scanned: z.number().int().nonnegative(),
+      matched: z.number().int().nonnegative(),
+      by_plan: metricCounterSchema,
+      by_source: metricCounterSchema,
+      past_due: z.number().int().nonnegative(),
+      trial_ending: z.number().int().nonnegative(),
+      over_allowance: z.number().int().nonnegative(),
+    })
+    .optional(),
+  scan_limit: z.number().int().nonnegative().optional(),
+  truncated: z.boolean().optional(),
+  billing_recorded: z.boolean().optional(),
+  ai_spend_recorded: z.boolean().optional(),
+});
+
+// --------------------------------------------------------------- plans
+
+const planValueSchema = z.union([z.number(), z.boolean(), z.string().max(64)]).nullable();
+
+const planEntrySchema = z.object({
+  plan: z.string().min(1).max(20),
+  /** 0 for a plan nobody has edited; an edit names the revision it read. */
+  revision: z.number().int().nonnegative(),
+  updated_at: z.string().max(64).nullable(),
+  updated_by: z.string().max(64).nullable(),
+  effective: z.record(z.string().min(1).max(64), planValueSchema),
+  defaults: z.record(z.string().min(1).max(64), planValueSchema),
+  overrides: z.record(z.string().min(1).max(64), planValueSchema),
+  accounts: z.object({
+    total: z.number().int().nonnegative(),
+    active: z.number().int().nonnegative(),
+    on_trial: z.number().int().nonnegative(),
+  }),
+});
+
+const planSettingSchema = z.object({
+  key: z.string().min(1).max(64),
+  kind: z.enum(["quota", "ceiling", "switch", "model", "budget"]),
+  unit: z.string().max(40),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
+  unlimited_allowed: z.boolean().optional(),
+  places: z.number().int().nonnegative().optional(),
+  choices: z.array(z.string().max(64)).max(16).optional(),
+});
+
+export const accountApiAdminPlansSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  generated_at: z.string().max(64).nullable(),
+  /** Whether the service will take an edit from this caller (the Owner). */
+  can_edit: z.boolean(),
+  settings: z.array(planSettingSchema).max(40),
+  models: z.array(z.string().max(64)).max(16),
+  ai_daily_budget_ceiling_usd: z.number().positive(),
+  plans: z.array(planEntrySchema).max(8),
+  trial: planEntrySchema,
+});
+
+export const accountApiAdminPlanUpdateSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  plan: z.string().min(1).max(20),
+  revision: z.number().int().nonnegative(),
+  changed: z.array(z.string().max(64)).max(40),
+  affected_accounts: z.number().int().nonnegative(),
+  unchanged: z.boolean(),
+  overrides: z.record(z.string().min(1).max(64), planValueSchema),
+  effective: z.record(z.string().min(1).max(64), planValueSchema),
+  event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
+
+const adminUserProfileSchema = z.object({
+  first_name: z.string().max(80),
+  last_name: z.string().max(80),
+  display_name: z.string().max(80),
+  phone: z.string().max(32),
+  country: z.string().max(80),
+  company: z.string().max(120),
+  email: z.string().max(320),
+  email_confirmed: z.boolean(),
+  profile_version: z.number().int().nonnegative(),
+});
+
+export const accountApiAdminUserProfileSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  profile: adminUserProfileSchema,
+});
+
+export const accountApiAdminUserProfileUpdateSchema = accountApiAdminUserProfileSchema.extend({
+  changed: z.array(z.string().max(64)).max(16),
+  unchanged: z.boolean(),
+  event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
+
+export const accountApiAdminUserEmailChangeSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  email: z.string().max(320),
+  pending_email: z.string().max(320),
+  link_sent: z.boolean(),
+  expires_in_hours: z.number().int().positive(),
+  replayed: z.boolean().optional(),
+});
+
+export const accountApiAdminUsageResetSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  period_keys: z.record(z.string().min(1).max(64), z.string().max(64)),
+  cleared: z.record(z.string().min(1).max(64), z.number().int().nonnegative()),
+  event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
 
 const usageCounterSchema = z
   .object({
@@ -1003,64 +1235,82 @@ export const accountApiAdminUserUsageSchema = z
   })
   .strict();
 
-/** One account's resolved entitlements, read by an operator. Same shape as the account's
- *  own `me/entitlements`, plus the profile version a plan change compares against. */
-export const accountApiAdminUserEntitlementsSchema = accountApiEntitlementsSchema
-  .extend({
-    user_id: z.guid(),
-    profile_version: z.number().int().nonnegative(),
-  })
-  .strict();
+const planValueDetailSchema = z.object({
+  value: z.union([z.number(), z.string().max(64)]),
+  /** `plan`, `trial` or `override`. */
+  source: z.string().max(16),
+  reason: z.string().max(200),
+  expires_at: z.string().max(64).nullable(),
+});
 
-const entitlementOverrideSchema = z
-  .object({
-    feature_key: z.string().min(1).max(64),
-    source: z.string().max(16),
-    source_ref: z.string().max(128),
-    limit_value: z.number().int().nonnegative().nullable(),
-    bool_value: z.boolean().nullable(),
-    effective_from: z.string().max(64),
-    effective_to: z.string().max(64),
-    granted_by: z.string().max(64),
-    reason: z.string().max(200),
-  })
-  .strict();
+/** One account's resolved entitlements, read by an operator. Same shape as the account's
+ *  own `me/entitlements`, plus the profile version a plan change compares against, and
+ *  where each value came from. The last group is optional: a service before the plans
+ *  work does not send it, and the page still renders what it does send. */
+export const accountApiAdminUserEntitlementsSchema = accountApiEntitlementsSchema.extend({
+  user_id: z.guid(),
+  profile_version: z.number().int().nonnegative(),
+  /** Per feature: `plan`, `trial` or `override`. */
+  origins: z.record(z.string().min(1).max(64), z.string().max(16)).optional(),
+  plan_values: z.record(z.string().min(1).max(64), planValueDetailSchema).optional(),
+  overrides: z.array(overrideViewSchema).max(64).optional(),
+  trial_live: z.boolean().optional(),
+  trial_plan: z.string().max(20).optional(),
+  trial_days_default: z.number().int().positive().max(90).optional(),
+  effective_plan: z.string().max(20).optional(),
+  ai_spend: z
+    .object({ month_usd: z.number().nonnegative(), today_usd: z.number().nonnegative() })
+    .nullable()
+    .optional(),
+});
+
+const entitlementOverrideSchema = z.object({
+  feature_key: z.string().min(1).max(64),
+  source: z.string().max(16),
+  source_ref: z.string().max(128),
+  limit_value: z.number().int().nonnegative().nullable(),
+  bool_value: z.boolean().nullable(),
+  /** A model name or a day's budget in dollars; null for a feature's override. */
+  text_value: z.string().max(64).nullable().optional(),
+  effective_from: z.string().max(64),
+  effective_to: z.string().max(64),
+  granted_by: z.string().max(64),
+  reason: z.string().max(200),
+});
 
 /** The receipt for a plan change or an override, in the house mutation envelope. */
-export const accountApiAdminSubscriptionUpdateSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    user_id: z.guid(),
-    plan: z.string().max(50),
-    previous_plan: z.string().max(50),
-    profile_version: z.number().int().nonnegative(),
-    entitlement_version: z.number().int().nonnegative(),
-    overrides: z.array(entitlementOverrideSchema).max(64),
-    /**
-     * The receipt for a trial: an instant means a window is open until then, an empty
-     * string means there is none. The page says "with a 14-day trial" from this and never
-     * from its own checkbox, so it can only say it about a trial that was written.
-     */
-    trial_ends_at: z.string().max(64),
-    /**
-     * The submitted plan was the one the account already had, with no trial to start or
-     * end, so nothing was written. Bumping `entitlement_version` invalidates the cached
-     * entitlement document on every device the account is signed in to, and filing an
-     * audit event for a change that did not happen is worse than saying nothing.
-     */
-    unchanged: z.boolean(),
-    event: z
-      .object({
-        id: z.string().max(64),
-        event_type: z.string().max(64),
-      })
-      .strict()
-      .nullable(),
-    replayed: z.boolean(),
-    legacy_mirrored: z.boolean(),
-  })
-  .strict();
+export const accountApiAdminSubscriptionUpdateSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  user_id: z.guid(),
+  plan: z.string().max(50),
+  previous_plan: z.string().max(50),
+  profile_version: z.number().int().nonnegative(),
+  entitlement_version: z.number().int().nonnegative(),
+  overrides: z.array(entitlementOverrideSchema).max(64),
+  /**
+   * The receipt for a trial: an instant means a window is open until then, an empty
+   * string means there is none. The page says "with a 14-day trial" from this and never
+   * from its own checkbox, so it can only say it about a trial that was written.
+   */
+  trial_ends_at: z.string().max(64),
+  /**
+   * The submitted plan was the one the account already had, with no trial to start or
+   * end, so nothing was written. Bumping `entitlement_version` invalidates the cached
+   * entitlement document on every device the account is signed in to, and filing an
+   * audit event for a change that did not happen is worse than saying nothing.
+   */
+  unchanged: z.boolean(),
+  event: z
+    .object({
+      id: z.string().max(64),
+      event_type: z.string().max(64),
+    })
+    .strict()
+    .nullable(),
+  replayed: z.boolean(),
+  legacy_mirrored: z.boolean(),
+});
 
 export const accountApiAdminUserActivationSchema = adminUserSummarySchema
   .extend({
@@ -1602,6 +1852,19 @@ export type AccountApiAdminSubscriptionUpdate = z.infer<
   typeof accountApiAdminSubscriptionUpdateSchema
 >;
 export type AccountApiEntitlementOverride = z.infer<typeof entitlementOverrideSchema>;
+export type AccountApiAdminPlans = z.infer<typeof accountApiAdminPlansSchema>;
+export type AccountApiAdminPlan = AccountApiAdminPlans["plans"][number];
+export type AccountApiAdminPlanSetting = AccountApiAdminPlans["settings"][number];
+export type AccountApiPlanValue = z.infer<typeof planValueSchema>;
+export type AccountApiAdminPlanUpdate = z.infer<typeof accountApiAdminPlanUpdateSchema>;
+export type AccountApiAdminUsageReset = z.infer<typeof accountApiAdminUsageResetSchema>;
+export type AccountApiAdminUserProfile = z.infer<typeof accountApiAdminUserProfileSchema>;
+export type AccountApiAdminUserProfileUpdate = z.infer<
+  typeof accountApiAdminUserProfileUpdateSchema
+>;
+export type AccountApiAdminUserEmailChange = z.infer<typeof accountApiAdminUserEmailChangeSchema>;
+export type AccountApiSubscriptionAccount = z.infer<typeof subscriptionAccountSchema>;
+export type AccountApiOverrideView = z.infer<typeof overrideViewSchema>;
 export type AccountApiAdminUsers = z.infer<typeof accountApiAdminUsersSchema>;
 export type AccountApiAdminUserDetail = z.infer<typeof accountApiAdminUserDetailSchema>;
 export type AccountApiAdminUserActivation = z.infer<typeof accountApiAdminUserActivationSchema>;
@@ -1708,6 +1971,8 @@ export type AccountApiEntitlementUpdateBody = {
   /** `null` means unlimited. Omitted entirely for a boolean feature. */
   limit_value?: number | null;
   bool_value?: boolean;
+  /** A model name, or a day's AI budget in dollars, for the three plan values. */
+  value?: string | number;
   expires_in_days?: number;
   /** Required unless `remove` is true: a comp nobody can attribute is a revenue leak. */
   reason?: string;
@@ -1763,7 +2028,8 @@ export type AccountApiProfileUpdateBody = {
 type AccountApiJsonRequestOptions = AccountApiFetchOptions & {
   body?: Readonly<Record<string, unknown>>;
   idempotencyKey?: string;
-  method?: "GET" | "POST";
+  /** PUT for the one route that replaces a whole document, `admin/plans/{plan}`. */
+  method?: "GET" | "POST" | "PUT";
 };
 
 function isLocalOrigin(url: URL): boolean {
@@ -3305,18 +3571,164 @@ export async function fetchAccountApiEntitlements(
   return parseAccountApiPayload(accountApiEntitlementsSchema, payload, "me/entitlements", "GET");
 }
 
-/** How many active accounts sit on each stored tier. */
+export const SUBSCRIPTION_PLAN_FILTERS = ["free", "pro", "desk", "teams"] as const;
+
+/** The subscriptions list's filters, as the API takes them. Anything else is not sent. */
+export type AccountApiSubscriptionFilters = {
+  q?: string | undefined;
+  plan?: (typeof SUBSCRIPTION_PLAN_FILTERS)[number] | undefined;
+  status?: AdminUserStatusFilter | undefined;
+  source?: PlanSource | undefined;
+  past_due?: boolean | undefined;
+  trial_ending?: boolean | undefined;
+  over_allowance?: boolean | undefined;
+};
+
+/**
+ * Every account's plan, where it came from, billing, trial and this month's use, a page at
+ * a time; plus the active accounts by stored tier, as this route always answered.
+ */
 export async function fetchAccountApiAdminSubscriptions(
   accessToken: string,
-  options: AccountApiFetchOptions = {},
+  options: AccountApiFetchOptions & {
+    filters?: AccountApiSubscriptionFilters;
+    limit?: number;
+    offset?: number;
+  } = {},
 ): Promise<AccountApiAdminSubscriptions> {
-  const payload = await fetchAccountApiJson("admin/subscriptions", accessToken, options);
+  const { filters = {}, limit, offset, ...rest } = options;
+  const query: Record<string, string> = { ...(rest.query ?? {}) };
+  if (filters.q) query.q = filters.q.slice(0, 120);
+  if (filters.plan) query.plan = filters.plan;
+  if (filters.status) query.status = filters.status;
+  if (filters.source) query.source = filters.source;
+  if (filters.past_due) query.past_due = "1";
+  if (filters.trial_ending) query.trial_ending = "1";
+  if (filters.over_allowance) query.over_allowance = "1";
+  if (limit !== undefined) query.limit = String(limit);
+  if (offset !== undefined) query.offset = String(offset);
+  const payload = await fetchAccountApiJson("admin/subscriptions", accessToken, {
+    ...rest,
+    ...(Object.keys(query).length > 0 ? { query } : {}),
+  });
   return parseAccountApiPayload(
     accountApiAdminSubscriptionsSchema,
     payload,
     "admin/subscriptions",
     "GET",
   );
+}
+
+/** Every plan's values, the code's defaults beside them, and who each plan reaches. */
+export async function fetchAccountApiAdminPlans(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminPlans> {
+  const payload = await fetchAccountApiJson("admin/plans", accessToken, options);
+  return parseAccountApiPayload(accountApiAdminPlansSchema, payload, "admin/plans", "GET");
+}
+
+export const EDITABLE_PLANS = ["free", "pro", "desk", "teams", "trial"] as const;
+export type EditablePlan = (typeof EDITABLE_PLANS)[number];
+
+export type AccountApiPlanUpdateBody = {
+  expected_revision: number;
+  /** Every value that differs from the code's default; a key left out is the default. */
+  overrides: Readonly<Record<string, number | boolean | string | null>>;
+  reason?: string;
+};
+
+/** Replace one plan's changed values. The Owner's alone; a stale revision is refused. */
+export async function updateAccountApiAdminPlan(
+  accessToken: string,
+  plan: string,
+  body: AccountApiPlanUpdateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminPlanUpdate> {
+  const parsedPlan = z.enum(EDITABLE_PLANS).safeParse(plan);
+  if (!parsedPlan.success) throw new AccountApiUnavailableError();
+  const route = `admin/plans/${parsedPlan.data}`;
+  const payload = await fetchAccountApiJson(route, accessToken, {
+    ...options,
+    body,
+    method: "PUT",
+  });
+  return parseAccountApiPayload(accountApiAdminPlanUpdateSchema, payload, route, "PUT");
+}
+
+/** One account's editable profile fields and the version an edit is made against. */
+export async function fetchAccountApiAdminUserProfile(
+  accessToken: string,
+  userId: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminUserProfile> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/profile`;
+  const payload = await fetchAccountApiJson(route, accessToken, options);
+  return parseAccountApiPayload(accountApiAdminUserProfileSchema, payload, route, "GET");
+}
+
+export const ADMIN_PROFILE_FIELDS = [
+  "first_name",
+  "last_name",
+  "display_name",
+  "phone",
+  "country",
+  "company",
+] as const;
+export type AdminProfileField = (typeof ADMIN_PROFILE_FIELDS)[number];
+
+export type AccountApiAdminProfileUpdateBody = {
+  expected_profile_version: number;
+  reason?: string;
+} & Partial<Record<AdminProfileField, string>>;
+
+/** Change one account's names, phone, country or company, against the version read. */
+export async function updateAccountApiAdminUserProfile(
+  accessToken: string,
+  userId: string,
+  body: AccountApiAdminProfileUpdateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminUserProfileUpdate> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/profile/update`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiAdminUserProfileUpdateSchema, payload, route, "POST");
+}
+
+/** Start moving one account to a new address: a link goes there; nothing changes until it is used. */
+export async function requestAccountApiAdminUserEmailChange(
+  accessToken: string,
+  userId: string,
+  body: { email: string; reason?: string },
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminUserEmailChange> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/email`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiAdminUserEmailChangeSchema, payload, route, "POST");
+}
+
+/** Give one account back this month's metered allowances, with a reason. */
+export async function resetAccountApiAdminUserUsage(
+  accessToken: string,
+  userId: string,
+  body: { features: readonly string[]; reason: string },
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminUsageReset> {
+  const parsedUserId = z.guid().safeParse(userId.trim().toLowerCase());
+  if (!parsedUserId.success) throw new AccountApiUnavailableError();
+  const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/usage/reset`;
+  const payload = await postAccountApiJson(
+    route,
+    accessToken,
+    { features: [...body.features], reason: body.reason },
+    options,
+  );
+  return parseAccountApiPayload(accountApiAdminUsageResetSchema, payload, route, "POST");
 }
 
 /** What one account has actually spent, for answering a support question. */

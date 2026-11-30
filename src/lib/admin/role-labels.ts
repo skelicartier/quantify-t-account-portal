@@ -90,6 +90,7 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "audit:read": "Audit access",
   "audit:write": "Record audit events",
   "subscription:write": "Manage subscriptions",
+  "plans:write": "Edit plans",
   "users:set-active": "Activate or deactivate people",
   "sessions:revoke-any": "Revoke sessions",
   "notifications:write": "Publish notifications and email",

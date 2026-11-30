@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 
 import {
   decideAdminUserAccess,
+  requestAdminUserEmailChange,
+  resetAdminUserUsage,
   revokeAdminUserSession,
   updateAdminUserActivation,
   updateAdminUserEntitlement,
+  updateAdminUserProfile,
   updateAdminUserRole,
   updateAdminUserSubscription,
+  updateAdminUserTrial,
 } from "@/app/admin/users/[userId]/actions";
 import { AdminUserDetail } from "@/components/admin/admin-user-detail";
 import { getAdminUserDetailAccess } from "@/lib/admin/access";
@@ -32,6 +36,10 @@ export default async function AdminUserDetailPage({ params }: AdminUserDetailPag
       accessAction={decideAdminUserAccess}
       planAction={updateAdminUserSubscription}
       overrideAction={updateAdminUserEntitlement}
+      trialAction={updateAdminUserTrial}
+      resetAction={resetAdminUserUsage}
+      profileAction={updateAdminUserProfile}
+      emailAction={requestAdminUserEmailChange}
       now={requestNow()}
     />
   );

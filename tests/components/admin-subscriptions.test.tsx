@@ -2,12 +2,22 @@ import { render, screen, within } from "@testing-library/react";
 
 import { AdminSubscriptions } from "@/components/admin/admin-subscriptions";
 import type { AdminSubscriptionsAccess } from "@/lib/admin/access";
-import type { AccountApiMe } from "@/lib/admin/account-api";
+import type {
+  AccountApiAdminSubscriptions,
+  AccountApiMe,
+  AccountApiSubscriptionAccount,
+} from "@/lib/admin/account-api";
 import type { AssuranceState } from "@/lib/auth/assurance";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/subscriptions",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}));
+
 const OWNER_ID = "860aac31-73fb-4e10-8f3f-bfcf22a71c11";
-const HEAVY_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c55";
-const LIGHT_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d66";
+const PAID_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c55";
+const TRIAL_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d66";
 const NOW = Date.parse("2026-09-12T12:00:00Z");
 
 const me: AccountApiMe = {
@@ -36,79 +46,154 @@ const assurance: AssuranceState = {
   factorsReadable: true,
 };
 
-function account(
-  userId: string,
-  name: string,
-  plan: string,
-  aiChat: number,
-  options: { limit?: number; source?: string } = {},
-) {
-  const limit = options.limit ?? 300;
+function account(overrides: Partial<AccountApiSubscriptionAccount>): AccountApiSubscriptionAccount {
   return {
-    user: {
-      user_id: userId,
-      email: `${name.toLowerCase()}@example.test`,
-      first_name: name,
-      last_name: "Tester",
-      display_name: `${name} Tester`,
-      is_active: true,
-      subscription_tier: plan,
-      created_at: "2026-01-01T00:00:00Z",
-      last_login_at: "2026-09-12T09:00:00Z",
-      updated_at: "2026-09-12T09:00:00Z",
-    },
-    entitlements: {
-      ok: true as const,
-      correlation_id: "qt-entitlements",
-      user_id: userId,
-      profile_version: 4,
-      plan,
-      entitlement_version: 6,
-      generated_at: "2026-09-12T11:00:00Z",
-      ttl_seconds: 300,
-      features: {
-        ai_chat: {
-          period: "month" as const,
-          source: options.source ?? "plan",
-          limit,
-          used: aiChat,
-          reserved: 0,
-          remaining: Math.max(0, limit - aiChat),
-          period_key: "2026-09",
-          resets_at: "2026-10-01T00:00:00Z",
-        },
+    user_id: PAID_ID,
+    email: "priya@example.test",
+    name: "Priya Tester",
+    role: "user",
+    is_active: true,
+    access_status: "approved",
+    plan: "pro",
+    stored_tier: "pro",
+    stored_plan: "pro",
+    plan_source: "paid",
+    trial_ends_at: null,
+    trial_live: false,
+    trial_ending: false,
+    entitlement_version: 4,
+    billing: {
+      status: "active",
+      raw_status: "active",
+      plan: "pro",
+      interval: "monthly",
+      paying: true,
+      past_due: false,
+      renews_at: "2026-10-01T00:00:00Z",
+      ends_at: null,
+      last_payment: {
+        at: "2026-09-01T00:00:00Z",
+        amount: 149900,
+        currency: "INR",
+        status: "captured",
       },
     },
+    usage: {
+      ai_chat: {
+        used: 250,
+        reserved: 2,
+        limit: 300,
+        period_key: "2026-09",
+        resets_at: "2026-10-01T00:00:00Z",
+        standing: "near",
+        origin: "plan",
+      },
+      deep_research: {
+        used: 3,
+        reserved: 0,
+        limit: 10,
+        period_key: "2026-09",
+        resets_at: "2026-10-01T00:00:00Z",
+        standing: "healthy",
+        origin: "plan",
+      },
+    },
+    over_allowance: true,
+    ai_spend: { month_usd: 3.25, today_usd: 0.4, daily_budget_usd: 5 },
+    chat_model: "claude-haiku",
+    research_model: "claude-sonnet",
+    ai_daily_budget_usd: 5,
+    overrides: [],
+    ...overrides,
   };
 }
+
+const list: AccountApiAdminSubscriptions = {
+  ok: true,
+  correlation_id: "qt-subscriptions",
+  generated_at: "2026-09-12T11:00:00Z",
+  plans: { free: 900, pro: 64 },
+  total_accounts: 964,
+  accounts: [
+    account({}),
+    account({
+      user_id: TRIAL_ID,
+      email: "sam@example.test",
+      name: "Sam Trial",
+      plan: "desk",
+      stored_tier: "free",
+      stored_plan: "free",
+      plan_source: "trial",
+      trial_ends_at: "2026-09-15T00:00:00Z",
+      trial_live: true,
+      trial_ending: true,
+      billing: null,
+      over_allowance: false,
+      ai_spend: null,
+      overrides: [
+        {
+          feature_key: "deep_research",
+          value: 20,
+          source: "override",
+          reason: "pilot",
+          effective_from: null,
+          effective_to: "2026-12-01T00:00:00Z",
+          active: true,
+        },
+      ],
+    }),
+  ],
+  pagination: { limit: 50, offset: 0, total: 2, has_more: false },
+  summary: {
+    scanned: 964,
+    matched: 964,
+    by_plan: { free: 900, pro: 63, desk: 1, teams: 0 },
+    by_source: { paid: 60, staff: 3, trial: 1, free: 900 },
+    past_due: 2,
+    trial_ending: 1,
+    over_allowance: 5,
+  },
+  billing_recorded: true,
+  ai_spend_recorded: true,
+};
 
 const authorized: AdminSubscriptionsAccess = {
   status: "authorized",
   me,
   assurance,
-  subscriptions: {
-    ok: true,
-    correlation_id: "qt-subscriptions",
-    generated_at: "2026-09-12T11:59:00Z",
-    plans: { free: 900, professional: 320, pro: 64 },
-    total_accounts: 1284,
-  },
-  accounts: [account(HEAVY_ID, "Priya", "pro", 295), account(LIGHT_ID, "Leo", "professional", 12)],
-  scanLimit: 24,
+  subscriptions: list,
+  filters: {},
+  limit: 50,
+  offset: 0,
   changes: [
     {
       id: "evt-1",
-      subject_user_id: HEAVY_ID,
+      subject_user_id: PAID_ID,
       subject_email: "priya@example.test",
       actor_user_id: OWNER_ID,
       actor_email: "owner@example.test",
       session_id: null,
-      event_type: "account.subscription_changed",
+      event_type: "account.usage_reset",
       outcome: "success",
       source: "account-api",
-      request_id: "qt-req-1",
-      occurred_at: "2026-09-12T10:00:00Z",
-      created_at: "2026-09-12T10:00:00Z",
+      request_id: "qt-req",
+      occurred_at: "2026-09-11T00:00:00Z",
+      created_at: "2026-09-11T00:00:00Z",
+      summary: { actor_role: "owner" },
+    },
+    {
+      id: "evt-2",
+      subject_user_id: OWNER_ID,
+      subject_email: "owner@example.test",
+      actor_user_id: OWNER_ID,
+      actor_email: "owner@example.test",
+      session_id: null,
+      event_type: "plan.settings_changed",
+      outcome: "success",
+      source: "account-api",
+      request_id: "qt-req-2",
+      occurred_at: "2026-09-10T00:00:00Z",
+      created_at: "2026-09-10T00:00:00Z",
       summary: { actor_role: "owner" },
     },
   ],
@@ -117,78 +202,111 @@ const authorized: AdminSubscriptionsAccess = {
 };
 
 describe("AdminSubscriptions", () => {
-  it("counts every stored tier under the plan it resolves to", () => {
+  it("lists every account with its plan, where it came from, billing, trial and this month's use", () => {
     render(<AdminSubscriptions access={authorized} now={NOW} />);
 
-    const summary = screen.getByRole("list", { name: "Plan distribution" });
-    const stats = within(summary).getAllByRole("listitem");
-    expect(stats[0]).toHaveTextContent("Active accounts1,284");
-    expect(stats[1]).toHaveTextContent("Free90070%");
-    // "professional" is a legacy tier that resolves to Desk, so Desk is not zero.
-    expect(stats[3]).toHaveTextContent("Desk32025%");
-
-    const tiers = screen.getByRole("region", { name: "Accounts by stored tier" });
-    const legacyRow = within(tiers).getByRole("row", { name: /professional/iu });
-    expect(legacyRow).toHaveTextContent("Desk");
-    expect(legacyRow).toHaveTextContent("25%");
-  });
-
-  it("lists only the accounts near or over their own allowance, and says what it scanned", () => {
-    render(<AdminSubscriptions access={authorized} now={NOW} />);
-
-    const watch = screen.getByRole("region", { name: "Accounts near or over their allowance" });
-    expect(within(watch).getByRole("row", { name: /Priya Tester/iu })).toHaveTextContent(
-      "295 of 300",
+    const table = screen.getByRole("table", { name: "Accounts and their subscriptions" });
+    const paid = within(table).getByRole("row", { name: /Priya Tester/iu });
+    expect(paid).toHaveTextContent("Pro");
+    expect(paid).toHaveTextContent("Paid");
+    expect(paid).toHaveTextContent("252 of 300");
+    expect(paid).toHaveTextContent("3 of 10");
+    expect(paid).toHaveTextContent("$3.25 this month");
+    expect(paid).toHaveTextContent("$0.40 of $5.00 today");
+    expect(within(paid).getByRole("link", { name: "Open" })).toHaveAttribute(
+      "href",
+      `/admin/users/${PAID_ID}`,
     );
-    expect(within(watch).queryByRole("row", { name: /Leo Tester/iu })).not.toBeInTheDocument();
-    expect(screen.getByText(/compared against its own resolved allowance/iu)).toBeVisible();
-    expect(screen.getByText(/2 most recently updated accounts/iu)).toBeVisible();
+
+    const trial = within(table).getByRole("row", { name: /Sam Trial/iu });
+    expect(trial).toHaveTextContent("Desk");
+    expect(trial).toHaveTextContent("Trial · returns to Free");
+    expect(trial).toHaveTextContent("Within 7 days");
+    expect(trial).toHaveTextContent("No subscription");
+    expect(trial).toHaveTextContent("Not recorded");
+    expect(within(trial).getByRole("cell", { name: "1" })).toBeInTheDocument();
   });
 
-  it("never calls an account over when its own granted allowance covers the spend", () => {
-    /**
-     * Comparing a spend against the *published plan default* declared a comped account
-     * "Over allowance" while it sat well inside the limit it actually has — the single
-     * most misleading thing this page could say about a paying customer, and it said it
-     * on the screen an operator opens when deciding whether to intervene.
-     */
-    const comped = account(HEAVY_ID, "Priya", "pro", 295, { limit: 5000, source: "override" });
-    render(<AdminSubscriptions access={{ ...authorized, accounts: [comped] }} now={NOW} />);
-
-    // Nothing is near its allowance, so there is no watch row for this account anywhere.
-    expect(screen.queryByRole("row", { name: /Priya Tester/iu })).not.toBeInTheDocument();
-  });
-
-  it("says when the allowance a row is measured against was granted, not published", () => {
-    const granted = account(HEAVY_ID, "Priya", "pro", 990, { limit: 1000, source: "override" });
-    render(<AdminSubscriptions access={{ ...authorized, accounts: [granted] }} now={NOW} />);
-
-    const watch = screen.getByRole("region", { name: "Accounts near or over their allowance" });
-    const row = within(watch).getByRole("row", { name: /Priya Tester/iu });
-    expect(row).toHaveTextContent("990 of 1,000");
-    expect(row).toHaveTextContent("granted allowance");
-  });
-
-  it("reads plan and override changes back out of the audit trail", () => {
+  it("counts plans in force and the accounts that need a look", () => {
     render(<AdminSubscriptions access={authorized} now={NOW} />);
 
-    const changes = screen.getByRole("table", { name: "Recent plan and override changes" });
-    const change = within(changes).getByRole("row", { name: /Plan changed/iu });
-    expect(change).toHaveTextContent("priya@example.test");
-    expect(change).toHaveTextContent("owner@example.test");
+    const stats = screen.getByRole("list", { name: "Subscriptions" });
+    expect(stats).toHaveTextContent("964");
+    expect(stats).toHaveTextContent("2 past due · 1 trials ending · 5 over 80%");
   });
 
-  it("explains a missing panel instead of hiding the page", () => {
+  it("offers search, the plan, source and status filters and the three attention filters", () => {
+    render(<AdminSubscriptions access={authorized} now={NOW} />);
+
+    const search = screen.getByRole("search");
+    expect(within(search).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
+    expect(within(search).getByRole("combobox", { name: "Plan" })).toBeInTheDocument();
+    expect(within(search).getByRole("combobox", { name: "Plan from" })).toBeInTheDocument();
+    expect(within(search).getByRole("combobox", { name: "Status" })).toBeInTheDocument();
+    expect(within(search).getByRole("checkbox", { name: "Past due" })).not.toBeChecked();
+    expect(
+      within(search).getByRole("checkbox", { name: "Trial ends within 7 days" }),
+    ).toBeInTheDocument();
+    expect(
+      within(search).getByRole("checkbox", { name: "Over 80% of an allowance" }),
+    ).toBeInTheDocument();
+  });
+
+  it("pages with the filters kept", () => {
     render(
       <AdminSubscriptions
-        access={{ ...authorized, subscriptions: null, degraded: ["distribution", "usage"] }}
+        access={{
+          ...authorized,
+          filters: { plan: "pro", past_due: true },
+          subscriptions: {
+            ...list,
+            pagination: { limit: 50, offset: 0, total: 120, has_more: true },
+          },
+        }}
         now={NOW}
       />,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent("the plan distribution");
-    expect(screen.getByRole("status")).toHaveTextContent("usage counters for some accounts");
-    expect(screen.getByText("The plan distribution could not be read.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
+      "href",
+      "/admin/subscriptions?offset=50&limit=50&plan=pro&past_due=1",
+    );
+  });
+
+  it("reads plan, override, reset and plan edits back out of the audit trail", () => {
+    render(<AdminSubscriptions access={authorized} now={NOW} />);
+
+    const changes = screen.getByRole("table", { name: "Recent plan and allowance changes" });
+    expect(within(changes).getByRole("row", { name: /Usage reset/iu })).toHaveTextContent(
+      "priya@example.test",
+    );
+    expect(within(changes).getByRole("row", { name: /Plan settings changed/iu })).toHaveTextContent(
+      "Every account on the plan",
+    );
+  });
+
+  it("explains a list that could not be read and keeps the change log", () => {
+    render(
+      <AdminSubscriptions
+        access={{ ...authorized, subscriptions: null, degraded: ["accounts"] }}
+        now={NOW}
+      />,
+    );
+
+    expect(screen.getAllByRole("status")[0]).toHaveTextContent("the account list");
+    expect(screen.getByText("The account list could not be read.")).toBeVisible();
+    expect(screen.getByRole("table", { name: "Recent plan and allowance changes" })).toBeVisible();
+  });
+
+  it("says when the list stopped short of every account", () => {
+    render(
+      <AdminSubscriptions
+        access={{ ...authorized, subscriptions: { ...list, truncated: true, scan_limit: 5000 } }}
+        now={NOW}
+      />,
+    );
+
+    expect(screen.getByText(/More than 5,000 accounts match/u)).toBeVisible();
   });
 
   it("tells an operator without audit access why the change log is absent", () => {
@@ -210,6 +328,8 @@ describe("AdminSubscriptions", () => {
     expect(
       screen.getByRole("heading", { name: /not authorized for administration/iu }),
     ).toBeVisible();
-    expect(screen.queryByRole("list", { name: "Plan distribution" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("table", { name: "Accounts and their subscriptions" }),
+    ).not.toBeInTheDocument();
   });
 });

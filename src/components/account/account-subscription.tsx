@@ -26,10 +26,10 @@ import {
   isQuotaFeature,
   planDescription,
   planLabel,
-  planDefault,
   QUOTA_FEATURES,
   type FeatureKey,
 } from "@/lib/admin/plan-catalogue";
+import { formatUsd } from "@/lib/admin/plans";
 import { subscriptionEventLabel } from "@/lib/admin/subscription";
 import type { AccountSubscriptionView } from "@/lib/dal/subscription";
 import { formatNumber } from "@/lib/format";
@@ -67,19 +67,26 @@ function spentOf(entry: AccountApiEntitlementFeature | undefined): number {
   return (entry?.used ?? 0) + (entry?.reserved ?? 0);
 }
 
-type PlanDefault = ReturnType<typeof planDefault>;
+/** What the plan in force gives on its own, as the service said it. `undefined` when a
+ *  service before the plans work did not say, and then no comparison is made. */
+type Included = number | boolean | string | null | undefined;
 
-/** Whether this account holds exactly what the published plan says, so the row can stay quiet. */
-function matchesPlanDefault(entry: AccountApiEntitlementFeature, included: PlanDefault): boolean {
-  if (included.kind === "boolean") return Boolean(entry.enabled) === included.enabled;
-  return (entry.limit ?? null) === included.limit;
+/** Whether this account holds exactly what its plan gives, so the row can stay quiet. */
+function matchesPlanDefault(
+  feature: FeatureKey,
+  entry: AccountApiEntitlementFeature,
+  included: Included,
+): boolean {
+  if (included === undefined) return true;
+  if (isBooleanFeature(feature)) return Boolean(entry.enabled) === (included === true);
+  return (entry.limit ?? null) === included;
 }
 
 /** The plan's own figure, in words, for the one case where it differs from the account's. */
-function describeIncluded(feature: FeatureKey, included: PlanDefault): string {
-  if (included.kind === "boolean") return included.enabled ? "it" : "nothing here";
+function describeIncluded(feature: FeatureKey, included: Included): string {
+  if (isBooleanFeature(feature)) return included === true ? "it" : "nothing here";
   const unit = featureUnit(feature);
-  return `${formatAllowance(included.limit)}${unit ? ` ${unit}` : ""}`;
+  return `${formatAllowance(typeof included === "number" ? included : null)}${unit ? ` ${unit}` : ""}`;
 }
 
 function AllowanceText({
@@ -127,6 +134,7 @@ export function AccountSubscription({
   const revertsTo = entitlements.stored_plan ? canonicalPlan(entitlements.stored_plan) : null;
   const onTrial = Boolean(entitlements.trial_ends_at);
   const features = entitlements.features;
+  const includedByPlan = entitlements.plan_defaults ?? {};
 
   return (
     <>
@@ -150,9 +158,19 @@ export function AccountSubscription({
           <Card
             important
             eyebrow={onTrial ? "Current plan · trial" : "Current plan"}
-            title={onTrial ? `${planLabel(plan)} plan (trial)` : `${planLabel(plan)} plan`}
+            title={
+              entitlements.all_access
+                ? "Owner: all access"
+                : onTrial
+                  ? `${planLabel(plan)} plan (trial)`
+                  : `${planLabel(plan)} plan`
+            }
             titleId="account-subscription-plan"
-            description={planDescription(plan)}
+            description={
+              entitlements.all_access
+                ? "As the Owner, this account has every feature with no limit, whatever plan it stores."
+                : planDescription(plan)
+            }
           >
             <KeyValue columns={2}>
               <KeyValueRow label="Plan">
@@ -169,6 +187,11 @@ export function AccountSubscription({
               {entitlements.research_model && (
                 <KeyValueRow label="Research model">
                   {modelLabel(entitlements.research_model)}
+                </KeyValueRow>
+              )}
+              {entitlements.ai_daily_budget_usd !== undefined && (
+                <KeyValueRow label="AI spend a day">
+                  {`Up to ${formatUsd(entitlements.ai_daily_budget_usd)}`}
                 </KeyValueRow>
               )}
               {/* `entitlement_version` is a synchronisation counter. It answers a question
@@ -221,12 +244,12 @@ export function AccountSubscription({
           >
             {FEATURE_KEYS.map((feature) => {
               const entry = features[feature];
-              const included = planDefault(plan, feature);
+              const included: Included = includedByPlan[feature];
               const spent = spentOf(entry);
               const limit = entry?.limit ?? null;
               const standing = allowanceStanding(spent, limit);
               const granted = entry !== undefined && entry.source !== "plan";
-              const differs = entry !== undefined && !matchesPlanDefault(entry, included);
+              const differs = entry !== undefined && !matchesPlanDefault(feature, entry, included);
               return (
                 <tr key={feature}>
                   <td>
@@ -256,7 +279,9 @@ export function AccountSubscription({
                           </span>
                         ) : entry.reason === "trial" ? (
                           <span className="data-table__secondary">
-                            {`Trial allowance · ${planLabel(plan)} includes ${describeIncluded(feature, included)} once you subscribe`}
+                            {included === undefined
+                              ? "Trial allowance"
+                              : `Trial allowance · ${planLabel(plan)} includes ${describeIncluded(feature, included)} once you subscribe`}
                           </span>
                         ) : null}
                       </>
