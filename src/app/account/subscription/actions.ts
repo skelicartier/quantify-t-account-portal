@@ -9,15 +9,21 @@ import {
   checkoutRequestSchema,
   checkoutResponseSchema,
   confirmationOf,
+  couponCheckRequestSchema,
+  couponRateLimitMessage,
+  couponRefusalMessage,
+  normaliseCouponCode,
   type CancelRenewalState,
   type CheckoutStart,
   type Confirmation,
+  type CouponCheck,
   type PaidPlan,
   type BillingInterval,
 } from "@/lib/account/billing";
 import {
   AccountApiRequestError,
   cancelAccountApiSubscription,
+  checkAccountApiCoupon,
   confirmAccountApiCheckout,
   startAccountApiCheckout,
 } from "@/lib/admin/account-api";
@@ -65,15 +71,103 @@ function describe(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/** The service refused a discount code: `details.refusal` says why. */
+function isCouponRefusal(error: unknown): error is AccountApiRequestError {
+  return error instanceof AccountApiRequestError && error.code === "coupon_refused";
+}
+
+/** The account has used up its hour of code checks; a refused code at checkout counts too. */
+function isCouponCheckLimit(error: unknown): error is AccountApiRequestError {
+  return (
+    error instanceof AccountApiRequestError &&
+    error.status === 429 &&
+    error.details.reason === "coupon_checks"
+  );
+}
+
+/**
+ * The page's choice with any discount code upper-cased, as the service stores codes. Nothing
+ * else is changed: the strict schema then refuses whatever the page should not have sent.
+ */
+function withNormalisedCode(input: unknown, field: "code" | "coupon"): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const record = input as Record<string, unknown>;
+  if (!(field in record)) return input;
+  return { ...record, [field]: normaliseCouponCode(record[field]) };
+}
+
+/**
+ * What a discount code takes off each plan for sale, for the cards to show before paying.
+ *
+ * Only the code and the currency go to the service, with the session's own token: there is
+ * no account in the request to name. A refusal is said in the console's words from
+ * `details.refusal`, and the hourly limit on checks says how long is left.
+ */
+export async function checkCoupon(input: unknown): Promise<CouponCheck> {
+  const normalised = withNormalisedCode(input, "code");
+  const parsed = couponCheckRequestSchema.safeParse(normalised);
+  if (!parsed.success) {
+    const typed = (normalised as { code?: unknown } | null)?.code;
+    return {
+      status: "refused",
+      message: typed === "" ? "Enter a discount code." : "This code is not valid.",
+    };
+  }
+  try {
+    const token = await sessionToken();
+    if (!token) return { status: "error", message: "Sign in again to use a discount code." };
+    const answer = await checkAccountApiCoupon(token, parsed.data, {
+      idempotencyKey: `portal-${randomUUID()}`,
+    });
+    return {
+      status: "applied",
+      code: answer.coupon.code,
+      terms: {
+        kind: answer.coupon.kind,
+        percentOff: answer.coupon.percent_off,
+        amountOff: answer.coupon.amount_off,
+        currency: answer.coupon.currency,
+        duration: answer.coupon.duration,
+        cycles: answer.coupon.cycles,
+        plans: answer.coupon.plans,
+        intervals: answer.coupon.intervals,
+      },
+      quotes: answer.quotes.map((quote) => ({
+        plan: quote.plan,
+        interval: quote.interval,
+        currency: quote.currency,
+        amount: quote.amount,
+        discount: quote.discount,
+        discountedAmount: quote.discounted_amount,
+        cycles: quote.cycles,
+      })),
+    };
+  } catch (error) {
+    if (isCouponRefusal(error)) {
+      return { status: "refused", message: couponRefusalMessage(error.details) };
+    }
+    if (isCouponCheckLimit(error)) {
+      return { status: "error", message: couponRateLimitMessage(error.details) };
+    }
+    return {
+      status: "error",
+      message: describe(error, "The code could not be checked. Try again."),
+    };
+  }
+}
+
 export async function startCheckout(input: unknown): Promise<CheckoutStart> {
-  const parsed = checkoutRequestSchema.safeParse(input);
+  const parsed = checkoutRequestSchema.safeParse(withNormalisedCode(input, "coupon"));
   if (!parsed.success) return { status: "error", message: "Choose a plan to subscribe to." };
+  const { plan, interval, currency, coupon } = parsed.data;
   try {
     const token = await sessionToken();
     if (!token) return { status: "error", message: "Sign in again to subscribe." };
-    const checkout = await startAccountApiCheckout(token, parsed.data, {
-      idempotencyKey: `portal-${randomUUID()}`,
-    });
+    const checkout = await startAccountApiCheckout(
+      token,
+      { plan, interval, currency, ...(coupon ? { coupon } : {}) },
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
     return {
       status: "ready",
       checkout: {
@@ -89,9 +183,25 @@ export async function startCheckout(input: unknown): Promise<CheckoutStart> {
         startsAt: checkout.starts_at,
         replacesCurrent: checkout.replaces_current,
         testMode: checkout.mode === "test",
+        coupon: checkout.coupon
+          ? {
+              code: checkout.coupon.code,
+              discount: checkout.coupon.discount,
+              discountedAmount: checkout.coupon.discounted_amount,
+              cycles: checkout.coupon.cycles,
+            }
+          : null,
       },
     };
   } catch (error) {
+    // The code went stale between being checked and being paid with (it expired, or its last
+    // use went): nothing was started, and the page drops the code and says why.
+    if (isCouponRefusal(error)) {
+      return { status: "coupon_refused", message: couponRefusalMessage(error.details) };
+    }
+    if (isCouponCheckLimit(error)) {
+      return { status: "error", message: couponRateLimitMessage(error.details) };
+    }
     if (
       error instanceof AccountApiRequestError &&
       error.code === "billing_conflict" &&

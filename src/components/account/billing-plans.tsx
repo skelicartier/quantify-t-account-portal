@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { BillingCoupon } from "@/components/account/billing-coupon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -15,10 +16,14 @@ import {
   CONFIRM_TIMEOUT_MS,
   PAID_PLANS,
   PAYMENT_BEING_CONFIRMED,
+  couponQuoteLine,
+  couponTermsLine,
   findOffer,
+  findQuote,
   formatMoney,
   intervalLabel,
   intervalWord,
+  normaliseCouponCode,
   offeredCurrencies,
   offeredIntervals,
   planAction,
@@ -26,6 +31,8 @@ import {
   type BillingInterval,
   type CheckoutStart,
   type Confirmation,
+  type CouponCheck,
+  type CouponTerms,
   type PaidPlan,
 } from "@/lib/account/billing";
 import {
@@ -54,8 +61,12 @@ type BillingPlansProps = {
     plan: PaidPlan;
     interval: BillingInterval;
     currency: BillingCurrency;
+    coupon?: string;
   }) => Promise<CheckoutStart>;
   confirmCheckout: (input: RazorpayHandlerResponse) => Promise<Confirmation>;
+  /** Checks a discount code with the service. Without it the page offers no code field. */
+  checkCoupon?:
+    ((input: { code: string; currency: BillingCurrency }) => Promise<CouponCheck>) | undefined;
   /** Replaced in tests; the page uses Razorpay's own script. */
   loadCheckout?: () => Promise<RazorpayConstructor>;
   /** Replaced in tests: where this document was loaded, and loading it again. */
@@ -73,6 +84,31 @@ type Phase =
   | { kind: "confirmed"; plan: PaidPlan; scheduled: boolean }
   | { kind: "slow" }
   | { kind: "error"; message: string };
+
+/**
+ * A discount code the service accepted, and its answer for each currency asked about. One
+ * check prices every plan in a currency; switching currency asks once more, and only once.
+ */
+type AppliedCoupon = {
+  code: string;
+  terms: CouponTerms;
+  results: Partial<Record<BillingCurrency, CouponCheck>>;
+};
+
+/** Why an applied code changes no price on this card, or null when it does or cannot say. */
+function couponMissNote(
+  coupon: Extract<CouponCheck, { status: "applied" }>,
+  plan: PaidPlan,
+  interval: BillingInterval,
+): string | null {
+  if (!coupon.terms.plans.includes(plan)) {
+    return `${coupon.code} is not for the ${planLabel(plan)} plan.`;
+  }
+  if (!coupon.terms.intervals.includes(interval)) {
+    return `${coupon.code} is not for ${interval} billing.`;
+  }
+  return null;
+}
 
 /** The allowances a plan card lists: what differs most between Pro and Desk. */
 const CARD_FEATURES: readonly FeatureKey[] = [
@@ -127,6 +163,7 @@ export function BillingPlans({
   billing,
   startCheckout,
   confirmCheckout,
+  checkCoupon,
   loadCheckout = loadRazorpayCheckout,
   documentPath = documentLoadPath,
   reloadDocument = reloadThisDocument,
@@ -147,6 +184,9 @@ export function BillingPlans({
       : (currencies[0] ?? "INR"),
   );
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponPending, setCouponPending] = useState(false);
   const alive = useRef(true);
   const purchasable = offers.some((offer) => offer.available);
 
@@ -177,6 +217,49 @@ export function BillingPlans({
       paying.standing === "past_due" ||
       paying.standing === "cancelling");
   const renewal = paying?.paid_through ?? paying?.current_end ?? null;
+  const couponResult = coupon ? coupon.results[currency] : undefined;
+  const couponApplied = couponResult?.status === "applied" ? couponResult : null;
+
+  /** Ask the service what a typed code takes off in this currency; it replaces any code in use. */
+  async function applyCoupon(typed: string) {
+    if (!checkCoupon) return;
+    const code = normaliseCouponCode(typed);
+    if (!code) {
+      setCouponError("Enter a discount code.");
+      return;
+    }
+    setCouponPending(true);
+    const result = await checkCoupon({ code, currency });
+    if (!alive.current) return;
+    setCouponPending(false);
+    if (result.status === "applied") {
+      setCoupon({ code: result.code, terms: result.terms, results: { [currency]: result } });
+      setCouponError(null);
+    } else {
+      setCoupon(null);
+      setCouponError(result.message);
+    }
+  }
+
+  /** A code in use is asked about again for a currency it has not been priced in yet. */
+  async function priceCouponIn(next: BillingCurrency) {
+    if (!checkCoupon || !coupon || coupon.results[next]) return;
+    const code = coupon.code;
+    setCouponPending(true);
+    const result = await checkCoupon({ code, currency: next });
+    if (!alive.current) return;
+    setCouponPending(false);
+    setCoupon((current) =>
+      current?.code === code
+        ? { ...current, results: { ...current.results, [next]: result } }
+        : current,
+    );
+  }
+
+  function removeCoupon() {
+    setCoupon(null);
+    setCouponError(null);
+  }
 
   async function confirm(plan: PaidPlan, response: RazorpayHandlerResponse) {
     setPhase({ kind: "confirming", plan });
@@ -198,8 +281,17 @@ export function BillingPlans({
 
   async function subscribe(plan: PaidPlan) {
     setPhase({ kind: "opening", plan });
+    // The code goes with a plan whose card showed its price with it, and with no other.
+    const quote = couponApplied
+      ? findQuote(couponApplied.quotes, plan, interval, currency)
+      : undefined;
     const [started, Razorpay] = await Promise.all([
-      startCheckout({ plan, interval, currency }),
+      startCheckout({
+        plan,
+        interval,
+        currency,
+        ...(couponApplied && quote ? { coupon: couponApplied.code } : {}),
+      }),
       loadCheckout().catch(() => null),
     ]);
     if (!alive.current) return;
@@ -207,7 +299,13 @@ export function BillingPlans({
       setPhase({ kind: "slow" });
       return;
     }
-    if (started.status === "error" || started.status === "coupon_refused") {
+    if (started.status === "coupon_refused") {
+      // Nothing was started. The code is dropped so the cards show the price that applies.
+      removeCoupon();
+      setPhase({ kind: "error", message: started.message });
+      return;
+    }
+    if (started.status === "error") {
       setPhase({ kind: "error", message: started.message });
       return;
     }
@@ -264,7 +362,10 @@ export function BillingPlans({
                   key={option}
                   type="button"
                   aria-pressed={currency === option}
-                  onClick={() => setCurrency(option)}
+                  onClick={() => {
+                    setCurrency(option);
+                    void priceCouponIn(option);
+                  }}
                   disabled={locked}
                 >
                   {option}
@@ -280,6 +381,17 @@ export function BillingPlans({
         {PAID_PLANS.map((plan) => {
           const offer = findOffer(offers, plan, interval, currency);
           const action = planAction(plan, interval, currency, billing);
+          // A code prices only a card that can be bought from here: not the current plan,
+          // and not one already set to start at renewal.
+          const buyable = Boolean(offer?.available && action && !action.disabled);
+          const quote =
+            couponApplied && buyable
+              ? findQuote(couponApplied.quotes, plan, interval, currency)
+              : undefined;
+          const missed =
+            couponApplied && buyable && !quote
+              ? couponMissNote(couponApplied, plan, interval)
+              : null;
           const titleId = `billing-plan-${plan}`;
           return (
             <Card
@@ -303,7 +415,15 @@ export function BillingPlans({
               }
             >
               <p className="billing-plans__price">
-                {offer?.available && offer.amount !== null ? (
+                {offer?.available && offer.amount !== null && quote && couponApplied ? (
+                  <>
+                    <span className="num">
+                      {formatMoney(quote.discountedAmount, quote.currency)}
+                    </span>{" "}
+                    <span className="quiet">a {intervalWord(interval)}</span>{" "}
+                    <s className="quiet num">{formatMoney(quote.amount, quote.currency)}</s>
+                  </>
+                ) : offer?.available && offer.amount !== null ? (
                   <>
                     <span className="num">{formatMoney(offer.amount, offer.currency)}</span>{" "}
                     <span className="quiet">a {intervalWord(interval)}</span>
@@ -312,6 +432,10 @@ export function BillingPlans({
                   <span className="quiet">Price unavailable</span>
                 )}
               </p>
+              {quote && couponApplied && (
+                <p className="quiet">{couponQuoteLine(couponApplied.code, quote)}</p>
+              )}
+              {missed && <p className="quiet">{missed}</p>}
               <KeyValue>
                 {CARD_FEATURES.map((feature) => (
                   <KeyValueRow key={feature} label={featureLabel(feature)}>
@@ -323,6 +447,18 @@ export function BillingPlans({
           );
         })}
       </div>
+
+      {checkCoupon && purchasable && (
+        <BillingCoupon
+          applied={coupon ? { code: coupon.code, terms: couponTermsLine(coupon.terms) } : null}
+          note={couponResult && couponResult.status !== "applied" ? couponResult.message : null}
+          error={couponError}
+          pending={couponPending}
+          disabled={locked}
+          onApply={(code) => void applyCoupon(code)}
+          onRemove={removeCoupon}
+        />
+      )}
 
       {phase.kind === "confirming" && (
         <div className="billing-confirming" role="status" aria-live="polite">

@@ -34,6 +34,7 @@ type AccountBillingProps = {
   invoices: InvoicesView;
   startCheckout: Parameters<typeof BillingPlans>[0]["startCheckout"];
   confirmCheckout: (input: RazorpayHandlerResponse) => Promise<Confirmation>;
+  checkCoupon?: Parameters<typeof BillingPlans>[0]["checkCoupon"];
   cancelAction: (state: CancelRenewalState, formData: FormData) => Promise<CancelRenewalState>;
   now?: number | undefined;
 };
@@ -79,6 +80,11 @@ function SubscriptionSummary({ billing }: { billing: AccountApiBillingState }) {
         <span className="data-table__secondary">
           {priceLine(subscription.amount, subscription.currency, subscription.interval)}
         </span>
+        {subscription.coupon_code && (
+          <span className="data-table__secondary">
+            With discount code <code className="mono">{subscription.coupon_code}</code>
+          </span>
+        )}
       </KeyValueRow>
       <KeyValueRow label="Next charge">
         {subscription.next_charge_at ? (
@@ -145,6 +151,7 @@ export function AccountBilling({
   invoices,
   startCheckout,
   confirmCheckout,
+  checkCoupon,
   cancelAction,
   now,
 }: AccountBillingProps) {
@@ -195,6 +202,7 @@ export function AccountBilling({
             billing={state}
             startCheckout={startCheckout}
             confirmCheckout={confirmCheckout}
+            checkCoupon={checkCoupon}
           />
         </Section>
       )}

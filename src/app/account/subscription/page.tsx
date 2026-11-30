@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
-import { cancelRenewal, confirmCheckout, startCheckout } from "@/app/account/subscription/actions";
+import {
+  cancelRenewal,
+  checkCoupon,
+  confirmCheckout,
+  startCheckout,
+} from "@/app/account/subscription/actions";
 import { AccessHoldPage } from "@/components/account/access-banner";
 import { AccountBilling } from "@/components/account/account-billing";
 import { AccountSubscription } from "@/components/account/account-subscription";
@@ -47,6 +52,7 @@ export default async function AccountSubscriptionPage() {
           invoices={invoices}
           startCheckout={startCheckout}
           confirmCheckout={confirmCheckout}
+          checkCoupon={checkCoupon}
           cancelAction={cancelRenewal}
           now={now}
         />
