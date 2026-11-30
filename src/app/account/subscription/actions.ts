@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import {
   CANCEL_RENEWAL_CONFIRMATION,
+  PAYMENT_BEING_CONFIRMED,
   checkoutRequestSchema,
   checkoutResponseSchema,
   confirmationOf,
@@ -53,6 +54,7 @@ function describe(error: unknown, fallback: string): string {
     if (reason === "checkout_in_progress") {
       return "A checkout is already being prepared. Wait a moment and try again.";
     }
+    if (reason === "payment_being_confirmed") return PAYMENT_BEING_CONFIRMED;
     if (reason === "no_subscription") return "There is no subscription to cancel.";
   }
   if (error.code === "signature_invalid") {
@@ -90,6 +92,15 @@ export async function startCheckout(input: unknown): Promise<CheckoutStart> {
       },
     };
   } catch (error) {
+    if (
+      error instanceof AccountApiRequestError &&
+      error.code === "billing_conflict" &&
+      error.details.reason === "payment_being_confirmed"
+    ) {
+      // An open checkout is paid or authorised at Razorpay: the page offers nothing more
+      // until that payment is confirmed here.
+      return { status: "awaiting_confirmation", message: PAYMENT_BEING_CONFIRMED };
+    }
     return {
       status: "error",
       message: describe(error, "Checkout could not be started. Try again."),

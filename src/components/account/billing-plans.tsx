@@ -14,6 +14,7 @@ import {
   CONFIRM_POLL_MS,
   CONFIRM_TIMEOUT_MS,
   PAID_PLANS,
+  PAYMENT_BEING_CONFIRMED,
   findOffer,
   formatMoney,
   intervalLabel,
@@ -152,6 +153,9 @@ export function BillingPlans({
   }, [purchasable, loadCheckout]);
 
   const busy = phase.kind === "opening" || phase.kind === "paying" || phase.kind === "confirming";
+  // A payment Razorpay may already have taken and this service has not yet confirmed: nothing
+  // is offered until the page is loaded again, so a customer cannot pay twice for one plan.
+  const locked = busy || phase.kind === "slow";
   const paying = billing.subscription;
   const changing =
     paying &&
@@ -185,6 +189,10 @@ export function BillingPlans({
       loadCheckout().catch(() => null),
     ]);
     if (!alive.current) return;
+    if (started.status === "awaiting_confirmation") {
+      setPhase({ kind: "slow" });
+      return;
+    }
     if (started.status === "error") {
       setPhase({ kind: "error", message: started.message });
       return;
@@ -228,7 +236,7 @@ export function BillingPlans({
                   type="button"
                   aria-pressed={interval === option}
                   onClick={() => setBillingInterval(option)}
-                  disabled={busy}
+                  disabled={locked}
                 >
                   {intervalLabel(option)}
                 </button>
@@ -243,7 +251,7 @@ export function BillingPlans({
                   type="button"
                   aria-pressed={currency === option}
                   onClick={() => setCurrency(option)}
-                  disabled={busy}
+                  disabled={locked}
                 >
                   {option}
                 </button>
@@ -271,7 +279,7 @@ export function BillingPlans({
                   <Button
                     variant={action.disabled ? "default" : "primary"}
                     onClick={() => void subscribe(plan)}
-                    disabled={action.disabled || busy || !offer?.available}
+                    disabled={action.disabled || locked || !offer?.available}
                     busy={phase.kind === "opening" && phase.plan === plan}
                     aria-describedby={titleId}
                   >
@@ -321,8 +329,7 @@ export function BillingPlans({
       )}
       {phase.kind === "slow" && (
         <Callout role="status" tone="attention" compact>
-          Razorpay has not confirmed the payment yet. If you were charged, your plan changes as soon
-          as it does, and this page shows it when you come back.
+          {PAYMENT_BEING_CONFIRMED}
         </Callout>
       )}
       {phase.kind === "error" && (

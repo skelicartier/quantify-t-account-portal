@@ -71,8 +71,18 @@ export type CheckoutOptions = {
   testMode: boolean;
 };
 
+/**
+ * What a customer is told while a payment Razorpay may already have taken is not yet
+ * confirmed here: after Checkout's confirmation runs out of time, and when the service refuses
+ * a new checkout because an open one is paid or authorised. The page offers no plan meanwhile.
+ */
+export const PAYMENT_BEING_CONFIRMED =
+  "Your payment is still being confirmed. Refresh in a few minutes, or contact support.";
+
 export type CheckoutStart =
-  { status: "ready"; checkout: CheckoutOptions } | { status: "error"; message: string };
+  | { status: "ready"; checkout: CheckoutOptions }
+  | { status: "error"; message: string }
+  | { status: "awaiting_confirmation"; message: string };
 
 export type Confirmation =
   | { status: "confirmed"; scheduled: boolean }

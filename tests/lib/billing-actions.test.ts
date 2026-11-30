@@ -123,6 +123,28 @@ it("says why the service refused, in the customer's words", async () => {
   );
 });
 
+it("holds the page while an earlier checkout is paid at Razorpay and not yet confirmed here", async () => {
+  // The service asked Razorpay about the checkout still open and was told it is paid or
+  // authorised: a new one would be a second charge.
+  mocks.startAccountApiCheckout.mockRejectedValue(
+    refusal("billing_conflict", 409, { reason: "payment_being_confirmed" }),
+  );
+  expect(await startCheckout({ plan: "pro", interval: "yearly", currency: "INR" })).toEqual({
+    status: "awaiting_confirmation",
+    message: "Your payment is still being confirmed. Refresh in a few minutes, or contact support.",
+  });
+});
+
+it("says to wait when the service limits how many checkouts an account opens", async () => {
+  mocks.startAccountApiCheckout.mockRejectedValue(
+    refusal("rate_limited", 429, { reason: "too_many_checkouts" }),
+  );
+  expect(await startCheckout({ plan: "pro", interval: "monthly", currency: "INR" })).toEqual({
+    status: "error",
+    message: "Too many attempts. Wait a moment and try again.",
+  });
+});
+
 it("never calls a payment confirmed because the browser said so", async () => {
   // Checkout reported success; the service, having asked Razorpay, says it is not paid yet.
   mocks.confirmAccountApiCheckout.mockResolvedValue(

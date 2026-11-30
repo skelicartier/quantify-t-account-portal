@@ -237,10 +237,71 @@ it("never says a payment went through while the service keeps waiting", async ()
   await waitFor(() => expect(razorpay.opened).toHaveLength(1));
   act(() => (razorpay.opened[0]!.handler as (r: unknown) => void)({}));
   expect(
-    await screen.findByText(/Razorpay has not confirmed the payment yet/u),
+    await screen.findByText(
+      "Your payment is still being confirmed. Refresh in a few minutes, or contact support.",
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Payment confirmed/u)).toBeNull();
   expect(refresh).not.toHaveBeenCalled();
+  // A payment Razorpay may have taken is not offered again: every plan and toggle stays off.
+  for (const name of ["Subscribe to Pro", "Subscribe to Desk", "Monthly", "Yearly"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+});
+
+it("holds the plans when the service says an earlier checkout is paid and being confirmed", async () => {
+  const user = userEvent.setup();
+  const razorpay = fakeRazorpay();
+  render(
+    <BillingPlans
+      offers={OFFERS}
+      billing={billingState()}
+      startCheckout={vi.fn(async (): Promise<CheckoutStart> => ({
+        status: "awaiting_confirmation",
+        message:
+          "Your payment is still being confirmed. Refresh in a few minutes, or contact support.",
+      }))}
+      confirmCheckout={vi.fn()}
+      loadCheckout={razorpay.load}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  expect(
+    await screen.findByText(
+      "Your payment is still being confirmed. Refresh in a few minutes, or contact support.",
+    ),
+  ).toBeInTheDocument();
+  expect(razorpay.opened).toHaveLength(0);
+  for (const name of ["Subscribe to Pro", "Subscribe to Desk", "Monthly", "Yearly"]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+});
+
+it("never says No subscription for a checkout awaiting its payment, and lets it be tried again", () => {
+  renderBilling(
+    billingState({
+      standing: "awaiting_payment",
+      subscription: subscription({
+        status: "created",
+        standing: "awaiting_payment",
+        current_start: null,
+        current_end: null,
+        paid_through: null,
+        next_charge_at: null,
+      }),
+    }),
+  );
+  expect(screen.queryByText("No subscription.")).toBeNull();
+  const card = screen.getByRole("article", { name: "Pro through Razorpay" });
+  expect(within(card).getByText("Awaiting payment")).toBeInTheDocument();
+  expect(within(card).getByText("Not yet paid")).toBeInTheDocument();
+  // The service asks Razorpay about the open checkout before it closes it, so pressing again
+  // is safe: a dismissed Checkout can be opened afresh.
+  expect(
+    within(screen.getByRole("article", { name: "Pro" })).getByRole("button", {
+      name: "Subscribe to Pro",
+    }),
+  ).toBeEnabled();
 });
 
 it("says so when Checkout cannot be loaded or the payment fails", async () => {
