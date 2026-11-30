@@ -8,6 +8,8 @@ export type ShellIdentity = {
   plan?: string | null;
   environment?: string | null;
   canEnterAdmin: boolean;
+  /** What `me` says this account may do; decides which administration links are shown. */
+  capabilities?: readonly string[] | undefined;
   /** The demo's personas, offered in the identity menu; development only. */
   devPersonas?: ReadonlyArray<{ email: string; label: string }> | undefined;
 };

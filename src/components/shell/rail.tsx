@@ -82,7 +82,9 @@ export function Rail({ identity, signOutAction }: RailProps) {
 
       <div className="rail__groups">
         <AccountNavigation collapsed={collapsed} />
-        {identity.canEnterAdmin && <AdminNavigation collapsed={collapsed} />}
+        {identity.canEnterAdmin && (
+          <AdminNavigation collapsed={collapsed} capabilities={identity.capabilities} />
+        )}
       </div>
 
       <RailIdentity identity={identity} signOutAction={signOutAction} collapsed={collapsed} />

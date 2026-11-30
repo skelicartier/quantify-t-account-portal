@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sunrise,
+  TicketPercent,
   UserCog,
   UserRound,
   Users,
@@ -38,6 +39,11 @@ export type NavLink = {
    * reached in place keeps the policy of the document it started from.
    */
   fullLoad?: boolean;
+  /**
+   * Shown only to someone who holds this capability, as `me` reports it. For a section a
+   * whole role is kept out of, such as discount codes, which Support never reads.
+   */
+  capability?: string;
 };
 
 export const ACCOUNT_LINKS: readonly NavLink[] = [
@@ -59,6 +65,13 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users, activePrefix: "/admin/users/" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Gauge },
+  {
+    href: "/admin/coupons",
+    label: "Coupons",
+    icon: TicketPercent,
+    activePrefix: "/admin/coupons/",
+    capability: "coupons:read",
+  },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, activePrefix: "/admin/support/" },
   { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/email", label: "Email", icon: Mail },
@@ -71,3 +84,11 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   { href: "/admin/roles", label: "Roles", icon: UserCog },
   { href: "/admin/access", label: "Access control", icon: UsersRound },
 ];
+
+/** The links this caller may see: every link without a capability, and those whose they hold. */
+export function linksFor(
+  links: readonly NavLink[],
+  capabilities: readonly string[] = [],
+): readonly NavLink[] {
+  return links.filter((link) => !link.capability || capabilities.includes(link.capability));
+}

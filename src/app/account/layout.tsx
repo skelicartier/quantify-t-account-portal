@@ -31,6 +31,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
         role: entry?.me.role.effective ?? null,
         plan: account.subscriptionTier,
         canEnterAdmin: entry?.canEnterAdmin ?? false,
+        capabilities: entry?.me.capabilities,
         devPersonas: devAutologinPersona() ? DEV_PERSONAS : undefined,
       }}
       signOutAction={logout}
