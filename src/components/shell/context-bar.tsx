@@ -10,7 +10,7 @@ import { usePendingPath } from "@/components/shell/pending-route";
 import { SidebarClock } from "@/components/shell/sidebar-clock";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
-type Crumb = { href: string; label: string };
+type Crumb = { href: string; label: string; fullLoad?: boolean | undefined };
 
 const GROUPS: ReadonlyArray<{ label: string; home: string; links: readonly NavLink[] }> = [
   { label: "Account", home: "/account", links: ACCOUNT_LINKS },
@@ -32,7 +32,7 @@ function crumbsFor(pathname: string): Crumb[] {
     if (!link) continue;
     const crumbs: Crumb[] = [{ href: group.home, label: group.label }];
     if (link.href !== group.home || pathname === group.home)
-      crumbs.push({ href: link.href, label: link.label });
+      crumbs.push({ href: link.href, label: link.label, fullLoad: link.fullLoad });
     return crumbs;
   }
   return [];
@@ -63,6 +63,9 @@ export function ContextBar() {
                 )}
                 {index === crumbs.length - 1 ? (
                   <span aria-current="page">{crumb.label}</span>
+                ) : crumb.fullLoad ? (
+                  // A document load, as the rail's own link to this page is (NavLink.fullLoad).
+                  <a href={crumb.href}>{crumb.label}</a>
                 ) : (
                   <Link href={crumb.href}>{crumb.label}</Link>
                 )}

@@ -379,3 +379,38 @@ it("lets a customer whose last payment was refunded stop the next charge", async
   expect(within(dialog).getByText(/stops Razorpay charging again/u)).toBeInTheDocument();
   expect(within(dialog).queryByText(/did not go through/u)).toBeNull();
 });
+
+it("loads the subscription page afresh when it was reached without loading it", () => {
+  // Reached by a redirect after signing in, the page runs under the policy of the page the
+  // browser loaded, which does not let Razorpay's checkout run.
+  window.history.pushState({}, "", "/account/subscription");
+  const reloadDocument = vi.fn();
+  const { unmount } = render(
+    <BillingPlans
+      offers={OFFERS}
+      billing={billingState()}
+      startCheckout={vi.fn()}
+      confirmCheckout={vi.fn()}
+      loadCheckout={fakeRazorpay().load}
+      documentPath={() => "/login"}
+      reloadDocument={reloadDocument}
+    />,
+  );
+  expect(reloadDocument).toHaveBeenCalledTimes(1);
+  unmount();
+
+  const loadedHere = vi.fn();
+  render(
+    <BillingPlans
+      offers={OFFERS}
+      billing={billingState()}
+      startCheckout={vi.fn()}
+      confirmCheckout={vi.fn()}
+      loadCheckout={fakeRazorpay().load}
+      documentPath={() => "/account/subscription"}
+      reloadDocument={loadedHere}
+    />,
+  );
+  expect(loadedHere).not.toHaveBeenCalled();
+  window.history.pushState({}, "", "/");
+});

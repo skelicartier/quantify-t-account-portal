@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
+
 import nextConfig from "../../next.config";
 import { RAZORPAY_CHECKOUT_SCRIPT } from "@/lib/account/billing";
 import { loadRazorpayCheckout, resetRazorpayCheckoutLoader } from "@/lib/account/razorpay-checkout";
@@ -21,13 +23,30 @@ function filesMentioning(text: string): string[] {
     .sort();
 }
 
-async function policy(): Promise<Map<string, string[]>> {
-  const rules = await nextConfig.headers?.();
-  const csp = rules
-    ?.find(({ source }) => source === "/:path*")
-    ?.headers.find(({ key }) => key === "Content-Security-Policy")?.value;
+const SUBSCRIPTION_PAGE = "/account/subscription";
+
+/**
+ * The policy a page is served with, worked out as Next does: every rule whose source matches
+ * the path applies, in order, and a later rule's header replaces an earlier one's of the same
+ * name (next/dist/server/lib/router-utils/resolve-routes.js; "Header Overriding Behavior" in
+ * the headers guide).
+ */
+async function served(pathname: string): Promise<string> {
+  const rules = (await nextConfig.headers?.()) ?? [];
+  let csp = "";
+  for (const rule of rules) {
+    if (!getPathMatch(rule.source)(pathname)) continue;
+    for (const { key, value } of rule.headers) {
+      if (key === "Content-Security-Policy") csp = value;
+    }
+  }
+  return csp;
+}
+
+async function policy(pathname = SUBSCRIPTION_PAGE): Promise<Map<string, string[]>> {
+  const csp = await served(pathname);
   return new Map(
-    String(csp)
+    csp
       .split(";")
       .map((directive) => directive.trim().split(/\s+/u))
       .map(([name, ...values]) => [name!, values]),
@@ -35,6 +54,38 @@ async function policy(): Promise<Map<string, string[]>> {
 }
 
 describe("Razorpay in the content security policy", () => {
+  it("is sent with the subscription page alone, so no other page can reach Razorpay's hosts", async () => {
+    // An injected script on a staff page must not gain an address to send data to.
+    for (const pathname of [
+      "/",
+      "/login",
+      "/account",
+      "/account/profile",
+      "/account/data",
+      "/account/subscription/other",
+      "/admin",
+      "/admin/users",
+      "/admin/users/5b2c1e2a-0000-4000-8000-000000000001",
+      "/connect/desktop",
+    ]) {
+      const csp = await served(pathname);
+      expect(csp, pathname).toContain("default-src 'self'");
+      expect(csp, pathname).not.toContain("razorpay");
+    }
+    expect(await served(SUBSCRIPTION_PAGE)).toContain("https://checkout.razorpay.com");
+    // Apart from what Razorpay needs, the subscription page's policy is every other page's.
+    const without = (await served(SUBSCRIPTION_PAGE))
+      .split("; ")
+      .map((directive) =>
+        directive
+          .split(" ")
+          .filter((value) => !value.includes("razorpay"))
+          .join(" "),
+      )
+      .join("; ");
+    expect(without).toBe(await served("/account/profile"));
+  });
+
   it("names exactly Razorpay's checkout hosts, each where Checkout needs it, and no wildcard", async () => {
     const directives = await policy();
     const razorpay = (name: string) =>

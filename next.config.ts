@@ -5,38 +5,43 @@ const developmentScriptSource = process.env.NODE_ENV === "development" ? " 'unsa
 /**
  * Razorpay Checkout, which the subscription page opens to take a payment: its script, the
  * frame its payment form runs in, the calls that script makes, and the logos it shows. Exact
- * hosts, nothing wider. They are in the policy for every page because the console moves
- * between pages without reloading, and a document keeps the policy it was first loaded with;
- * only the subscription page ever loads the script.
+ * hosts, nothing wider, and in the policy of the subscription page alone: on every other page,
+ * staff pages included, an injected script would have gained two hosts to send data to. A
+ * document keeps the policy it was first loaded with, so every way into that page loads it as
+ * a document of its own (the rail's link, and BillingPlans for a redirect that did not).
  */
 const RAZORPAY_SCRIPT = "https://checkout.razorpay.com";
 const RAZORPAY_FRAMES = "https://api.razorpay.com https://checkout.razorpay.com";
 const RAZORPAY_CONNECT = "https://api.razorpay.com https://lumberjack.razorpay.com";
 const RAZORPAY_IMAGES = "https://cdn.razorpay.com";
+const SUBSCRIPTION_PAGE = "/account/subscription";
 
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "font-src 'self' data:",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  `img-src 'self' data: blob: ${RAZORPAY_IMAGES}`,
-  "object-src 'none'",
-  `script-src 'self' 'unsafe-inline'${developmentScriptSource} https://challenges.cloudflare.com ${RAZORPAY_SCRIPT}`,
-  "style-src 'self' 'unsafe-inline'",
-  `frame-src https://challenges.cloudflare.com ${RAZORPAY_FRAMES}`,
-  // The browser talks to this origin, the bot challenge and Razorpay's checkout, and to
-  // nothing else: every call to the Account API is made on the server. A wildcard host here is
-  // somewhere a script could send data, and anybody can host a site under a cloud provider's
-  // shared domain.
-  `connect-src 'self' https://challenges.cloudflare.com ${RAZORPAY_CONNECT}`,
-  "upgrade-insecure-requests",
-].join("; ");
+function contentSecurityPolicy(razorpay: boolean): string {
+  const extra = (sources: string) => (razorpay ? ` ${sources}` : "");
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "font-src 'self' data:",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    `img-src 'self' data: blob:${extra(RAZORPAY_IMAGES)}`,
+    "object-src 'none'",
+    `script-src 'self' 'unsafe-inline'${developmentScriptSource} https://challenges.cloudflare.com${extra(RAZORPAY_SCRIPT)}`,
+    "style-src 'self' 'unsafe-inline'",
+    `frame-src https://challenges.cloudflare.com${extra(RAZORPAY_FRAMES)}`,
+    // The browser talks to this origin and the bot challenge (and, on the subscription page,
+    // Razorpay's checkout), and to nothing else: every call to the Account API is made on the
+    // server. A wildcard host here is somewhere a script could send data, and anybody can host
+    // a site under a cloud provider's shared domain.
+    `connect-src 'self' https://challenges.cloudflare.com${extra(RAZORPAY_CONNECT)}`,
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
 
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
-    value: contentSecurityPolicy,
+    value: contentSecurityPolicy(false),
   },
   {
     key: "Referrer-Policy",
@@ -82,6 +87,12 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      // After the rule above, so its policy replaces that one on this page and nowhere else:
+      // of two rules setting one header, the later wins.
+      {
+        source: SUBSCRIPTION_PAGE,
+        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy(true) }],
       },
       {
         source: "/login",

@@ -30,7 +30,9 @@ import {
 } from "@/lib/account/billing";
 import {
   checkoutOptions,
+  documentLoadPath,
   loadRazorpayCheckout,
+  reloadDocument as reloadThisDocument,
   type RazorpayConstructor,
   type RazorpayHandlerResponse,
 } from "@/lib/account/razorpay-checkout";
@@ -56,6 +58,9 @@ type BillingPlansProps = {
   confirmCheckout: (input: RazorpayHandlerResponse) => Promise<Confirmation>;
   /** Replaced in tests; the page uses Razorpay's own script. */
   loadCheckout?: () => Promise<RazorpayConstructor>;
+  /** Replaced in tests: where this document was loaded, and loading it again. */
+  documentPath?: () => string | null;
+  reloadDocument?: () => void;
   pollMs?: number;
   timeoutMs?: number;
 };
@@ -123,6 +128,8 @@ export function BillingPlans({
   startCheckout,
   confirmCheckout,
   loadCheckout = loadRazorpayCheckout,
+  documentPath = documentLoadPath,
+  reloadDocument = reloadThisDocument,
   pollMs = CONFIRM_POLL_MS,
   timeoutMs = CONFIRM_TIMEOUT_MS,
 }: BillingPlansProps) {
@@ -145,12 +152,19 @@ export function BillingPlans({
 
   useEffect(() => {
     alive.current = true;
+    // Reached without loading this page (a redirect after signing in), the document has the
+    // policy of the page it came from, which does not let Checkout run: load it as itself.
+    const loadedAt = purchasable ? documentPath() : null;
+    if (loadedAt !== null && loadedAt !== window.location.pathname) {
+      reloadDocument();
+      return;
+    }
     // Fetched while the person reads the page, so pressing a button opens Checkout at once.
     if (purchasable) loadCheckout().catch(() => undefined);
     return () => {
       alive.current = false;
     };
-  }, [purchasable, loadCheckout]);
+  }, [purchasable, loadCheckout, documentPath, reloadDocument]);
 
   const busy = phase.kind === "opening" || phase.kind === "paying" || phase.kind === "confirming";
   // A payment Razorpay may already have taken and this service has not yet confirmed: nothing

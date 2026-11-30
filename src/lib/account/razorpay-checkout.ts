@@ -31,6 +31,26 @@ declare global {
   }
 }
 
+/**
+ * The path the browser loaded this document at, or null when it does not say. The policy that
+ * lets Checkout run comes with the subscription page's own response only, and a document keeps
+ * the policy it was loaded with: a page reached in place (a redirect after signing in) cannot
+ * load the script until it is loaded again.
+ */
+export function documentLoadPath(): string | null {
+  try {
+    const [entry] = performance.getEntriesByType("navigation");
+    return entry ? new URL(entry.name).pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Load the address shown as a document of its own. */
+export function reloadDocument(): void {
+  window.location.reload();
+}
+
 let loading: Promise<RazorpayConstructor> | null = null;
 
 /** For tests: forget a load in flight. */

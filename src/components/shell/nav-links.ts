@@ -32,13 +32,19 @@ export type NavLink = {
   icon: LucideIcon;
   /** Marks the link current for nested routes (e.g. a user detail page under Users). */
   activePrefix?: string;
+  /**
+   * Opens the page as a document of its own rather than in place. The subscription page's
+   * own response is the only one whose policy lets Razorpay's checkout run, and a page
+   * reached in place keeps the policy of the document it started from.
+   */
+  fullLoad?: boolean;
 };
 
 export const ACCOUNT_LINKS: readonly NavLink[] = [
   { href: "/account", label: "Overview", icon: LayoutDashboard },
   { href: "/account/overnight", label: "Overnight", icon: Sunrise },
   { href: "/account/profile", label: "Profile", icon: UserRound },
-  { href: "/account/subscription", label: "Subscription", icon: CreditCard },
+  { href: "/account/subscription", label: "Subscription", icon: CreditCard, fullLoad: true },
   { href: "/account/preferences", label: "Preferences", icon: SlidersHorizontal },
   { href: "/account/portfolios", label: "Portfolios", icon: Wallet },
   { href: "/account/brokers", label: "Brokers", icon: Landmark },
