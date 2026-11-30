@@ -148,6 +148,25 @@ describe("subscription Account API client", () => {
     expect(result.research_model).toBe("claude-sonnet");
   });
 
+  it("reads an entitlement document that carries fields added to it later", async () => {
+    // The Account API added `account_id` and `role` on 30 November 2026 for the AI gateway. The
+    // document was strict at its top level, so the Subscription page of every account showed
+    // the service as unavailable until the console accepted fields it does not use.
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ...entitlements,
+        account_id: "6f1c2d3e-0000-4000-8000-000000000001",
+        role: "user",
+        ai_daily_budget_usd: 5,
+      }),
+    );
+
+    const result = await fetchAccountApiEntitlements("bearer-token", { environment, fetcher });
+
+    expect(result.plan).toBe(entitlements.plan);
+    expect(result.features.deep_research?.limit).toBe(100);
+  });
+
   it("refuses an entitlement document carrying a field the contract does not publish", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetcher = vi.fn<TestFetcher>(async () =>

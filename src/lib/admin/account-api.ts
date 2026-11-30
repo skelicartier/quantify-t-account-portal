@@ -916,30 +916,31 @@ const entitlementFeatureSchema = z
   })
   .strict();
 
-export const accountApiEntitlementsSchema = z
-  .object({
-    ok: z.literal(true),
-    correlation_id: correlationSchema,
-    /**
-     * The plan these allowances belong to. During a trial that is the trial's plan, not
-     * the tier stored on the profile — the label and the numbers have to come from the
-     * same place or the page reads "Included with Free" beside 1,000 AI chats.
-     */
-    plan: z.string().min(1).max(50),
-    /** Sent only when it differs from `plan`: the tier the account drops back to. */
-    stored_plan: z.string().min(1).max(50).optional(),
-    /** The cache key: it moves on every entitlement change. */
-    entitlement_version: z.number().int().nonnegative(),
-    chat_model: z.string().min(1).max(64).optional(),
-    /** The model deep research runs on for this plan; sent only when the plan has one. */
-    research_model: z.string().min(1).max(64).optional(),
-    generated_at: z.string().max(64),
-    ttl_seconds: z.number().int().nonnegative(),
-    /** Present only while a trial is live. */
-    trial_ends_at: z.string().min(1).max(64).optional(),
-    features: z.record(z.string().min(1).max(64), entitlementFeatureSchema),
-  })
-  .strict();
+export const accountApiEntitlementsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  /**
+   * The plan these allowances belong to. During a trial that is the trial's plan, not
+   * the tier stored on the profile — the label and the numbers have to come from the
+   * same place or the page reads "Included with Free" beside 1,000 AI chats.
+   */
+  plan: z.string().min(1).max(50),
+  /** Sent only when it differs from `plan`: the tier the account drops back to. */
+  stored_plan: z.string().min(1).max(50).optional(),
+  /** The cache key: it moves on every entitlement change. */
+  entitlement_version: z.number().int().nonnegative(),
+  chat_model: z.string().min(1).max(64).optional(),
+  /** The model deep research runs on for this plan; sent only when the plan has one. */
+  research_model: z.string().min(1).max(64).optional(),
+  generated_at: z.string().max(64),
+  ttl_seconds: z.number().int().nonnegative(),
+  /** Present only while a trial is live. */
+  trial_ends_at: z.string().min(1).max(64).optional(),
+  features: z.record(z.string().min(1).max(64), entitlementFeatureSchema),
+});
+// Not strict at the top: the Account API adds fields here for other clients (account_id and
+// role for the AI gateway, 30 Nov 2026), and refusing the whole document took down the
+// Subscription page of every account. Unknown top-level fields are dropped, not trusted.
 
 export const accountApiAdminSubscriptionsSchema = z
   .object({
