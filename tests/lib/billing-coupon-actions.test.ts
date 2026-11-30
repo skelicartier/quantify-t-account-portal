@@ -197,9 +197,10 @@ describe("checking a code", () => {
       message: "Too many discount codes have been tried on this account. Try again in 25 minutes.",
     });
     mocks.checkAccountApiCoupon.mockRejectedValue(rateLimited({ retry_after_seconds: "later" }));
-    expect((await checkCoupon({ code: "LAUNCH50", currency: "INR" })).message).toBe(
-      "Too many discount codes have been tried on this account. Try again later.",
-    );
+    expect(await checkCoupon({ code: "LAUNCH50", currency: "INR" })).toEqual({
+      status: "error",
+      message: "Too many discount codes have been tried on this account. Try again later.",
+    });
   });
 
   it("says a code could not be checked when the service cannot be reached", async () => {
@@ -209,9 +210,10 @@ describe("checking a code", () => {
       message: "The code could not be checked. Try again.",
     });
     mocks.createServerAzureClient.mockResolvedValue({ getAccessToken: () => null });
-    expect((await checkCoupon({ code: "LAUNCH50", currency: "INR" })).message).toBe(
-      "Sign in again to use a discount code.",
-    );
+    expect(await checkCoupon({ code: "LAUNCH50", currency: "INR" })).toEqual({
+      status: "error",
+      message: "Sign in again to use a discount code.",
+    });
   });
 });
 
