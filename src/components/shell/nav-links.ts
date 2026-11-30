@@ -66,7 +66,6 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users, activePrefix: "/admin/users/" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Gauge },
-  { href: "/admin/plans", label: "Plans", icon: Tags },
   {
     href: "/admin/coupons",
     label: "Coupons",
@@ -74,6 +73,7 @@ export const ADMIN_LINKS: readonly NavLink[] = [
     activePrefix: "/admin/coupons/",
     capability: "coupons:read",
   },
+  { href: "/admin/plans", label: "Plans", icon: Tags },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, activePrefix: "/admin/support/" },
   { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/email", label: "Email", icon: Mail },

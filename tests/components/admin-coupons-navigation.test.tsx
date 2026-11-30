@@ -35,11 +35,13 @@ describe("the Coupons link", () => {
     render(<AdminNavigation capabilities={["account:read-any", "coupons:read"]} />);
     const links = within(adminNavigation()).getAllByRole("link");
     const names = links.map((link) => link.textContent);
-    expect(names.slice(0, 5)).toEqual([
+    // Plans, merged in the same release, follows Coupons.
+    expect(names.slice(0, 6)).toEqual([
       "Dashboard",
       "Users",
       "Subscriptions",
       "Coupons",
+      "Plans",
       "Support",
     ]);
     expect(within(adminNavigation()).getByRole("link", { name: "Coupons" })).toHaveAttribute(
