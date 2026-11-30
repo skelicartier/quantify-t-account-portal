@@ -452,9 +452,11 @@ export function readCouponCreateForm(formData: FormData): CouponFormReading<Admi
   }
   body.active = single(formData, "active", 8) === "on";
 
-  if (Object.keys(errors).length > 0) return refused(errors);
+  // Every problem at once: a field that did not read and a rule between fields that fails.
   const parsed = adminCouponCreateBodySchema.safeParse(body);
-  if (!parsed.success) return refused(issuesToErrors(parsed.error));
+  if (!parsed.success || Object.keys(errors).length > 0) {
+    return refused({ ...(parsed.success ? {} : issuesToErrors(parsed.error)), ...errors });
+  }
   return { ok: true, body: parsed.data };
 }
 
@@ -485,10 +487,45 @@ export function readCouponUpdateForm(formData: FormData): CouponFormReading<Admi
     if (!reading.ok) errors[field] = COUPON_FIELD_RULES[field];
     else body[field] = reading.value;
   }
-  if (Object.keys(errors).length > 0) return refused(errors);
+  // Every problem at once: a field that did not read and a rule between fields that fails.
   const parsed = adminCouponUpdateBodySchema.safeParse(body);
-  if (!parsed.success) return refused(issuesToErrors(parsed.error));
+  if (!parsed.success || Object.keys(errors).length > 0) {
+    return refused({ ...(parsed.success ? {} : issuesToErrors(parsed.error)), ...errors });
+  }
   return { ok: true, body: parsed.data };
+}
+
+/**
+ * The code a form names. It names a code, never an account, and only a string the service
+ * could have issued is accepted, so the route built from it cannot be anything else.
+ */
+export function readCouponTarget(formData: FormData): string | null {
+  const code = normaliseCouponCode(single(formData, "code", 64) ?? "");
+  return COUPON_CODE_PATTERN.test(code) ? code : null;
+}
+
+/**
+ * Turning a code off or on again: the code, the version it was seen at, and which way. Off
+ * needs the code typed out, the same confirmation a destructive change asks for elsewhere.
+ */
+export function readCouponActiveForm(
+  formData: FormData,
+):
+  | { ok: true; code: string; body: { expected_version: number; active: boolean } }
+  | { ok: false; message: string } {
+  const code = readCouponTarget(formData);
+  const version = wholeNumber(single(formData, "expected_version", 12), 9);
+  const active = single(formData, "active", 8);
+  if (!code || version === null || (active !== "true" && active !== "false")) {
+    return { ok: false, message: "Reload the page and try again." };
+  }
+  if (
+    active === "false" &&
+    normaliseCouponCode(single(formData, "confirmation", 64) ?? "") !== code
+  ) {
+    return { ok: false, message: `Type ${code} to confirm.` };
+  }
+  return { ok: true, code, body: { expected_version: version, active: active === "true" } };
 }
 
 /**
