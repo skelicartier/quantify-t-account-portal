@@ -19,6 +19,10 @@ import {
   ADMIN_ENTRY_CAPABILITY,
   AUDIT_EVENTS_CAPABILITY,
   CONFIGURATION_CAPABILITY,
+  COUPONS_READ_CAPABILITY,
+  COUPONS_WRITE_CAPABILITY,
+  fetchAccountApiAdminCouponRedemptions,
+  fetchAccountApiAdminCoupons,
   CREDENTIAL_STATUS_CAPABILITY,
   SECRETS_READ_CAPABILITY,
   SECRETS_WRITE_CAPABILITY,
@@ -35,6 +39,7 @@ import {
   fetchAccountApiAdminUser,
   fetchAccountApiAdminUsers,
   fetchAccountApiAdminUserEntitlements,
+  fetchAccountApiAdminUserBilling,
   fetchAccountApiAdminUserUsage,
   fetchAccountApiMe as fetchAccountApiMeUncached,
   fetchAccountApiRoleReport,
@@ -54,6 +59,8 @@ import {
   SUPPORT_READ_CAPABILITY,
   SUPPORT_REPLY_CAPABILITY,
   type AccountApiAdminConfiguration,
+  type AccountApiAdminCouponRedemptions,
+  type AccountApiAdminCoupons,
   type AccountApiAdminCredentialStatus,
   type AccountApiAdminNotificationEmailQueue,
   type AccountApiAdminNotifications,
@@ -67,6 +74,7 @@ import {
   type AccountApiAdminUserFilters,
   type AccountApiAdminUsers,
   type AccountApiAdminUserEntitlements,
+  type AccountApiAdminUserBilling,
   type AccountApiAdminUserUsage,
   type AccountApiAdminSecrets,
   type AccountApiAdminStaff,
@@ -75,6 +83,7 @@ import {
   type AccountApiMe,
   type AccountApiRoleReport,
 } from "@/lib/admin/account-api";
+import { COUPON_CODE_PATTERN, normaliseCouponCode } from "@/lib/admin/coupons";
 import { isAssignableRole } from "@/lib/admin/role-labels";
 import type { AssuranceState } from "@/lib/auth/assurance";
 import { createServerAzureClient } from "@/lib/supabase/server";
@@ -145,6 +154,8 @@ export type AdminUserDetailAccess =
       detail: AccountApiAdminUserDetail;
       /** `null` when the usage read failed; the subscription card says so and stays. */
       usage: AccountApiAdminUserUsage | null;
+      /** `null` when billing could not be read (or is not served yet); the section says so. */
+      billing?: AccountApiAdminUserBilling | null;
     }
   | { status: "not-found"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
@@ -385,6 +396,52 @@ export type AdminReleaseStatusAccess =
       capability: typeof RELEASE_STATUS_CAPABILITY;
     };
 
+/**
+ * Discount codes.
+ *
+ * `unavailable` rather than an empty table when the list cannot be read, for the reason the
+ * credential page has one: "no codes" is a statement about what customers can use, and it
+ * must not be made because a read failed. `canWrite` is the capability the service resolved,
+ * so a read-only administrator is never shown a form the service would refuse.
+ */
+export type AdminCouponsAccess =
+  | {
+      status: "authorized";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      coupons: AccountApiAdminCoupons;
+      canWrite: boolean;
+    }
+  | { status: "unavailable"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "forbidden"; me: AccountApiMe }
+  | {
+      status: "capability-required";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      capability: typeof COUPONS_READ_CAPABILITY;
+    };
+
+/** One code, with every use of it. `not-found` covers a code that does not exist. */
+export type AdminCouponDetailAccess =
+  | {
+      status: "authorized";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      detail: AccountApiAdminCouponRedemptions;
+      canWrite: boolean;
+    }
+  | { status: "not-found"; me: AccountApiMe; assurance: AssuranceState; code: string }
+  | { status: "unavailable"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "forbidden"; me: AccountApiMe }
+  | {
+      status: "capability-required";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      capability: typeof COUPONS_READ_CAPABILITY;
+    };
+
 /** Which parts of the subscriptions page could not be loaded; the page renders around them. */
 export type AdminSubscriptionsDegradation = "distribution" | "accounts" | "usage" | "changes";
 
@@ -498,6 +555,14 @@ export function canManageSupport(me: AccountApiMe): boolean {
 
 export function canManageStaff(me: AccountApiMe): boolean {
   return me.capabilities.includes(STAFF_WRITE_CAPABILITY);
+}
+
+export function canReadCoupons(me: AccountApiMe): boolean {
+  return me.capabilities.includes(COUPONS_READ_CAPABILITY);
+}
+
+export function canWriteCoupons(me: AccountApiMe): boolean {
+  return me.capabilities.includes(COUPONS_WRITE_CAPABILITY);
 }
 
 export function hasSatisfiedPrivilegedAssurance(assurance: AssuranceState): boolean {
@@ -831,9 +896,13 @@ export const getAdminUserDetailAccess = cache(
     try {
       const detail = await fetchAccountApiAdminUser(accessToken, userId);
       // The account itself must render even when the counters are unreadable: a usage
-      // outage is not a reason to hide someone's sessions, role and activity.
-      const usage = await fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null);
-      return { status: "authorized", me, assurance, detail, usage };
+      // outage is not a reason to hide someone's sessions, role and activity. Billing the
+      // same: it is read beside them and degrades on its own.
+      const [usage, billing] = await Promise.all([
+        fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
+        fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
+      ]);
+      return { status: "authorized", me, assurance, detail, usage, billing };
     } catch (error) {
       if (isAccountApiNotFound(error)) {
         return { status: "not-found", me, assurance };
@@ -1306,3 +1375,71 @@ export const getAdminReleaseStatusAccess = cache(async (): Promise<AdminReleaseS
     catalogueFailure: typeof catalogue === "string" ? catalogue : null,
   };
 });
+
+export const getAdminCouponsAccess = cache(async (): Promise<AdminCouponsAccess> => {
+  const { accessToken, me } = await currentAccountApiIdentity("/admin/coupons");
+
+  if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
+
+  const assurance = await getCurrentAssurance();
+  if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
+    return { status: "mfa-required", me, assurance };
+  }
+
+  if (!canReadCoupons(me)) {
+    return { status: "capability-required", me, assurance, capability: COUPONS_READ_CAPABILITY };
+  }
+
+  try {
+    return {
+      status: "authorized",
+      me,
+      assurance,
+      coupons: await fetchAccountApiAdminCoupons(accessToken),
+      canWrite: canWriteCoupons(me),
+    };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+    return { status: "unavailable", me, assurance };
+  }
+});
+
+export const getAdminCouponDetailAccess = cache(
+  async (rawCode: string): Promise<AdminCouponDetailAccess> => {
+    const code = normaliseCouponCode(rawCode);
+    const valid = COUPON_CODE_PATTERN.test(code);
+    // A sign-in that has to happen first comes back to this code, and only to a code: an
+    // address that is not one returns to the list.
+    const { accessToken, me } = await currentAccountApiIdentity(
+      valid ? `/admin/coupons/${encodeURIComponent(code)}` : "/admin/coupons",
+    );
+
+    if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
+
+    const assurance = await getCurrentAssurance();
+    if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
+      return { status: "mfa-required", me, assurance };
+    }
+
+    if (!canReadCoupons(me)) {
+      return { status: "capability-required", me, assurance, capability: COUPONS_READ_CAPABILITY };
+    }
+
+    // Not a code at all: nothing is asked of the service, and the page says there is no such code.
+    if (!valid) return { status: "not-found", me, assurance, code: "" };
+
+    try {
+      return {
+        status: "authorized",
+        me,
+        assurance,
+        detail: await fetchAccountApiAdminCouponRedemptions(accessToken, code),
+        canWrite: canWriteCoupons(me),
+      };
+    } catch (error) {
+      if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+      if (isAccountApiNotFound(error)) return { status: "not-found", me, assurance, code };
+      return { status: "unavailable", me, assurance };
+    }
+  },
+);

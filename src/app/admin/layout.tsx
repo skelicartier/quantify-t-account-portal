@@ -41,6 +41,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         role: entry.me.role.effective,
         environment: entry.me.environment,
         canEnterAdmin: entry.canEnterAdmin,
+        capabilities: entry.me.capabilities,
         devPersonas: devAutologinPersona() ? DEV_PERSONAS : undefined,
       }
     : {

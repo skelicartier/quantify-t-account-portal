@@ -25,19 +25,21 @@ export function SidebarNav({ label, heading, links, collapsed = false }: Sidebar
     <nav className="rail__group" aria-label={label}>
       <p className="rail__group-label">{heading}</p>
       <ul>
-        {links.map(({ href, label: text, icon: Icon, activePrefix }) => {
+        {links.map(({ href, label: text, icon: Icon, activePrefix, fullLoad }) => {
           const current =
             pathname === href || (activePrefix ? pathname.startsWith(activePrefix) : false);
+          // A plain anchor is a document load; the rail's look is the same either way.
+          const Anchor = fullLoad ? "a" : Link;
           return (
             <li key={href}>
-              <Link
+              <Anchor
                 href={href}
                 aria-current={current ? "page" : undefined}
                 title={collapsed ? text : undefined}
               >
                 <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                 <span className="rail__link-label">{text}</span>
-              </Link>
+              </Anchor>
             </li>
           );
         })}

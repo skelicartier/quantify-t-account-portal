@@ -4,6 +4,18 @@ import { AccountNavigation } from "@/components/account/account-navigation";
 
 const navigation = vi.hoisted(() => ({ pathname: "/account" }));
 
+// Which links go through Next's link (a navigation in place) and which are plain anchors (a
+// document load); jsdom renders both as an anchor.
+const nextLink = vi.hoisted(() => ({ hrefs: [] as string[] }));
+vi.mock("next/link", () => ({
+  default: ({ children, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => {
+    nextLink.hrefs.push(String(rest.href));
+    const attributes = { ...rest };
+    delete attributes.prefetch;
+    return <a {...(attributes as Record<string, string>)}>{children}</a>;
+  },
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
   useSearchParams: () => new URLSearchParams(),
@@ -35,6 +47,25 @@ describe("AccountNavigation", () => {
     }
     // Exactly these links: a new section must be added deliberately, not silently.
     expect(within(accountNavigation).getAllByRole("link")).toHaveLength(LINKS.length);
+  });
+
+  it("opens the subscription page as a document of its own, and every other section in place", () => {
+    // Only the subscription page's own response carries the policy that lets Razorpay's
+    // checkout run, and a page reached without loading a document keeps the policy of the
+    // one it started from.
+    nextLink.hrefs.length = 0;
+    render(<AccountNavigation />);
+    expect(nextLink.hrefs).not.toContain("/account/subscription");
+    expect([...nextLink.hrefs].sort()).toEqual(
+      LINKS.map(({ href }) => href)
+        .filter((href) => href !== "/account/subscription")
+        .sort(),
+    );
+    const accountNavigation = screen.getByRole("navigation", { name: "Account sections" });
+    expect(within(accountNavigation).getByRole("link", { name: "Subscription" })).toHaveAttribute(
+      "href",
+      "/account/subscription",
+    );
   });
 
   it.each(LINKS)("marks only the exact $name link as current", ({ href, name }) => {

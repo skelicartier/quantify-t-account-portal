@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
 
+import {
+  cancelRenewal,
+  checkCoupon,
+  confirmCheckout,
+  startCheckout,
+} from "@/app/account/subscription/actions";
 import { AccessHoldPage } from "@/components/account/access-banner";
+import { AccountBilling } from "@/components/account/account-billing";
 import { AccountSubscription } from "@/components/account/account-subscription";
 import { AccountAccessHeldError, getCurrentAccessHold } from "@/lib/dal/access";
+import { getBilling, getInvoices } from "@/lib/dal/billing";
 import { requireCurrentSubscription, type AccountSubscriptionView } from "@/lib/dal/subscription";
 import { requestNow } from "@/lib/request-time";
 
@@ -27,5 +35,28 @@ export default async function AccountSubscriptionPage() {
     throw error;
   }
 
-  return <AccountSubscription view={view} now={requestNow()} />;
+  // Billing is read beside the plan and degrades on its own: a Razorpay outage must not hide
+  // the plan someone already has.
+  const [billing, invoices] = await Promise.all([getBilling(), getInvoices()]);
+  const now = requestNow();
+  const selfServe = billing.status === "ready" && billing.data.billing.enabled;
+
+  return (
+    <AccountSubscription
+      view={view}
+      now={now}
+      selfServe={selfServe}
+      billing={
+        <AccountBilling
+          billing={billing}
+          invoices={invoices}
+          startCheckout={startCheckout}
+          confirmCheckout={confirmCheckout}
+          checkCoupon={checkCoupon}
+          cancelAction={cancelRenewal}
+          now={now}
+        />
+      }
+    />
+  );
 }

@@ -104,6 +104,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "support:reply": "Answer support conversations",
   "support:manage": "Assign and close support conversations",
   "staff:write": "Manage staff access",
+  "coupons:read": "View discount codes",
+  "coupons:write": "Create and change discount codes",
 };
 
 export function capabilityLabel(capability: string): string {

@@ -4,6 +4,7 @@ import {
   type AdminUserAccessAction,
 } from "@/components/admin/admin-user-access-form";
 import { AdminUserActivationForm } from "@/components/admin/admin-user-activation-form";
+import { AdminUserBilling } from "@/components/admin/admin-user-billing";
 import { AdminUserRoleForm } from "@/components/admin/admin-user-role-form";
 import { AdminUserSessionRevokeForm } from "@/components/admin/admin-user-session-revoke-form";
 import { AdminUserSubscription } from "@/components/admin/admin-user-subscription";
@@ -291,6 +292,11 @@ export function AdminUserDetail({
                 isSelf={isSelf}
                 planAction={planAction}
                 overrideAction={overrideAction}
+                now={now}
+              />
+
+              <AdminUserBilling
+                billing={access.status === "authorized" ? access.billing : undefined}
                 now={now}
               />
 
