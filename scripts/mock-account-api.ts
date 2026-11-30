@@ -56,6 +56,8 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "support:reply",
     "support:manage",
     "staff:write",
+    "coupons:read",
+    "coupons:write",
   ],
   admin: [
     "account:read-self",
@@ -75,6 +77,8 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "support:reply",
     "support:manage",
     "staff:write",
+    // Reads discount codes and who used them; only an Owner creates or changes one.
+    "coupons:read",
   ],
   // An agent, not a manager: their own queue plus the unassigned pile, and no reading of
   // somebody else's. The narrow case is the one worth having a persona for.
@@ -1028,6 +1032,177 @@ const secretStore = new Map<string, MockSecretEntry[]>([
 ]);
 
 const secretHistory = new Map<string, MockSecretEntry[]>();
+
+// ---- discount codes ---------------------------------------------------------------
+//
+// The coupons contract (fix-wave/coupons/CONTRACT.md), in memory: GET and POST only, a
+// version that moves on every edit, terms that lock once a checkout has used the code, and
+// redemptions whose account is gone after an erasure. Nothing here applies a discount; the
+// quotes are worked out from the mock's own list prices so the subscription page has numbers.
+
+type MockCoupon = Record<string, unknown> & {
+  code: string;
+  kind: "percent" | "amount";
+  percent_off: number | null;
+  amount_off: number | null;
+  currency: string | null;
+  plans: string[];
+  intervals: string[];
+  duration: "cycles" | "forever";
+  cycles: number | null;
+  starts_at: string | null;
+  expires_at: string | null;
+  max_redemptions: number | null;
+  redeemed: number;
+  held: number;
+  active: boolean;
+  terms_locked: boolean;
+  version: number;
+  razorpay_offer_id: string;
+};
+
+const COUPON_TERMS = [
+  "kind",
+  "percent_off",
+  "amount_off",
+  "currency",
+  "duration",
+  "cycles",
+  "razorpay_offer_id",
+];
+const COUPON_FIELDS = [
+  "description",
+  "plans",
+  "intervals",
+  "starts_at",
+  "expires_at",
+  "max_redemptions",
+  "max_per_account",
+  "active",
+  ...COUPON_TERMS,
+];
+const MOCK_LIST_PRICES: Record<string, number> = {
+  "pro/monthly/INR": 249900,
+  "pro/yearly/INR": 2499000,
+  "desk/monthly/INR": 999900,
+  "desk/yearly/INR": 9999000,
+  "pro/monthly/USD": 3900,
+  "pro/yearly/USD": 39000,
+  "desk/monthly/USD": 14900,
+  "desk/yearly/USD": 149000,
+};
+
+function couponStatus(entry: MockCoupon): string {
+  const now = Date.now();
+  if (!entry.active) return "inactive";
+  if (entry.starts_at && Date.parse(entry.starts_at) > now) return "scheduled";
+  if (entry.expires_at && Date.parse(entry.expires_at) <= now) return "expired";
+  if (entry.max_redemptions !== null && entry.redeemed + entry.held >= entry.max_redemptions) {
+    return "used_up";
+  }
+  return "active";
+}
+
+function couponView(entry: MockCoupon) {
+  const off =
+    entry.kind === "percent"
+      ? `${entry.percent_off}% off`
+      : `${entry.amount_off} ${entry.currency} (smallest unit) off`;
+  const span =
+    entry.duration === "cycles"
+      ? `the first ${entry.cycles} billing cycles`
+      : "every billing cycle";
+  return {
+    ...entry,
+    status: couponStatus(entry),
+    operator_check:
+      `In the Razorpay Dashboard (Subscriptions > Offers), check that ${entry.razorpay_offer_id} ` +
+      `takes ${off} ${span} of the ${entry.plans.join(" and ")} ${entry.intervals.join(" and ")} plans. ` +
+      "Razorpay's API does not show an offer's discount, so this service cannot check it.",
+  };
+}
+
+const couponStore = new Map<string, MockCoupon>([
+  [
+    "LAUNCH50",
+    {
+      code: "LAUNCH50",
+      description: "Launch offer",
+      kind: "percent",
+      percent_off: 50,
+      amount_off: null,
+      currency: null,
+      plans: ["pro", "desk"],
+      intervals: ["monthly"],
+      duration: "cycles",
+      cycles: 3,
+      starts_at: null,
+      expires_at: null,
+      max_redemptions: 100,
+      max_per_account: 1,
+      redeemed: 2,
+      held: 1,
+      active: true,
+      razorpay_offer_id: "offer_MockLaunch50",
+      terms_locked: true,
+      version: 3,
+      created_at: iso(60 * 24 * 6),
+      updated_at: iso(60 * 24 * 2),
+    },
+  ],
+  [
+    "FLAT500",
+    {
+      code: "FLAT500",
+      description: "",
+      kind: "amount",
+      percent_off: null,
+      amount_off: 50000,
+      currency: "INR",
+      plans: ["pro"],
+      intervals: ["monthly", "yearly"],
+      duration: "forever",
+      cycles: null,
+      starts_at: null,
+      expires_at: null,
+      max_redemptions: null,
+      max_per_account: 1,
+      redeemed: 0,
+      held: 0,
+      active: false,
+      razorpay_offer_id: "offer_MockFlat500",
+      terms_locked: false,
+      version: 2,
+      created_at: iso(60 * 24 * 3),
+      updated_at: iso(60 * 24),
+    },
+  ],
+]);
+
+const couponRedemptions: Record<string, Array<Record<string, unknown>>> = {
+  LAUNCH50: [
+    {
+      id: "5d0c2b8e-1a2b-4c3d-8e9f-000000000001",
+      account_id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c55",
+      email: "priya@example.test",
+      plan: "pro",
+      interval: "monthly",
+      currency: "INR",
+      razorpay_subscription_id: "sub_MockCoupon00001",
+      redeemed_at: iso(60 * 24 * 2),
+    },
+    {
+      id: "5d0c2b8e-1a2b-4c3d-8e9f-000000000002",
+      account_id: null,
+      email: null,
+      plan: "desk",
+      interval: "monthly",
+      currency: "INR",
+      razorpay_subscription_id: "sub_MockCoupon00002",
+      redeemed_at: iso(60 * 24 * 4),
+    },
+  ],
+};
 
 /**
  * The receipt a credential write answers with — the same envelope the real service uses.
@@ -3228,6 +3403,8 @@ const server = createServer(async (request, response) => {
       "audit:read",
       "audit:write",
       "configuration:read",
+      "coupons:read",
+      "coupons:write",
       "credentials:read-status",
       "notifications:write",
       "releases:publish",
@@ -3250,6 +3427,7 @@ const server = createServer(async (request, response) => {
       "account:read-self",
       "audit:read",
       "audit:write",
+      "coupons:read",
       "notifications:write",
       "roles:read-report",
       "secrets:read",
@@ -3536,6 +3714,155 @@ const server = createServer(async (request, response) => {
       },
     ]);
     return ok(response, secretWriteReceipt(slot, appended ? "append" : "set"));
+  }
+  // ---- discount codes ------------------------------------------------------------
+  if (route === "admin/coupons" && method === "GET") {
+    if (!requires("coupons:read")) return;
+    const list = [...couponStore.values()].reverse().map(couponView);
+    return ok(response, { coupons: list, generated_at: iso(0) });
+  }
+  if (route === "admin/coupons/create" && method === "POST") {
+    if (!requires("coupons:write")) return;
+    const code = String(json.code ?? "").toUpperCase();
+    const unknown = Object.keys(json).filter(
+      (key) => key !== "code" && !COUPON_FIELDS.includes(key),
+    );
+    if (!/^[A-Z0-9-]{3,32}$/u.test(code) || unknown.length > 0) {
+      const fields: Record<string, string> = Object.fromEntries(
+        unknown.map((key) => [key, "not a field this route takes"]),
+      );
+      if (!/^[A-Z0-9-]{3,32}$/u.test(code)) fields.code = "3 to 32 letters, digits or dashes";
+      return fail(response, 400, "malformed_request", "Some fields are not valid.", { fields });
+    }
+    if (couponStore.has(code)) {
+      return fail(response, 409, "billing_conflict", "That code already exists.", {
+        reason: "code_taken",
+      });
+    }
+    const entry: MockCoupon = {
+      code,
+      description: String(json.description ?? ""),
+      kind: json.kind === "amount" ? "amount" : "percent",
+      percent_off: typeof json.percent_off === "number" ? json.percent_off : null,
+      amount_off: typeof json.amount_off === "number" ? json.amount_off : null,
+      currency: typeof json.currency === "string" ? json.currency : null,
+      plans: Array.isArray(json.plans) ? json.plans.map(String) : ["pro"],
+      intervals: Array.isArray(json.intervals) ? json.intervals.map(String) : ["monthly"],
+      duration: json.duration === "forever" ? "forever" : "cycles",
+      cycles: typeof json.cycles === "number" ? json.cycles : null,
+      starts_at: typeof json.starts_at === "string" ? json.starts_at : null,
+      expires_at: typeof json.expires_at === "string" ? json.expires_at : null,
+      max_redemptions: typeof json.max_redemptions === "number" ? json.max_redemptions : null,
+      max_per_account: typeof json.max_per_account === "number" ? json.max_per_account : 1,
+      redeemed: 0,
+      held: 0,
+      active: json.active !== false,
+      razorpay_offer_id: String(json.razorpay_offer_id ?? ""),
+      terms_locked: false,
+      version: 1,
+      created_at: iso(0),
+      updated_at: iso(0),
+    };
+    couponStore.set(code, entry);
+    return ok(response, { coupon: couponView(entry), audited: true });
+  }
+  const couponUpdate = route.match(/^admin\/coupons\/([A-Z0-9-]{3,32})\/update$/u);
+  if (couponUpdate && method === "POST") {
+    if (!requires("coupons:write")) return;
+    const entry = couponStore.get(couponUpdate[1]!);
+    if (!entry) return fail(response, 404, "not_found", "No such discount code.");
+    if (json.expected_version !== entry.version) {
+      return fail(response, 409, "revision_conflict", "The code changed since it was read.");
+    }
+    const fields: Record<string, string> = {};
+    for (const key of Object.keys(json)) {
+      if (key === "expected_version") continue;
+      if (!COUPON_FIELDS.includes(key)) fields[key] = "not a field this route takes";
+      else if (entry.terms_locked && COUPON_TERMS.includes(key)) {
+        fields[key] = "fixed once the code has been used in a checkout; make a new code";
+      }
+    }
+    if (Object.keys(fields).length > 0) {
+      return fail(response, 400, "malformed_request", "Some fields are not valid.", { fields });
+    }
+    const changes = Object.fromEntries(
+      Object.entries(json).filter(([key]) => key !== "expected_version"),
+    );
+    const updated: MockCoupon = {
+      ...entry,
+      ...changes,
+      version: entry.version + 1,
+      updated_at: iso(0),
+    };
+    couponStore.set(entry.code, updated);
+    return ok(response, { coupon: couponView(updated), audited: true });
+  }
+  const couponRedemptionsRead = route.match(/^admin\/coupons\/([A-Z0-9-]{3,32})\/redemptions$/u);
+  if (couponRedemptionsRead && method === "GET") {
+    if (!requires("coupons:read")) return;
+    const entry = couponStore.get(couponRedemptionsRead[1]!);
+    if (!entry) return fail(response, 404, "not_found", "No such discount code.");
+    return ok(response, {
+      coupon: couponView(entry),
+      redemptions: couponRedemptions[entry.code] ?? [],
+      generated_at: iso(0),
+    });
+  }
+  if (route === "me/billing/coupon/check" && method === "POST") {
+    const code = String(json.code ?? "").toUpperCase();
+    const currency = typeof json.currency === "string" ? json.currency : "INR";
+    const entry = couponStore.get(code);
+    const refuse = (refusal: string, extra: Record<string, unknown> = {}) =>
+      fail(response, 400, "coupon_refused", "That discount code cannot be used.", {
+        refusal,
+        reason: "That discount code cannot be used.",
+        ...extra,
+      });
+    if (!entry) return refuse("unknown");
+    const status = couponStatus(entry);
+    if (status === "inactive") return refuse("inactive");
+    if (status === "scheduled") return refuse("not_started", { starts_at: entry.starts_at });
+    if (status === "expired") return refuse("expired");
+    if (status === "used_up") return refuse("used_up");
+    if (entry.kind === "amount" && entry.currency !== currency) {
+      return refuse("currency", { currency });
+    }
+    const quotes = entry.plans.flatMap((plan) =>
+      entry.intervals.map((interval) => {
+        const amount = MOCK_LIST_PRICES[`${plan}/${interval}/${currency}`] ?? 0;
+        const discount =
+          entry.kind === "percent"
+            ? Math.round((amount * (entry.percent_off ?? 0)) / 100)
+            : Math.min(amount, entry.amount_off ?? 0);
+        return {
+          plan,
+          interval,
+          currency,
+          amount,
+          discount,
+          discounted_amount: amount - discount,
+          cycles: entry.duration === "cycles" ? entry.cycles : null,
+        };
+      }),
+    );
+    const { description, kind, percent_off, amount_off, duration, cycles, plans, intervals } =
+      entry;
+    return ok(response, {
+      coupon: {
+        code: entry.code,
+        description,
+        kind,
+        percent_off,
+        amount_off,
+        currency: entry.currency,
+        duration,
+        cycles,
+        plans,
+        intervals,
+      },
+      quotes,
+      checks_left: 9,
+    });
   }
   // ---- broker connections ----------------------------------------------------------
   //

@@ -2,6 +2,20 @@ import "server-only";
 
 import { z } from "zod";
 
+import {
+  COUPON_CODE_PATTERN,
+  couponCheckRequestSchema,
+  normaliseCouponCode,
+  type CouponCheckRequest,
+} from "@/lib/account/billing";
+import {
+  adminCouponCreateBodySchema,
+  adminCouponUpdateBodySchema,
+  COUPON_DURATIONS,
+  COUPON_KINDS,
+  type AdminCouponCreateBody,
+  type AdminCouponUpdateBody,
+} from "@/lib/admin/coupons";
 import { ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/admin/role-labels";
 import {
   ACCESS_DECISIONS,
@@ -13,6 +27,14 @@ import {
 } from "@/lib/admin/user-access";
 
 export { ASSIGNABLE_ROLES, type AssignableRole };
+// The strict request bodies for discount codes live beside the forms that build them, which
+// the browser may import; they are re-exported so server code finds them with the client.
+export {
+  adminCouponCreateBodySchema,
+  adminCouponUpdateBodySchema,
+  type AdminCouponCreateBody,
+  type AdminCouponUpdateBody,
+};
 // The vocabulary of access by application lives in a module the browser may import; it is
 // re-exported here so server code has one place to import the client and its words from.
 export {
@@ -78,6 +100,13 @@ export const SUPPORT_REPLY_CAPABILITY = "support:reply";
 export const SUPPORT_MANAGE_CAPABILITY = "support:manage";
 /** Granting somebody a staff role, as distinct from `roles:write` over every role. */
 export const STAFF_WRITE_CAPABILITY = "staff:write";
+/**
+ * Discount codes. Reading them and who used them is Owner and Admin; creating and changing
+ * one is Owner only, and a staff write that needs a fresh passkey proof like a release does:
+ * a code is money off every subscription that uses it.
+ */
+export const COUPONS_READ_CAPABILITY = "coupons:read";
+export const COUPONS_WRITE_CAPABILITY = "coupons:write";
 /** The audit event types a member of the desk acting on a conversation is recorded under. */
 export const SUPPORT_REPLIED_EVENT = "support.replied";
 export const SUPPORT_MANAGED_EVENT = "support.managed";
@@ -3696,6 +3725,8 @@ const billingSubscriptionSchema = z.object({
   grace_ends_at: billingInstantSchema,
   ended_at: billingInstantSchema,
   created_at: billingInstantSchema,
+  /** The discount code this subscription was taken out with. Absent from a service before codes. */
+  coupon_code: z.string().max(64).nullable().optional(),
 });
 
 const billingPaymentSchema = z.object({
@@ -3788,6 +3819,16 @@ export const accountApiCheckoutSchema = z.object({
     starts_at: billingInstantSchema,
     replaces_current: z.boolean(),
     mode: z.enum(["test", "live"]).nullable(),
+    /** What a discount code takes off; `amount` stays the plan's own price. */
+    coupon: z
+      .object({
+        code: z.string().min(1).max(64),
+        discount: billingMoneySchema,
+        discounted_amount: billingMoneySchema,
+        cycles: z.number().int().positive().nullable(),
+      })
+      .nullable()
+      .optional(),
   }),
   replayed: z.boolean().optional(),
 });
@@ -3860,7 +3901,7 @@ export async function fetchAccountApiBilling(
 
 export async function startAccountApiCheckout(
   accessToken: string,
-  body: Readonly<{ plan: string; interval: string; currency: string }>,
+  body: Readonly<{ plan: string; interval: string; currency: string; coupon?: string | undefined }>,
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<AccountApiCheckout> {
   const payload = await postAccountApiJson("me/billing/checkout", accessToken, body, options);
@@ -3919,4 +3960,191 @@ export async function fetchAccountApiAdminUserBilling(
   const route = `admin/users/${encodeURIComponent(parsedUserId.data)}/billing`;
   const payload = await fetchAccountApiJson(route, accessToken, options);
   return parseAccountApiPayload(accountApiAdminUserBillingSchema, payload, route, "GET");
+}
+
+// ------------------------------------------------------------------ discount codes
+//
+// A code names a Razorpay offer, which is what actually takes the money off; the service
+// keeps the rules (plans, window, uses) and the console shows and edits them. Like billing,
+// these response schemas drop fields they do not know rather than refusing them, and every
+// money figure is a whole number of the smallest unit. The request bodies are strict and
+// live in `coupons.ts`, where the forms that build them can read them too.
+
+const couponMoneySchema = z.number().int().nonnegative();
+const couponInstantSchema = z.string().min(1).max(64).nullable();
+
+export const accountApiAdminCouponSchema = z.object({
+  code: z.string().min(1).max(64),
+  description: z.string().max(400),
+  kind: z.enum(COUPON_KINDS),
+  percent_off: z.number().int().min(0).max(100).nullable(),
+  amount_off: couponMoneySchema.nullable(),
+  currency: z.string().max(3).nullable(),
+  plans: z.array(z.string().max(20)).max(8),
+  intervals: z.array(z.string().max(10)).max(4),
+  duration: z.enum(COUPON_DURATIONS),
+  cycles: z.number().int().positive().nullable(),
+  starts_at: couponInstantSchema,
+  expires_at: couponInstantSchema,
+  max_redemptions: z.number().int().positive().nullable(),
+  max_per_account: z.number().int().positive(),
+  redeemed: z.number().int().nonnegative(),
+  held: z.number().int().nonnegative(),
+  active: z.boolean(),
+  status: z.string().max(20),
+  razorpay_offer_id: z.string().max(64),
+  terms_locked: z.boolean(),
+  version: z.number().int().nonnegative(),
+  created_at: couponInstantSchema,
+  updated_at: couponInstantSchema,
+  /** The service's instruction for checking the offer by hand: Razorpay will not show one's discount. */
+  operator_check: z.string().max(1000),
+});
+
+export type AccountApiAdminCoupon = z.infer<typeof accountApiAdminCouponSchema>;
+
+export const accountApiAdminCouponsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  coupons: z.array(accountApiAdminCouponSchema).max(500),
+  generated_at: z.string().max(64).nullable().optional(),
+});
+
+export type AccountApiAdminCoupons = z.infer<typeof accountApiAdminCouponsSchema>;
+
+/** What a create or an edit answers: the code as it now stands. */
+export const accountApiAdminCouponWriteSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  coupon: accountApiAdminCouponSchema,
+  audited: z.boolean().optional(),
+  replayed: z.boolean().optional(),
+});
+
+export type AccountApiAdminCouponWrite = z.infer<typeof accountApiAdminCouponWriteSchema>;
+
+const couponRedemptionSchema = z.object({
+  id: z.string().max(64),
+  /** Null once the account has been erased; the use still counts. */
+  account_id: z.string().max(64).nullable(),
+  email: z.string().max(320).nullable(),
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  razorpay_subscription_id: z.string().max(64),
+  redeemed_at: couponInstantSchema,
+});
+
+export type AccountApiCouponRedemption = z.infer<typeof couponRedemptionSchema>;
+
+export const accountApiAdminCouponRedemptionsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  coupon: accountApiAdminCouponSchema,
+  redemptions: z.array(couponRedemptionSchema).max(500),
+  generated_at: z.string().max(64).nullable().optional(),
+});
+
+export type AccountApiAdminCouponRedemptions = z.infer<
+  typeof accountApiAdminCouponRedemptionsSchema
+>;
+
+const couponQuoteSchema = z.object({
+  plan: z.string().max(20),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  amount: couponMoneySchema,
+  discount: couponMoneySchema,
+  discounted_amount: couponMoneySchema,
+  cycles: z.number().int().positive().nullable(),
+});
+
+/** `me/billing/coupon/check`: the code's terms as a customer may see them, and the prices. */
+export const accountApiCouponCheckSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  coupon: z.object({
+    code: z.string().min(1).max(64),
+    description: z.string().max(400),
+    kind: z.enum(COUPON_KINDS),
+    percent_off: z.number().int().min(0).max(100).nullable(),
+    amount_off: couponMoneySchema.nullable(),
+    currency: z.string().max(3).nullable(),
+    duration: z.enum(COUPON_DURATIONS),
+    cycles: z.number().int().positive().nullable(),
+    plans: z.array(z.string().max(20)).max(8),
+    intervals: z.array(z.string().max(10)).max(4),
+  }),
+  quotes: z.array(couponQuoteSchema).max(16),
+  checks_left: z.number().int().nonnegative().optional(),
+});
+
+export type AccountApiCouponCheck = z.infer<typeof accountApiCouponCheckSchema>;
+
+/**
+ * The route for one code. The code is checked against the service's own shape and encoded
+ * besides, so nothing typed into an address can reach a different route.
+ */
+function couponRoute(code: string, suffix: "/update" | "/redemptions"): string {
+  const normalised = normaliseCouponCode(code);
+  if (!COUPON_CODE_PATTERN.test(normalised)) throw new AccountApiUnavailableError();
+  return `admin/coupons/${encodeURIComponent(normalised)}${suffix}`;
+}
+
+/** Every code, newest first, at most 500. */
+export async function fetchAccountApiAdminCoupons(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminCoupons> {
+  const payload = await fetchAccountApiJson("admin/coupons", accessToken, options);
+  return parseAccountApiPayload(accountApiAdminCouponsSchema, payload, "admin/coupons", "GET");
+}
+
+export async function createAccountApiAdminCoupon(
+  accessToken: string,
+  body: AdminCouponCreateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminCouponWrite> {
+  const route = "admin/coupons/create";
+  const parsed = adminCouponCreateBodySchema.safeParse(body);
+  if (!parsed.success) throw new AccountApiUnavailableError();
+  const payload = await postAccountApiJson(route, accessToken, parsed.data, options);
+  return parseAccountApiPayload(accountApiAdminCouponWriteSchema, payload, route, "POST");
+}
+
+/** Only the fields in `body` change. Deactivating is `{ expected_version, active: false }`. */
+export async function updateAccountApiAdminCoupon(
+  accessToken: string,
+  code: string,
+  body: AdminCouponUpdateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminCouponWrite> {
+  const route = couponRoute(code, "/update");
+  const parsed = adminCouponUpdateBodySchema.safeParse(body);
+  if (!parsed.success) throw new AccountApiUnavailableError();
+  const payload = await postAccountApiJson(route, accessToken, parsed.data, options);
+  return parseAccountApiPayload(accountApiAdminCouponWriteSchema, payload, route, "POST");
+}
+
+export async function fetchAccountApiAdminCouponRedemptions(
+  accessToken: string,
+  code: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminCouponRedemptions> {
+  const route = couponRoute(code, "/redemptions");
+  const payload = await fetchAccountApiJson(route, accessToken, options);
+  return parseAccountApiPayload(accountApiAdminCouponRedemptionsSchema, payload, route, "GET");
+}
+
+/** What a code would take off. The service counts every check against an hourly limit. */
+export async function checkAccountApiCoupon(
+  accessToken: string,
+  body: CouponCheckRequest,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiCouponCheck> {
+  const route = "me/billing/coupon/check";
+  const parsed = couponCheckRequestSchema.safeParse(body);
+  if (!parsed.success) throw new AccountApiUnavailableError();
+  const payload = await postAccountApiJson(route, accessToken, parsed.data, options);
+  return parseAccountApiPayload(accountApiCouponCheckSchema, payload, route, "POST");
 }

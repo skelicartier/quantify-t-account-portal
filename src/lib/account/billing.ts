@@ -33,16 +33,47 @@ export const CHECKOUT_THEME_COLOR = "#9810fa";
 export const CONFIRM_POLL_MS = 3000;
 export const CONFIRM_TIMEOUT_MS = 120_000;
 
+/**
+ * A discount code as the service stores it: upper case letters, digits and dashes, 3 to 32.
+ * People type codes in any case, so what they type is trimmed and upper-cased first
+ * (`normaliseCouponCode`) and only then held against this.
+ */
+export const COUPON_CODE_PATTERN = /^[A-Z0-9-]{3,32}$/u;
+export const COUPON_CODE_MAX_LENGTH = 32;
+
+export function normaliseCouponCode(value: unknown): string {
+  return typeof value === "string" ? value.trim().toUpperCase() : "";
+}
+
+export const couponCodeSchema = z.string().regex(COUPON_CODE_PATTERN);
+
 /** What the page may ask the server to start. Strict: nothing else is sent on. */
 export const checkoutRequestSchema = z
   .object({
     plan: z.enum(PAID_PLANS),
     interval: z.enum(BILLING_INTERVALS),
     currency: z.enum(BILLING_CURRENCIES),
+    /** A discount code the page checked and showed on this plan's card. */
+    coupon: couponCodeSchema.optional(),
   })
   .strict();
 
 export type CheckoutRequest = z.infer<typeof checkoutRequestSchema>;
+
+/**
+ * Asking what a code takes off. Without a plan and an interval the service quotes every plan
+ * for sale the code applies to, which is what the page wants: one check prices every card.
+ */
+export const couponCheckRequestSchema = z
+  .object({
+    code: couponCodeSchema,
+    plan: z.enum(PAID_PLANS).optional(),
+    interval: z.enum(BILLING_INTERVALS).optional(),
+    currency: z.enum(BILLING_CURRENCIES).optional(),
+  })
+  .strict();
+
+export type CouponCheckRequest = z.infer<typeof couponCheckRequestSchema>;
 
 /** What Razorpay Checkout's success handler receives for a subscription. */
 export const checkoutResponseSchema = z
@@ -69,6 +100,16 @@ export type CheckoutOptions = {
   startsAt: string | null;
   replacesCurrent: boolean;
   testMode: boolean;
+  /** The discount the service applied to this checkout, when a code was sent. */
+  coupon?: CheckoutCoupon | null;
+};
+
+/** `checkout.coupon`: what the code takes off this subscription, in the smallest unit. */
+export type CheckoutCoupon = {
+  code: string;
+  discount: number;
+  discountedAmount: number;
+  cycles: number | null;
 };
 
 /**
@@ -82,7 +123,10 @@ export const PAYMENT_BEING_CONFIRMED =
 export type CheckoutStart =
   | { status: "ready"; checkout: CheckoutOptions }
   | { status: "error"; message: string }
-  | { status: "awaiting_confirmation"; message: string };
+  | { status: "awaiting_confirmation"; message: string }
+  // The discount code was refused when the checkout was asked for (it expired, or its last
+  // use went, since it was checked): nothing was started, and the page drops the code.
+  | { status: "coupon_refused"; message: string };
 
 export type Confirmation =
   | { status: "confirmed"; scheduled: boolean }
@@ -317,4 +361,162 @@ export function cancelMode(billing: AccountApiBillingState): CancelMode | null {
   // that subscription is still running at Razorpay.
   if (standing === "changing") return "now";
   return null;
+}
+
+// ------------------------------------------------------------------ discount codes
+//
+// A code is checked before it is paid with: the service answers what each plan costs with it,
+// and the page shows that on the cards. Every amount is the service's, in the smallest unit;
+// nothing here works out a discount, it only says what the service worked out.
+
+/** A code's terms, as the page describes them to the customer. */
+export type CouponTerms = {
+  kind: "percent" | "amount";
+  percentOff: number | null;
+  amountOff: number | null;
+  currency: string | null;
+  duration: "cycles" | "forever";
+  cycles: number | null;
+  plans: string[];
+  intervals: string[];
+};
+
+/** One plan's price with the code. */
+export type CouponQuote = {
+  plan: string;
+  interval: string;
+  currency: string;
+  /** The plan's own price, charged once the discounted cycles are over. */
+  amount: number;
+  discount: number;
+  discountedAmount: number;
+  /** How many billing cycles get the discounted amount; null for every cycle. */
+  cycles: number | null;
+};
+
+export type CouponCheck =
+  | { status: "applied"; code: string; terms: CouponTerms; quotes: CouponQuote[] }
+  | { status: "refused"; message: string }
+  | { status: "error"; message: string };
+
+/** Said for a refusal the console has no sentence of its own for. */
+export const COUPON_REFUSED_FALLBACK = "That discount code cannot be used.";
+
+/** "1 Dec 2026": the day a code opens, said in UTC because the server does not know the reader's zone. */
+function couponDay(instant: number): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(instant));
+}
+
+/**
+ * The service's reason for refusing a code, in the console's own words.
+ *
+ * Only `details.refusal` and the few values a sentence names (`plan`, `interval`, `currency`,
+ * `starts_at`) are read, and each is matched against what it may be. The service's `message`
+ * and `reason` are never shown, so nothing it writes reaches the customer as it wrote it.
+ */
+export function couponRefusalMessage(details: Readonly<Record<string, unknown>>): string {
+  switch (details.refusal) {
+    case "unknown":
+      return "This code is not valid.";
+    case "inactive":
+      return "This code is no longer active.";
+    case "not_started": {
+      const starts = typeof details.starts_at === "string" ? Date.parse(details.starts_at) : NaN;
+      return Number.isFinite(starts)
+        ? `This code can be used from ${couponDay(starts)}.`
+        : "This code cannot be used yet.";
+    }
+    case "expired":
+      return "This code has expired.";
+    case "plan":
+      if (details.plan === "pro" || details.plan === "desk") {
+        return `This code is not for the ${planLabel(details.plan)} plan.`;
+      }
+      return "This code is not for that plan.";
+    case "interval":
+      if (details.interval === "monthly" || details.interval === "yearly") {
+        return `This code is not for ${details.interval} billing.`;
+      }
+      return "This code is not for that billing period.";
+    case "currency":
+      if (details.currency === "INR") return "This code is not for payments in rupees.";
+      if (details.currency === "USD") return "This code is not for payments in US dollars.";
+      return "This code is not for payments in that currency.";
+    case "used_up":
+      return "This code has been used as many times as it can be.";
+    case "held":
+      return "Every remaining use of this code is held by a checkout in progress. Try again in half an hour.";
+    case "account_limit":
+      return "You have already used this code.";
+    case "staff_plan":
+      return "This code cannot be used while your plan is one our team set. Write to support.";
+    case "not_offered":
+      return "This code is not for any plan on sale.";
+    case "unavailable":
+      return "This code cannot be used right now. Subscribe without it, or write to support.";
+    default:
+      return COUPON_REFUSED_FALLBACK;
+  }
+}
+
+/**
+ * Over the hourly limit on code checks. The service says how long is left; anything that is
+ * not a sensible number of seconds is said as "later" rather than shown.
+ */
+export function couponRateLimitMessage(details: Readonly<Record<string, unknown>>): string {
+  const seconds = details.retry_after_seconds;
+  if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 && seconds <= 7200) {
+    const minutes = Math.max(1, Math.ceil(seconds / 60));
+    return `Too many discount codes have been tried on this account. Try again in ${minutes} ${
+      minutes === 1 ? "minute" : "minutes"
+    }.`;
+  }
+  return "Too many discount codes have been tried on this account. Try again later.";
+}
+
+/** "50% off" or "₹500 off". */
+export function couponOffLabel(
+  terms: Pick<CouponTerms, "kind" | "percentOff" | "amountOff" | "currency">,
+): string {
+  if (terms.kind === "percent" && terms.percentOff !== null) return `${terms.percentOff}% off`;
+  if (terms.kind === "amount" && terms.amountOff !== null && terms.currency) {
+    return `${formatMoney(terms.amountOff, terms.currency)} off`;
+  }
+  return "A discount";
+}
+
+/** The line beside an applied code: what it takes off, and for how long. */
+export function couponTermsLine(terms: CouponTerms): string {
+  const off = couponOffLabel(terms);
+  if (terms.duration === "forever" || terms.cycles === null) return `${off} every billing cycle.`;
+  return terms.cycles === 1
+    ? `${off} the first billing cycle.`
+    : `${off} the first ${terms.cycles} billing cycles.`;
+}
+
+/** What a code does to one card's price: how long the lower price lasts, and what follows. */
+export function couponQuoteLine(code: string, quote: CouponQuote): string {
+  const word = intervalWord(quote.interval);
+  const discounted = formatMoney(quote.discountedAmount, quote.currency);
+  if (quote.cycles === null) {
+    return `With ${code}: ${discounted} every ${word} for as long as the subscription runs.`;
+  }
+  const span = quote.cycles === 1 ? `the first ${word}` : `the first ${quote.cycles} ${word}s`;
+  return `With ${code}: ${discounted} a ${word} for ${span}, then ${priceLine(quote.amount, quote.currency, quote.interval)}.`;
+}
+
+export function findQuote(
+  quotes: readonly CouponQuote[],
+  plan: string,
+  interval: string,
+  currency: string,
+): CouponQuote | undefined {
+  return quotes.find(
+    (quote) => quote.plan === plan && quote.interval === interval && quote.currency === currency,
+  );
 }

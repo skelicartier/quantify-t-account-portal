@@ -207,7 +207,7 @@ export function BillingPlans({
       setPhase({ kind: "slow" });
       return;
     }
-    if (started.status === "error") {
+    if (started.status === "error" || started.status === "coupon_refused") {
       setPhase({ kind: "error", message: started.message });
       return;
     }
