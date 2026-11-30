@@ -1070,18 +1070,17 @@ export function analyzeAccountApi(sources: AccountApiSources): AccountApiEvidenc
         // The export worker's own switch (QT_ACCOUNT_API_EXPORT_WORKER_ENABLED, on unless
         // switched off), no longer the shared, off-by-default `artifact_worker_enabled`.
         "export_worker_enabled",
-        "require_account_export_encryption",
         "claim_account_export_generation_attempt",
         "finish_account_export_generation_attempt",
         "read_account_export_profile",
         "read_account_export_preferences",
         "read_account_export_rows",
-        "read_account_sessions",
-        "read_account_activity_events",
-        "read_notification_receipts",
+        // Since 23 Nov 2026 the file is plain JSON its owner can open, with every section read
+        // through `read_account_export_rows`; it was encrypted under a key only the server
+        // held. Old encrypted jobs are still served, which `lifecycle` below holds.
+        "DATA_ROW_SECTIONS",
+        "EXPORT_CONTENT_TYPE",
         "write_private_artifact",
-        "Fernet",
-        "application/octet-stream",
         "export generation unavailable",
         "ACCOUNT_EXPORT_EVENT_GENERATED",
       ]) &&
@@ -1094,6 +1093,7 @@ export function analyzeAccountApi(sources: AccountApiSources): AccountApiEvidenc
         "portfolio_accounts",
         "watchlists",
         ".json.enc",
+        "application/octet-stream",
       ]) &&
       includesAll(sources.functionApp, ["account_export_worker", "run_account_export_worker"]) &&
       includesAll(modules.audit, ['"account.exported"']) &&
@@ -1111,8 +1111,7 @@ export function analyzeAccountApi(sources: AccountApiSources): AccountApiEvidenc
         "def read_account_export_rows",
         "portfolio_transactions",
         "app_user_profiles",
-      ]) &&
-      includesAll(modules.app, ["application/octet-stream", ".json.enc"]),
+      ]),
     accountDeletionCleanupWorker:
       includesAll(modules.account_deletion_worker, [
         "def run_account_deletion_cleanup_worker",
@@ -1120,8 +1119,8 @@ export function analyzeAccountApi(sources: AccountApiSources): AccountApiEvidenc
         "claim_account_deletion_cleanup_attempt",
         "finish_account_deletion_cleanup_attempt",
         "revoke_account_sessions_for_deletion",
-        "delete_private_artifacts_for_deletion",
-        "account_export_artifact_ref",
+        // Every export file under the account's prefix, not only the ones its document names.
+        "delete_account_export_artifacts",
         "PROVIDER_DELETE_BLOCKER",
         "source-locked",
         "ACCOUNT_DELETION_EVENT_CLEANUP",
