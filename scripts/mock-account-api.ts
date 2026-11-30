@@ -755,6 +755,11 @@ const MOCK_OPEN_ROUTES: readonly string[] = [
   "me/brokers/{connection_id}/delete",
   "me/brokers",
   "me/brokers/authorisations",
+  // Stopping a subscription, and reading it to decide to, as the service's gate allows: an
+  // account declined while it paid for a plan must still be able to stop paying.
+  "me/billing",
+  "me/billing/cancel",
+  "me/billing/invoices",
   // The console's own.
   "me",
   "sessions",
@@ -2144,15 +2149,26 @@ const ERASURE_STATEMENT = {
     "sessions and sign-in history (with the IP addresses and devices recorded), broker " +
     "connections, orders and authorisations (trading is switched off and every working " +
     "order is asked to cancel first), portfolios, watchlists, alerts, chats, morning briefs, " +
-    "plan and usage, notices addressed to you and your support conversations.",
+    "plan, subscriptions and usage, notices addressed to you and your support conversations.",
   kept: [
     "A record that an erasure happened: a one-way hash of the account id, when, and how many " +
       "records went. It holds no account id, email address or name.",
     "Support conversations sent from your email address before you verified it, because " +
       "nothing shows they were yours.",
+    "A record of each payment and refund — amount, currency, date, plan and the payment " +
+      "processor's references — without your account, name or email address on it, for eight " +
+      "financial years, because Indian company and tax law (Companies Act 2013 s.128, CGST Act " +
+      "2017 s.36, Income-tax Act 1961 s.44AA) require the company to keep its books of account " +
+      "that long. Any subscription still running is cancelled first.",
+    "A record of what each AI request cost (the model, the tokens and the price), without " +
+      "your account on it. No question or answer is in it.",
+    "A record that a discount code was used (the code, the plan and when), without your " +
+      "account on it, so the code's limit stays as it was.",
     "Records in Quantify Terminal's staff systems (sales, support desk, billing). The erasure " +
       "asks our privacy desk to erase them; invoices and other records the law requires us to " +
       "keep are kept for as long as it requires.",
+    "Copies held in the database's backups and in earlier versions of stored files, until " +
+      "they are removed on a rolling basis, within 30 days.",
   ],
 } as const;
 

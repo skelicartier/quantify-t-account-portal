@@ -36,20 +36,39 @@ function pythonMessage(source: string, constant: string): string {
   return match ? joinLiterals(match[1]!) : "";
 }
 
-/** The items of a Python list of (possibly concatenated) string literals. */
-function pythonStringList(text: string): string[] {
+/**
+ * The items of a Python list of (possibly concatenated) string literals. An item may also
+ * name a module constant (`PAYMENT_RECORDS_KEPT`), which `constants` resolves, and comment
+ * lines are skipped: the service's list has had both since payments, and reading only
+ * literals found no items at all.
+ */
+function pythonStringList(text: string, constants: (name: string) => string = () => ""): string[] {
   const items: string[] = [];
   let current = "";
-  for (const match of text.matchAll(/"((?:[^"\\]|\\.)*)"|,/gu)) {
+  const code = text
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("#"))
+    .join("\n");
+  for (const match of code.matchAll(/"((?:[^"\\]|\\.)*)"|,|\b([A-Z][A-Z0-9_]+)\b/gu)) {
     if (match[0] === ",") {
       if (current) items.push(current);
       current = "";
+    } else if (match[2]) {
+      current += constants(match[2]);
     } else {
       current += match[1];
     }
   }
   if (current) items.push(current);
   return items;
+}
+
+/** A module constant written as a parenthesised run of string literals: `NAME = ( "..." "..." )`. */
+function pythonParenthesised(source: string, name: string): string {
+  // Matched as a run of literals, because the prose itself contains ")".
+  const literal = String.raw`"(?:[^"\\]|\\.)*"`;
+  const match = source.match(new RegExp(`^${name}\\s*=\\s*\\(((?:\\s*${literal})+)\\s*\\)`, "mu"));
+  return match ? joinLiterals(match[1]!) : "";
 }
 
 describe.skipIf(!available)("the service's own words", () => {
@@ -79,11 +98,13 @@ describe.skipIf(!available)("the service's own words", () => {
     const erasedRun = statement.match(
       new RegExp(`"erased":\\s*\\(((?:\\s*${literal})+)\\s*\\)`, "u"),
     );
-    const keptRun = statement.match(
-      new RegExp(`"kept":\\s*\\[((?:\\s*${literal}\\s*,?)+)\\s*\\]`, "u"),
+    const keptStart = statement.indexOf('"kept": [');
+    const keptRun = statement.slice(
+      keptStart + '"kept": ['.length,
+      statement.indexOf("\n    ],", keptStart),
     );
     const serviceErased = joinLiterals(erasedRun?.[1] ?? "");
-    const serviceKept = pythonStringList(keptRun?.[1] ?? "");
+    const serviceKept = pythonStringList(keptRun, (name) => pythonParenthesised(erasure, name));
     expect(serviceErased.length).toBeGreaterThan(100);
     expect(serviceKept.length).toBeGreaterThan(0);
 
