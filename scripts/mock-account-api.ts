@@ -21,6 +21,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import { OFFERS, billingState } from "../tests/fixtures/billing";
+import { ADDON_OFFERS, adminCatalogue, publicPricing } from "../tests/fixtures/catalogue";
+
+/**
+ * Payments as production has them until the founder's Razorpay account is approved: off, so
+ * every page says "Purchases open soon". MOCK_PAYMENTS=on sells the plans and add-ons.
+ */
+const PAYMENTS_ON = process.env.MOCK_PAYMENTS === "on";
+
 const PORT = Number(process.env.MOCK_PORT ?? 7071);
 const DEGRADED = new Set(
   String(process.env.MOCK_DEGRADE ?? "")
@@ -58,6 +67,7 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "staff:write",
     "coupons:read",
     "coupons:write",
+    "plans:write",
   ],
   admin: [
     "account:read-self",
@@ -573,6 +583,13 @@ const subscriptionVersions = new Map<string, number>();
 
 /** Open trial windows, keyed by account. A trial is a window on a plan, not a plan. */
 const trialEnds = new Map<string, string>();
+// MOCK_TRIAL=on starts user@example.test on the seven-day trial an approved account gets.
+if (process.env.MOCK_TRIAL === "on") {
+  trialEnds.set(
+    "9d3f5b71-4c6e-4a8b-9c0d-1e3f5a7b9c33",
+    new Date(Date.now() + 7 * 86_400_000).toISOString(),
+  );
+}
 
 const TRIAL_PLAN: PlanKey = "desk";
 /** The trial's own Deep Research cap, applied before overrides so it can still be raised. */
@@ -2266,6 +2283,10 @@ const server = createServer(async (request, response) => {
 
   // ---- auth ---------------------------------------------------------------------
   if (route === "health") return ok(response, { status: "ok", environment: "mock" });
+  // The price list is anonymous, as on the service: the website's build reads it.
+  if (route === "public/pricing") {
+    return ok(response, publicPricing());
+  }
   if (route === "auth/login") {
     const email = String(json.email ?? "");
     const bucketKey = email.trim().toLowerCase();
@@ -2614,7 +2635,40 @@ const server = createServer(async (request, response) => {
     });
   }
   if (route === "me/entitlements") {
-    return ok(response, entitlementDocument(me.id, me.tier));
+    const document = entitlementDocument(me.id, me.tier);
+    // What the account has, in one word (30 Nov 2026): the Owner's all access, a plan, its
+    // trial, or nothing.
+    const access =
+      persona === "owner"
+        ? "owner"
+        : document.trial_ends_at
+          ? "trial"
+          : canonicalPlan(me.tier) === "free"
+            ? "none"
+            : "paid";
+    return ok(response, { ...document, access, addons: [], data_packs: {} });
+  }
+  if (route === "me/billing" && method === "GET") {
+    return ok(response, {
+      billing: billingState({ enabled: PAYMENTS_ON }),
+      offers: PAYMENTS_ON
+        ? [
+            ...OFFERS,
+            {
+              plan: "desk",
+              interval: "monthly",
+              currency: "INR",
+              amount: 2_949_882,
+              available: true,
+            },
+          ]
+        : [],
+      addon_offers: PAYMENTS_ON ? ADDON_OFFERS : [],
+      generated_at: iso(0),
+    });
+  }
+  if (route === "admin/plans" && method === "GET" && persona === "owner") {
+    return ok(response, adminCatalogue());
   }
   // Spending an allowance, against the same USAGE store the entitlement document reads — so
   // a client that reserves here sees the number move when it asks again, and exhausts the

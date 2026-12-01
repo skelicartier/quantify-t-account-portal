@@ -97,11 +97,12 @@ export function formatTrialValue(key: string, value: AccountApiPlanValue | undef
 }
 
 export function formatPlanName(plan: string): string {
+  // The plans as they are sold; the keys stay as they were (30 Nov 2026).
   const names: Record<string, string> = {
-    free: "Free",
-    pro: "Pro",
-    desk: "Desk",
-    teams: "Teams",
+    free: "No plan",
+    pro: "Terminal",
+    desk: "Terminal Pro",
+    teams: "Enterprise",
     trial: "Trial",
   };
   return names[plan] ?? plan;
@@ -190,7 +191,11 @@ export function parseTrialForm(formData: FormData, plans: readonly string[]): Pa
   const value = (key: string) => String(formData.get(`value:${key}`) ?? "").trim();
   if (mode("plan") === "set") {
     if (!plans.includes(value("plan")) || value("plan") === "free") {
-      return { ok: false, key: "plan", message: "Choose Pro, Desk or Teams for the trial." };
+      return {
+        ok: false,
+        key: "plan",
+        message: "Choose Terminal, Terminal Pro or Enterprise for the trial.",
+      };
     }
     overrides.plan = value("plan");
   } else if (mode("plan") !== "default") {

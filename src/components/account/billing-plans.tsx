@@ -43,7 +43,12 @@ import {
   type RazorpayConstructor,
   type RazorpayHandlerResponse,
 } from "@/lib/account/razorpay-checkout";
-import type { AccountApiBillingOffer, AccountApiBillingState } from "@/lib/admin/account-api";
+import { listedPrice, publicPlan } from "@/lib/account/commerce";
+import type {
+  AccountApiBillingOffer,
+  AccountApiBillingState,
+  AccountApiPublicPricing,
+} from "@/lib/admin/account-api";
 import {
   featureLabel,
   featureUnit,
@@ -57,6 +62,8 @@ import {
 type BillingPlansProps = {
   offers: readonly AccountApiBillingOffer[];
   billing: AccountApiBillingState;
+  /** The public price list: each plan's name, line and price before GST. */
+  pricing?: AccountApiPublicPricing | null;
   startCheckout: (input: {
     plan: PaidPlan;
     interval: BillingInterval;
@@ -161,6 +168,7 @@ async function waitForConfirmation(
 export function BillingPlans({
   offers,
   billing,
+  pricing = null,
   startCheckout,
   confirmCheckout,
   checkCoupon,
@@ -393,12 +401,14 @@ export function BillingPlans({
               ? couponMissNote(couponApplied, plan, interval)
               : null;
           const titleId = `billing-plan-${plan}`;
+          const listing = pricing ? publicPlan(pricing, plan) : undefined;
+          const listed = listing ? listedPrice(listing, interval, currency) : null;
           return (
             <Card
               key={plan}
               titleId={titleId}
-              title={planLabel(plan)}
-              description={planDescription(plan)}
+              title={listing?.name ?? planLabel(plan)}
+              description={listing?.tagline ?? planDescription(plan)}
               important={billing.subscription?.plan === plan && Boolean(changing)}
               actions={
                 action && (
@@ -422,6 +432,16 @@ export function BillingPlans({
                     </span>{" "}
                     <span className="quiet">a {intervalWord(interval)}</span>{" "}
                     <s className="quiet num">{formatMoney(quote.amount, quote.currency)}</s>
+                  </>
+                ) : offer?.available && listed ? (
+                  // The price before GST, as the website shows it; the total is what Razorpay
+                  // charges, said beside it so nobody meets a larger number in checkout.
+                  <>
+                    <span className="num">{listed.display}</span>{" "}
+                    <span className="quiet">
+                      a {intervalWord(interval)}
+                      {currency === "INR" ? ` + GST (${listed.total_display} in all)` : ""}
+                    </span>
                   </>
                 ) : offer?.available && offer.amount !== null ? (
                   <>

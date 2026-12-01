@@ -62,7 +62,7 @@ describe("AccountOverview", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Avery Stone" })).toBeVisible();
     expect(screen.getByText("user@example.com")).toBeVisible();
     // The stored tier is legacy text; the plan it resolves to is what the reader is on.
-    expect(screen.getAllByText("Desk").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Terminal Pro").length).toBeGreaterThan(0);
     expect(screen.getByText("Active")).toBeVisible();
     expect(screen.getByText("3 Jan 2024")).toBeVisible();
     expect(screen.getByText("Owner")).toBeVisible();

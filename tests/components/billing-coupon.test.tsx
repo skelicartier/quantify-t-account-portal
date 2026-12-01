@@ -31,7 +31,7 @@ const READY: CheckoutStart = {
     key: "rzp_test_TESTKEY0000001",
     subscription_id: SUBSCRIPTION_ID,
     name: "Quantify Terminal",
-    description: "Pro plan, billed monthly",
+    description: "Terminal plan, billed monthly",
     prefill: { email: "user@example.test", name: "Uma Tester" },
     plan: "pro",
     interval: "monthly",
@@ -137,7 +137,7 @@ it("checks a code and shows the discounted price and the cycles it lasts on the 
   await apply(user, "launch50");
 
   expect(checks).toHaveBeenCalledWith({ code: "LAUNCH50", currency: "INR" });
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByText("₹1,249.50")).toBeInTheDocument();
   expect(
     within(pro).getByText(
@@ -148,11 +148,11 @@ it("checks a code and shows the discounted price and the cycles it lasts on the 
   expect(applied).toHaveTextContent("LAUNCH50 applied: 50% off the first 3 billing cycles.");
 
   // A plan the code is not for keeps its own price, and says so.
-  const desk = screen.getByRole("article", { name: "Desk" });
+  const desk = screen.getByRole("article", { name: "Terminal Pro" });
   expect(within(desk).getByText("₹9,999")).toBeInTheDocument();
-  expect(within(desk).getByText("LAUNCH50 is not for the Desk plan.")).toBeInTheDocument();
+  expect(within(desk).getByText("LAUNCH50 is not for the Terminal Pro plan.")).toBeInTheDocument();
 
-  await user.click(within(pro).getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(within(pro).getByRole("button", { name: "Subscribe to Terminal" }));
   expect(starts).toHaveBeenCalledWith({
     plan: "pro",
     interval: "monthly",
@@ -166,7 +166,7 @@ it("sends no code with a plan whose card does not show it", async () => {
   const { starts } = renderPlans();
   await apply(user, "LAUNCH50");
 
-  await user.click(screen.getByRole("button", { name: "Subscribe to Desk" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal Pro" }));
   expect(starts).toHaveBeenCalledWith({ plan: "desk", interval: "monthly", currency: "INR" });
 });
 
@@ -176,7 +176,7 @@ it("says the code is not for a billing period it does not cover", async () => {
   await apply(user, "LAUNCH50");
   await user.click(screen.getByRole("button", { name: "Yearly" }));
 
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByText("₹24,990")).toBeInTheDocument();
   expect(within(pro).getByText("LAUNCH50 is not for yearly billing.")).toBeInTheDocument();
 });
@@ -202,7 +202,7 @@ it("says a discount on every cycle without an end", async () => {
   });
   await apply(user, "FLAT500");
 
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByText("₹1,999")).toBeInTheDocument();
   expect(
     within(pro).getByText("With FLAT500: ₹1,999 every month for as long as the subscription runs."),
@@ -223,9 +223,9 @@ it("says why a code was refused and leaves the prices as they are", async () => 
     expect.stringContaining("This code has expired."),
   );
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByText("₹2,499"),
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("₹2,499"),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   expect(starts).toHaveBeenCalledWith({ plan: "pro", interval: "monthly", currency: "INR" });
 });
 
@@ -260,10 +260,10 @@ it("lets the customer remove the code, which puts the prices back", async () => 
   await apply(user, "LAUNCH50");
   await user.click(screen.getByRole("button", { name: "Remove code" }));
 
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByText("₹2,499")).toBeInTheDocument();
   expect(within(pro).queryByText(/With LAUNCH50/u)).not.toBeInTheDocument();
-  await user.click(within(pro).getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(within(pro).getByRole("button", { name: "Subscribe to Terminal" }));
   expect(starts).toHaveBeenCalledWith({ plan: "pro", interval: "monthly", currency: "INR" });
 });
 
@@ -273,12 +273,12 @@ it("drops a code the service refuses at checkout and says why", async () => {
     startCheckout: async () => ({ status: "coupon_refused", message: "This code has expired." }),
   });
   await apply(user, "LAUNCH50");
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This code has expired.");
   expect(screen.queryByRole("group", { name: "Discount code" })).not.toBeInTheDocument();
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByText("₹2,499"),
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("₹2,499"),
   ).toBeInTheDocument();
 });
 
@@ -303,15 +303,19 @@ it("prices the code again, once, in a currency it has not been checked in", asyn
   expect(
     await screen.findByText("This code is not for payments in US dollars."),
   ).toBeInTheDocument();
-  expect(within(screen.getByRole("article", { name: "Pro" })).getByText("$39")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("$39"),
+  ).toBeInTheDocument();
 
   // Both answers are kept: switching back and forth asks nothing more.
   await user.click(screen.getByRole("button", { name: "INR" }));
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByText("₹1,249.50"),
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("₹1,249.50"),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "USD" }));
-  expect(within(screen.getByRole("article", { name: "Pro" })).getByText("$39")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("$39"),
+  ).toBeInTheDocument();
   expect(checks).toHaveBeenCalledTimes(2);
 });
 
@@ -319,7 +323,7 @@ it("shows no discounted price on the plan the account is already on", async () =
   const user = userEvent.setup();
   renderPlans({ billing: PAID_PRO });
   await apply(user, "LAUNCH50");
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByRole("button", { name: "Current plan" })).toBeDisabled();
   expect(within(pro).getByText("₹2,499")).toBeInTheDocument();
   expect(within(pro).queryByText(/With LAUNCH50/u)).not.toBeInTheDocument();
@@ -342,7 +346,7 @@ it("names the code a subscription was taken out with, in one line", () => {
       cancelAction={vi.fn()}
     />,
   );
-  const card = screen.getByRole("article", { name: "Pro through Razorpay" });
+  const card = screen.getByRole("article", { name: "Terminal through Razorpay" });
   expect(within(card).getByText(/With discount code/u)).toHaveTextContent(
     "With discount code LAUNCH50",
   );

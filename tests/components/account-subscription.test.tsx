@@ -135,7 +135,7 @@ describe("AccountSubscription", () => {
   it("shows the plan, its allowances, and what has been spent against them", () => {
     render(<AccountSubscription view={view} now={NOW} />);
 
-    expect(screen.getByRole("heading", { name: "Pro plan" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Terminal" })).toBeVisible();
     expect(screen.getByText("Claude Haiku")).toBeVisible();
 
     const chat = cellsOf(screen.getByRole("row", { name: /AI chat/iu }));
@@ -164,7 +164,7 @@ describe("AccountSubscription", () => {
 
     const chat = cellsOf(screen.getByRole("row", { name: /AI chat/iu }));
     expect(chat[1]).toHaveTextContent("300 messages a month");
-    expect(chat[1]).not.toHaveTextContent("Included with Pro");
+    expect(chat[1]).not.toHaveTextContent("Included with Terminal");
   });
 
   it("marks a granted allowance as granted, beside what the plan alone includes", () => {
@@ -182,7 +182,7 @@ describe("AccountSubscription", () => {
     expect(research[1]).toHaveTextContent("Granted for your account");
     expect(research[1]).toHaveTextContent("Northgate pilot, agreed 60 days");
     // The plan's own figure earns its place here, because this is the case where it differs.
-    expect(research[1]).toHaveTextContent("Pro includes 12 reports a month");
+    expect(research[1]).toHaveTextContent("Terminal includes 12 reports a month");
   });
 
   it("quotes no plan figure when the service did not say what the plan includes", () => {
@@ -190,7 +190,7 @@ describe("AccountSubscription", () => {
 
     const research = cellsOf(screen.getByRole("row", { name: /Deep Research/iu }));
     expect(research[1]).toHaveTextContent("Granted for your account");
-    expect(research[1]).not.toHaveTextContent("Pro includes");
+    expect(research[1]).not.toHaveTextContent("Terminal includes");
   });
 
   it("says how much AI the account may spend in a day, as the service said it", () => {
@@ -278,8 +278,9 @@ describe("AccountSubscription", () => {
     );
 
     const trial = screen.getByRole("status");
-    expect(trial).toHaveTextContent("You are on a Desk trial");
-    expect(trial).toHaveTextContent("returns to the Free plan");
+    expect(trial).toHaveTextContent("You are on a Terminal Pro trial");
+    // There is no free plan to return to: the app locks until a plan is bought.
+    expect(trial).toHaveTextContent("the desktop app stays locked until a plan is bought");
     expect(within(trial).getByRole("time")).toHaveAttribute("datetime", "2026-09-26T00:00:00.000Z");
 
     // The allowances belong to the plan the trial grants, so the stored tier must not be
@@ -326,7 +327,7 @@ describe("AccountSubscription", () => {
 
     const row = screen.getByRole("row", { name: /Deep Research/iu });
     expect(row).toHaveTextContent("Trial allowance");
-    expect(row).not.toHaveTextContent("Included with Desk");
+    expect(row).not.toHaveTextContent("Included with Terminal Pro");
   });
 
   it("tells the Owner the account has everything rather than naming its stored plan", () => {
@@ -338,5 +339,39 @@ describe("AccountSubscription", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Owner: all access" })).toBeVisible();
+  });
+});
+
+describe("AccountSubscription after the trial (30 Nov 2026)", () => {
+  it("says plainly that an account on no plan is locked, and offers the plans rather than the download", () => {
+    render(
+      <AccountSubscription
+        view={{
+          ...view,
+          entitlements: { ...entitlements, plan: "free", access: "none" },
+        }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "No plan" })).toBeVisible();
+    expect(screen.getByText(/the desktop app is locked but for its Account tab/u)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Plans and add-ons" })).toHaveAttribute(
+      "href",
+      "/account/welcome",
+    );
+    expect(screen.queryByRole("link", { name: "Download the app" })).toBeNull();
+  });
+
+  it("offers the download to a paying or trialling account", () => {
+    render(
+      <AccountSubscription
+        view={{ ...view, entitlements: { ...entitlements, access: "paid" } }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Download the app" })).toHaveAttribute(
+      "href",
+      "/account/download",
+    );
   });
 });

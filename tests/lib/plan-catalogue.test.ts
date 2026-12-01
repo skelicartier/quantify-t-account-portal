@@ -34,11 +34,12 @@ import type { AccountApiEntitlementOverride } from "@/lib/admin/account-api";
  */
 const EXPECTED: Record<string, Array<number | null | boolean>> = {
   // ai_chat, deep_research, pulse_universe, tracked_symbols, watchlists,
-  // portfolios, saved_screens, history_years, point_in_time, export, intelligence
-  free: [20, 1, 25, 50, 2, 1, 2, 5, false, false, false],
-  pro: [300, 10, 250, 500, 25, 10, 50, 15, true, true, true],
-  desk: [1000, 40, 2000, 5000, null, 100, null, null, true, true, true],
-  teams: [1000, 40, 2000, 5000, null, null, null, null, true, true, true],
+  // portfolios, saved_screens, history_years, point_in_time, export, intelligence, api_access
+  // Free is no plan since 30 Nov 2026; portfolios are the founder's plan of 1 Dec 2026.
+  free: [0, 0, 0, 0, 0, 0, 0, 0, false, false, false, false],
+  pro: [300, 10, 250, 500, 25, 2, 50, 15, true, true, true, false],
+  desk: [1000, 40, 2000, 5000, null, 10, null, null, true, true, true, false],
+  teams: [1000, 40, 2000, 5000, null, null, null, null, true, true, true, true],
 };
 
 function override(
@@ -66,9 +67,9 @@ describe("plan catalogue", () => {
     expect(values).toEqual(EXPECTED[plan]);
   });
 
-  it("names the trial as Desk for fourteen days with Deep Research held back", () => {
+  it("names the trial as Terminal Pro for seven days with Deep Research held back", () => {
     expect(TRIAL_PLAN).toBe("desk");
-    expect(TRIAL_DAYS).toBe(14);
+    expect(TRIAL_DAYS).toBe(7);
     expect(TRIAL_DEEP_RESEARCH_CAP).toBe(8);
     expect(TRIAL_DEEP_RESEARCH_CAP).toBeLessThan(
       planDefault("desk", "deep_research").kind === "limit"
@@ -85,6 +86,7 @@ describe("plan catalogue", () => {
       "point_in_time",
       "export",
       "intelligence",
+      "api_access",
     ]);
     expect(isQuotaFeature("intelligence")).toBe(false);
   });
@@ -125,7 +127,8 @@ describe("plan catalogue", () => {
     expect(canonicalPlan(" PRO ")).toBe("pro");
     expect(canonicalPlan("wildly-made-up")).toBe("free");
     expect(canonicalPlan(null)).toBe("free");
-    expect(planLabel("professional")).toBe("Desk");
+    expect(planLabel("professional")).toBe("Terminal Pro");
+    expect(planLabel("free")).toBe("No plan");
   });
 
   it("pins the chat model each plan runs on", () => {

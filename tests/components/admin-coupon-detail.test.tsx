@@ -98,7 +98,7 @@ describe("one code", () => {
     const terms = screen.getByRole("article", { name: "What it takes off, for whom" });
     expect(terms).toHaveTextContent("50% off");
     expect(terms).toHaveTextContent("First 3 billing cycles");
-    expect(terms).toHaveTextContent("Pro, Desk");
+    expect(terms).toHaveTextContent("Terminal, Terminal Pro");
     expect(terms).toHaveTextContent("3 / 100");
     expect(terms).toHaveTextContent("1 held by checkouts in progress");
     expect(terms).toHaveTextContent(OFFER_ID);
@@ -116,14 +116,14 @@ describe("one code", () => {
       "href",
       "/admin/users/7e5f9c11-2a3b-4c5d-8e9f-0a1b2c3d4e66",
     );
-    expect(first).toHaveTextContent("Pro, monthly");
+    expect(first).toHaveTextContent("Terminal, monthly");
     expect(first).toHaveTextContent("INR");
     expect(first).toHaveTextContent("2 Dec 2026, 09:30 UTC");
     expect(first).toHaveTextContent("sub_COUPON00000001");
     // An erased account keeps its use and loses its name.
     expect(erased).toHaveTextContent("Erased account");
     expect(within(erased!).queryByRole("link")).not.toBeInTheDocument();
-    expect(erased).toHaveTextContent("Desk, monthly");
+    expect(erased).toHaveTextContent("Terminal Pro, monthly");
   });
 
   it("says when nobody has used it yet", () => {
@@ -296,9 +296,9 @@ describe("editing it", () => {
     expect(screen.getByLabelText("Amount off")).toHaveValue("500");
     expect(screen.getByLabelText("Razorpay offer")).toBeDisabled();
     // Plans and dates can still change.
-    expect(screen.getByRole("checkbox", { name: "Desk" })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: "Terminal Pro" })).toBeEnabled();
 
-    await user.click(screen.getByRole("checkbox", { name: "Desk" }));
+    await user.click(screen.getByRole("checkbox", { name: "Terminal Pro" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(updateAction).toHaveBeenCalledTimes(1));

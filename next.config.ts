@@ -5,7 +5,7 @@ const developmentScriptSource = process.env.NODE_ENV === "development" ? " 'unsa
 /**
  * Razorpay Checkout, which the subscription page opens to take a payment: its script, the
  * frame its payment form runs in, the calls that script makes, and the logos it shows. Exact
- * hosts, nothing wider, and in the policy of the subscription page alone: on every other page,
+ * hosts, nothing wider, and in the policy of the subscription and welcome pages alone: on every other page,
  * staff pages included, an injected script would have gained two hosts to send data to. A
  * document keeps the policy it was first loaded with, so every way into that page loads it as
  * a document of its own (the rail's link, and BillingPlans for a redirect that did not).
@@ -15,6 +15,8 @@ const RAZORPAY_FRAMES = "https://api.razorpay.com https://checkout.razorpay.com"
 const RAZORPAY_CONNECT = "https://api.razorpay.com https://lumberjack.razorpay.com";
 const RAZORPAY_IMAGES = "https://cdn.razorpay.com";
 const SUBSCRIPTION_PAGE = "/account/subscription";
+/** The first-run page after sign-up, which takes the first payment. */
+const WELCOME_PAGE = "/account/welcome";
 
 function contentSecurityPolicy(razorpay: boolean): string {
   const extra = (sources: string) => (razorpay ? ` ${sources}` : "");
@@ -92,6 +94,10 @@ const nextConfig: NextConfig = {
       // of two rules setting one header, the later wins.
       {
         source: SUBSCRIPTION_PAGE,
+        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy(true) }],
+      },
+      {
+        source: WELCOME_PAGE,
         headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy(true) }],
       },
       {

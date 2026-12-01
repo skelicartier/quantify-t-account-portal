@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card, Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -29,6 +30,7 @@ import {
   QUOTA_FEATURES,
   type FeatureKey,
 } from "@/lib/admin/plan-catalogue";
+import { DOWNLOAD_PATH, WELCOME_PATH } from "@/lib/account/commerce";
 import { formatUsd } from "@/lib/admin/plans";
 import { subscriptionEventLabel } from "@/lib/admin/subscription";
 import type { AccountSubscriptionView } from "@/lib/dal/subscription";
@@ -135,6 +137,16 @@ export function AccountSubscription({
   const onTrial = Boolean(entitlements.trial_ends_at);
   const features = entitlements.features;
   const includedByPlan = entitlements.plan_defaults ?? {};
+  // There is no free plan: an account on none after its trial has nothing but its account.
+  const noPlan = !entitlements.all_access && !onTrial && plan === "free";
+  const endsInNothing = revertsTo === "free";
+  // The desktop app is for an account that can use it; the download page checks again.
+  const mayDownload =
+    entitlements.access === undefined
+      ? !noPlan
+      : entitlements.access === "trial" ||
+        entitlements.access === "paid" ||
+        entitlements.access === "owner";
 
   return (
     <>
@@ -143,14 +155,34 @@ export function AccountSubscription({
         title="Subscription"
         titleId="account-subscription-heading"
         description="Your plan, what it includes, and what you have used so far."
+        actions={
+          <>
+            <ButtonLink href={WELCOME_PATH} variant={mayDownload ? "default" : "primary"}>
+              Plans and add-ons
+            </ButtonLink>
+            {mayDownload && (
+              <ButtonLink href={DOWNLOAD_PATH} variant="primary">
+                Download the app
+              </ButtonLink>
+            )}
+          </>
+        }
       />
 
       <div className="page-content">
         {entitlements.trial_ends_at && (
           <Callout role="status" tone="attention" title={`You are on a ${planLabel(plan)} trial`}>
-            Your trial ends <LocalTime value={entitlements.trial_ends_at} />. After that this
-            account returns to {revertsTo ? `the ${planLabel(revertsTo)} plan` : "its own plan"};
-            nothing you have saved is removed.
+            Your trial ends <LocalTime value={entitlements.trial_ends_at} />.{" "}
+            {endsInNothing
+              ? "After that the desktop app stays locked until a plan is bought"
+              : `After that this account returns to ${revertsTo ? `the ${planLabel(revertsTo)} plan` : "its own plan"}`}
+            ; nothing you have saved is removed.
+          </Callout>
+        )}
+        {noPlan && (
+          <Callout role="status" tone="attention" title="No plan">
+            This account has no plan and no trial running, so the desktop app is locked but for its
+            Account tab. Choose a plan under Plans and add-ons to open it again.
           </Callout>
         )}
 
@@ -162,8 +194,8 @@ export function AccountSubscription({
               entitlements.all_access
                 ? "Owner: all access"
                 : onTrial
-                  ? `${planLabel(plan)} plan (trial)`
-                  : `${planLabel(plan)} plan`
+                  ? `${planLabel(plan)} (trial)`
+                  : planLabel(plan)
             }
             titleId="account-subscription-plan"
             description={
@@ -177,7 +209,9 @@ export function AccountSubscription({
                 <Badge>{planLabel(plan)}</Badge>
                 {revertsTo && (
                   <span className="data-table__secondary">
-                    Reverts to {planLabel(revertsTo)} when the trial ends
+                    {endsInNothing
+                      ? "Locked when the trial ends, until a plan is bought"
+                      : `Reverts to ${planLabel(revertsTo)} when the trial ends`}
                   </span>
                 )}
               </KeyValueRow>

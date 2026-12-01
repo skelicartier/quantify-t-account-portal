@@ -187,7 +187,7 @@ describe("AdminUserSubscription", () => {
       },
     });
 
-    expect(screen.getByRole("heading", { name: "Desk plan (trial)" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Terminal Pro plan (trial)" })).toBeVisible();
     expect(within(row("AI chat")).getAllByRole("cell")[3]).toHaveTextContent("Trial");
     expect(screen.getByRole("button", { name: "Extend trial" })).toBeVisible();
     expect(screen.getByRole("button", { name: "End trial now" })).toBeVisible();
@@ -285,7 +285,7 @@ describe("AdminUserSubscription", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Free plan" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "No plan" })).toBeVisible();
     expect(screen.getByText(/can't change your own plan/iu)).toBeVisible();
     expect(screen.queryByRole("combobox", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.getByText(/This account's limits could not be read/iu)).toBeVisible();

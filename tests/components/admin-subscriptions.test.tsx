@@ -207,7 +207,7 @@ describe("AdminSubscriptions", () => {
 
     const table = screen.getByRole("table", { name: "Accounts and their subscriptions" });
     const paid = within(table).getByRole("row", { name: /Priya Tester/iu });
-    expect(paid).toHaveTextContent("Pro");
+    expect(paid).toHaveTextContent("Terminal");
     expect(paid).toHaveTextContent("Paid");
     expect(paid).toHaveTextContent("252 of 300");
     expect(paid).toHaveTextContent("3 of 10");
@@ -219,8 +219,8 @@ describe("AdminSubscriptions", () => {
     );
 
     const trial = within(table).getByRole("row", { name: /Sam Trial/iu });
-    expect(trial).toHaveTextContent("Desk");
-    expect(trial).toHaveTextContent("Trial · returns to Free");
+    expect(trial).toHaveTextContent("Terminal Pro");
+    expect(trial).toHaveTextContent("Trial · no plan after it");
     expect(trial).toHaveTextContent("Within 7 days");
     expect(trial).toHaveTextContent("No subscription");
     expect(trial).toHaveTextContent("Not recorded");

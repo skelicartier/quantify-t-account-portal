@@ -48,7 +48,7 @@ describe("ConsoleShell", () => {
     expect(screen.getByText("Page body")).toBeVisible();
     expect(screen.getByText("Avery Stone")).toBeVisible();
     // "professional" is a legacy tier that resolves to the Desk plan.
-    expect(screen.getByText("Owner · Desk plan")).toBeVisible();
+    expect(screen.getByText("Owner · Terminal Pro plan")).toBeVisible();
     // The address and sign-out live in the identity menu.
     expect(screen.getByText("user@example.com")).toBeInTheDocument();
     expect(screen.getAllByRole("menuitem", { name: "Sign out" })).toHaveLength(1);
@@ -72,7 +72,7 @@ describe("ConsoleShell", () => {
 
     expect(screen.getByRole("navigation", { name: "Administration sections" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Users" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Owner · Desk plan · staging")).toBeVisible();
+    expect(screen.getByText("Owner · Terminal Pro plan · staging")).toBeVisible();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Administration" })).toHaveAttribute(
       "href",
@@ -127,7 +127,7 @@ describe("ConsoleShell", () => {
       screen.queryByRole("navigation", { name: "Administration sections" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
-    expect(screen.getByText("Desk plan")).toBeVisible();
+    expect(screen.getByText("Terminal Pro plan")).toBeVisible();
   });
 });
 

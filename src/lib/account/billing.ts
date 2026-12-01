@@ -102,6 +102,8 @@ export type CheckoutOptions = {
   testMode: boolean;
   /** The discount the service applied to this checkout, when a code was sent. */
   coupon?: CheckoutCoupon | null;
+  /** The add-on this checkout pays for; absent for a plan. */
+  addon?: string;
 };
 
 /** `checkout.coupon`: what the code takes off this subscription, in the smallest unit. */
@@ -274,9 +276,15 @@ export function paymentStatusTone(kind: string, status: string): PillTone {
 
 /** "Pro, monthly". */
 export function subscriptionName(
-  subscription: Pick<AccountApiBillingSubscription, "plan" | "interval">,
+  subscription: Pick<AccountApiBillingSubscription, "plan" | "interval"> & {
+    addon?: string | null | undefined;
+  },
 ): string {
-  return `${planLabel(subscription.plan)}, ${intervalLabel(subscription.interval).toLowerCase()}`;
+  // An add-on's row names the add-on in `plan` too; it is never a plan, so it is not read as one.
+  const name = subscription.addon
+    ? `Add-on ${subscription.addon.replaceAll("_", " ")}`
+    : planLabel(subscription.plan);
+  return `${name}, ${intervalLabel(subscription.interval).toLowerCase()}`;
 }
 
 /**
@@ -297,6 +305,24 @@ export function confirmationOf(
   if (billing.scheduled?.razorpay_subscription_id === subscriptionId) {
     return { status: "confirmed", scheduled: true };
   }
+  return { status: "waiting" };
+}
+
+/**
+ * Whether the service now says this add-on's subscription is paid for. Read from the service's
+ * answer only, as `confirmationOf` is for the plan.
+ */
+export function addonConfirmationOf(
+  billing: AccountApiBillingState,
+  subscriptionId: string,
+): Confirmation {
+  const entry = (billing.addons ?? []).find(
+    (addon) => addon.subscription.razorpay_subscription_id === subscriptionId,
+  );
+  if (entry && (entry.standing === "active" || entry.standing === "cancelling")) {
+    return { status: "confirmed", scheduled: false };
+  }
+  if (entry && entry.standing === "scheduled") return { status: "confirmed", scheduled: true };
   return { status: "waiting" };
 }
 

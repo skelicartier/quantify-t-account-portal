@@ -18,6 +18,7 @@ import type { AdminSubscriptionsAccess } from "@/lib/admin/access";
 import type { AccountApiSubscriptionAccount } from "@/lib/admin/account-api";
 import {
   CANONICAL_PLANS,
+  canonicalPlan,
   featureLabel,
   formatAllowance,
   planLabel,
@@ -110,7 +111,15 @@ function BillingCell({
   now?: number | undefined;
 }) {
   const billing = account.billing;
-  if (!billing) return <span className="quiet">No subscription</span>;
+  // Each add-on the account has had, in a line; one that gives nothing (its plan ended) says so.
+  const addons = (account.addons ?? []).map((addon) => (
+    <span key={addon.key} className="data-table__secondary">
+      {`+ ${addon.name} · ${formatLabel(addon.status)}${addon.live ? "" : " · gives nothing now"}`}
+    </span>
+  ));
+  if (!billing) {
+    return addons.length > 0 ? <>{addons}</> : <span className="quiet">No subscription</span>;
+  }
   return (
     <>
       <StatusPill value={billing.past_due ? "past_due" : billing.status} />
@@ -128,6 +137,7 @@ function BillingCell({
           <Timestamp value={billing.last_payment.at} now={now} prefix="paid" mode="date" />
         </span>
       )}
+      {addons}
     </>
   );
 }
@@ -294,7 +304,9 @@ export function AdminSubscriptions({ access, now }: AdminSubscriptionsProps) {
                                 ? `Every feature, no limit · stored plan ${planLabel(account.stored_plan)}`
                                 : SOURCE_LABEL[account.plan_source]}
                               {!account.all_access && account.plan_source === "trial"
-                                ? ` · returns to ${planLabel(account.stored_plan)}`
+                                ? canonicalPlan(account.stored_plan) === "free"
+                                  ? " · no plan after it"
+                                  : ` · returns to ${planLabel(account.stored_plan)}`
                                 : ""}
                             </span>
                           </td>

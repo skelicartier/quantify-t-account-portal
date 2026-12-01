@@ -8,8 +8,10 @@ import {
   AccountApiUnavailableError,
   fetchAccountApiBilling,
   fetchAccountApiInvoices,
+  fetchAccountApiPublicPricing,
   type AccountApiBilling,
   type AccountApiInvoices,
+  type AccountApiPublicPricing,
 } from "@/lib/admin/account-api";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -68,5 +70,23 @@ export const getInvoices = cache(async (): Promise<InvoicesView> => {
     return { status: "ready", data: await fetchAccountApiInvoices(token) };
   } catch (error) {
     return degrade(error);
+  }
+});
+
+export type PricingView =
+  { status: "ready"; data: AccountApiPublicPricing } | { status: "unavailable" };
+
+/**
+ * The public price list, read with no token: it is what the website shows. A service that
+ * does not serve it yet, or cannot be reached, leaves the page without prices, which it says.
+ */
+export const getPublicPricing = cache(async (): Promise<PricingView> => {
+  try {
+    return { status: "ready", data: await fetchAccountApiPublicPricing() };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError || error instanceof AccountApiUnavailableError) {
+      return { status: "unavailable" };
+    }
+    throw error;
   }
 });

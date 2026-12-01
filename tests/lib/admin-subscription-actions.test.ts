@@ -168,7 +168,7 @@ describe("subscription server actions", () => {
     );
 
     expect(result.status).toBe("success");
-    expect(result.message).toContain("Desk");
+    expect(result.message).toContain("Terminal Pro");
     expect(result.expectedProfileVersion).toBe(5);
     expect(mocks.setAccountApiAdminUserSubscription).toHaveBeenCalledWith(
       "token",
@@ -189,7 +189,7 @@ describe("subscription server actions", () => {
     expect(mocks.setAccountApiAdminUserSubscription).toHaveBeenCalledWith(
       "token",
       TARGET_ID,
-      { plan: "desk", expected_profile_version: 4, trial_days: 14 },
+      { plan: "desk", expected_profile_version: 4, trial_days: 7 },
       expect.anything(),
     );
   });
@@ -440,7 +440,7 @@ describe("subscription server actions", () => {
     );
 
     expect(result.status).toBe("success");
-    expect(result.message).toMatch(/already on Desk/iu);
+    expect(result.message).toMatch(/already on Terminal Pro/iu);
     expect(result.message).not.toMatch(/Plan set to/iu);
     expect(result.expectedProfileVersion).toBe(4);
   });
