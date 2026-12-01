@@ -6161,3 +6161,12 @@
     }
   }
 }
+
+@layer pages {
+  .signup-approval-row {
+    max-width: 640px;
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line-soft);
+  }
+}

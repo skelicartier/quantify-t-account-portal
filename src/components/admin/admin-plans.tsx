@@ -3,6 +3,7 @@ import {
   AdminListingEditor,
   AdminModulesEditor,
 } from "@/components/admin/admin-catalogue";
+import { AdminSignupApproval } from "@/components/admin/admin-signup-approval";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminPlanEditor, type PlanEditAction } from "@/components/admin/admin-plan-editor";
 import { PageHeader } from "@/components/shell/page-header";
@@ -40,6 +41,8 @@ import { formatNumber } from "@/lib/format";
 type AdminPlansProps = {
   access: AdminPlansAccess;
   updateAction?: PlanEditAction | undefined;
+  /** Sets sign-up approval (the Owner's); absent, the setting is shown and not offered. */
+  signupApprovalAction?: PlanEditAction | undefined;
   modulesAction?: PlanEditAction | undefined;
   addonAction?: PlanEditAction | undefined;
   listingAction?: PlanEditAction | undefined;
@@ -248,6 +251,7 @@ function PlanCell({
 export function AdminPlans({
   access,
   updateAction,
+  signupApprovalAction,
   modulesAction,
   addonAction,
   listingAction,
@@ -396,6 +400,21 @@ export function AdminPlans({
                       </tr>
                     ))}
                   </DataTable>
+                  {document.signup_approval && (
+                    <div className="signup-approval-row">
+                      {authorized.canEdit && signupApprovalAction ? (
+                        <AdminSignupApproval
+                          value={document.signup_approval.value}
+                          revision={document.signup_approval.revision}
+                          action={signupApprovalAction}
+                        />
+                      ) : (
+                        <p className="quiet">
+                          {`Sign-up approval is ${document.signup_approval.value === "automatic" ? "automatic: a new account is admitted when its email address is confirmed" : "manual: each new account waits for staff"}.`}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </Section>
 
                 {document.addons && <GstChecks document={document} />}

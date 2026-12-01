@@ -3384,7 +3384,18 @@ const server = createServer(async (request, response) => {
     });
   }
   if (route === "admin/plans" && method === "GET" && persona === "owner") {
-    return ok(response, { ...catalogue, payments_enabled: PAYMENTS_ON });
+    return ok(response, {
+      ...catalogue,
+      payments_enabled: PAYMENTS_ON,
+      signup_approval: {
+        value: SIGNUP_APPROVAL,
+        default: "manual",
+        choices: ["manual", "automatic"],
+        plan: "trial",
+        key: "signup_approval",
+        revision: catalogue.trial.revision,
+      },
+    });
   }
   const addonUpdate = route.match(/^admin\/addons\/([a-z][a-z0-9_]{2,19})\/update$/u);
   if (addonUpdate && method === "POST") {

@@ -366,3 +366,57 @@ export async function updateListing(
     return catalogueFailure(error, "a plan's listing");
   }
 }
+
+/**
+ * Sign-up approval: `manual` (staff admit each new account) or `automatic` (the system admits it
+ * when its email address is confirmed, and its trial starts then). The Owner's alone, sent with
+ * the trial's own edit and the trial's other changed values as they stand, so nothing else moves.
+ */
+export async function updateSignupApproval(
+  _previousState: AdminPlanEditState,
+  formData: FormData,
+): Promise<AdminPlanEditState> {
+  const session = await ownerSession("sign-up approval").catch((error: unknown) =>
+    catalogueFailure(error, "sign-up approval"),
+  );
+  if (!("ok" in session)) return session;
+  const value = String(formData.get("signupApproval") ?? "");
+  if (value !== "manual" && value !== "automatic") {
+    return failure("Choose manual or automatic.", "signupApproval");
+  }
+  const current = session.document.signup_approval;
+  if (!current) {
+    return failure("The account service does not offer this setting yet. Nothing was changed.");
+  }
+  const revision = Number(formData.get("expectedRevision"));
+  if (!Number.isInteger(revision) || revision !== current.revision) {
+    return {
+      status: "conflict",
+      message:
+        "Somebody changed the trial after the page loaded. Reload, then make your change again.",
+    };
+  }
+  try {
+    await updateAccountApiAdminPlan(
+      session.accessToken,
+      "trial",
+      {
+        expected_revision: revision,
+        overrides: { ...session.document.trial.overrides, signup_approval: value },
+        reason: `Sign-up approval set to ${value}`,
+      },
+      { idempotencyKey: `portal-${randomUUID()}` },
+    );
+    revalidatePath("/admin/plans");
+    revalidatePath("/admin");
+    return {
+      status: "success",
+      message:
+        value === "automatic"
+          ? "Sign-up approval is automatic: a new account is admitted when its email address is confirmed, and its trial starts then."
+          : "Sign-up approval is manual: each new account waits for staff to admit it.",
+    };
+  } catch (error) {
+    return catalogueFailure(error, "sign-up approval");
+  }
+}

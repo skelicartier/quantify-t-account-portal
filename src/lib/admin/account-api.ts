@@ -1414,6 +1414,18 @@ export const accountApiAdminPlansSchema = z.object({
   ai_daily_budget_ceiling_usd: z.number().positive(),
   plans: z.array(planEntrySchema).max(8),
   trial: planEntrySchema,
+  /**
+   * Whether a new account is admitted by staff or by the system when its email is confirmed
+   * (backend release 2). Changed with the trial's own edit. Absent on an older service.
+   */
+  signup_approval: z
+    .object({
+      value: z.string().max(20),
+      default: z.string().max(20),
+      choices: z.array(z.string().max(20)).max(4),
+      revision: z.number().int().nonnegative(),
+    })
+    .optional(),
   // The catalogue (30 Nov 2026): absent from an older service, so each is optional.
   tabs: z.array(catalogueTabSchema).max(100).optional(),
   listings: z.array(catalogueListingEntrySchema).max(8).optional(),
