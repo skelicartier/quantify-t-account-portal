@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { refuseAdminRequest, tokenCanEnterAdmin } from "@/lib/auth/admin-entry-gate";
 import { devAutologinPersona } from "@/lib/auth/dev-bypass";
-import { buildLoginRedirectUrl, isProtectedPortalPath } from "@/lib/auth/route-policy";
+import {
+  buildLoginRedirectUrl,
+  isProtectedAdminPath,
+  isProtectedPortalPath,
+} from "@/lib/auth/route-policy";
+import { getAzureAuthConfig } from "@/lib/azure-auth-config";
 import { copyResponseCookies, updateSession } from "@/lib/supabase/update-session";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
@@ -9,7 +15,20 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   try {
     const { response, user } = await updateSession(request);
-    if (user) return response;
+    if (user) {
+      // Everything under /admin is asked for once, here, before any of it renders: an
+      // account without the admin entry capability gets nothing of the admin area.
+      if (isProtectedAdminPath(request.nextUrl.pathname)) {
+        const config = getAzureAuthConfig();
+        const token =
+          response.cookies.get(config.cookieName)?.value ||
+          request.cookies.get(config.cookieName)?.value;
+        if (!(await tokenCanEnterAdmin(config.apiUrl, token))) {
+          return copyResponseCookies(response, refuseAdminRequest(request));
+        }
+      }
+      return response;
+    }
 
     if (devAutologinPersona()) {
       // Development only: straight in as the configured persona, back to this page.
