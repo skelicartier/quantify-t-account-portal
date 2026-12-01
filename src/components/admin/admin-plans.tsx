@@ -3,6 +3,7 @@ import {
   AdminListingEditor,
   AdminModulesEditor,
 } from "@/components/admin/admin-catalogue";
+import { ButtonLink } from "@/components/ui/button";
 import { AdminSignupApproval } from "@/components/admin/admin-signup-approval";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminPlanEditor, type PlanEditAction } from "@/components/admin/admin-plan-editor";
@@ -277,6 +278,13 @@ export function AdminPlans({
         meta={
           document?.generated_at ? (
             <Timestamp value={document.generated_at} now={now} prefix="Updated" />
+          ) : undefined
+        }
+        actions={
+          authorized?.canEdit && updateAction ? (
+            <ButtonLink href="#admin-plans-edit" variant="primary">
+              Change a plan
+            </ButtonLink>
           ) : undefined
         }
       />

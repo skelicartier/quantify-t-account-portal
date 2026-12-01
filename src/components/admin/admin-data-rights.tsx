@@ -4,6 +4,7 @@ import {
 } from "@/components/admin/admin-data-right-editor";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { PageHeader } from "@/components/shell/page-header";
+import { ButtonLink } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -135,6 +136,13 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
         meta={
           document?.generated_at ? (
             <Timestamp value={document.generated_at} now={now} prefix="Updated" />
+          ) : undefined
+        }
+        actions={
+          authorized?.canEdit && updateAction ? (
+            <ButtonLink href="#admin-data-rights-edit" variant="primary">
+              Change a source
+            </ButtonLink>
           ) : undefined
         }
       />
