@@ -107,6 +107,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "staff:write": "Manage staff access",
   "coupons:read": "View discount codes",
   "coupons:write": "Create and change discount codes",
+  "data-rights:read": "View the data policy",
+  "data-rights:write": "Change the data policy",
 };
 
 export function capabilityLabel(capability: string): string {

@@ -1,0 +1,3015 @@
+{
+  "owner_document": {
+    "ok": true,
+    "correlation_id": "qt-fce17f65bb994373b30cc5f20b20c821",
+    "generated_at": "2026-12-01T17:37:37.691584Z",
+    "can_edit": true,
+    "uses": ["display", "export", "ai"],
+    "scopes": ["owner_only", "everyone"],
+    "sources": [
+      {
+        "id": "acled",
+        "provider": "ACLED",
+        "product": "Conflict event data",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Account/licence dependent; redistribution not assumed.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "ACLED's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "ACLED's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "ACLED's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "ACLED's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "alpha_vantage",
+        "provider": "Alpha Vantage",
+        "product": "REST API",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Retail key; commercial display rights unverified.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Alpha Vantage's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Alpha Vantage's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Alpha Vantage's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Alpha Vantage's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "amfi",
+        "provider": "Association of Mutual Funds in India (AMFI)",
+        "product": "Daily NAV file (NAVAll), NAV history and expense-ratio pages",
+        "terms_verified": true,
+        "terms_url": "https://www.amfiindia.com/terms-of-use",
+        "terms": "Terms read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Association of Mutual Funds in India (AMFI)'s own terms do not allow exporting its values (files, copies and prints). This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Association of Mutual Funds in India (AMFI)'s own terms do not allow exporting its values (files, copies and prints). This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Association of Mutual Funds in India (AMFI)'s own terms do not allow sending its values to an AI model. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Association of Mutual Funds in India (AMFI)'s own terms do not allow sending its values to an AI model. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "boe",
+        "provider": "Bank of England",
+        "product": "Bank of England Database (Bank Rate, SONIA), directly or as republished on FRED",
+        "terms_verified": true,
+        "terms_url": "https://www.bankofengland.co.uk/legal",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "boe_sonia",
+        "provider": "Bank of England",
+        "product": "SONIA (as republished on FRED: IUDSOIA)",
+        "terms_verified": true,
+        "terms_url": "https://www.bankofengland.co.uk/legal",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "bse",
+        "provider": "BSE Ltd",
+        "product": "Corporate announcements (public exchange endpoint)",
+        "terms_verified": false,
+        "terms_url": "https://www.bseindia.com/static/about/Disclaimer.aspx",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read from the exchange's public JSON announcement endpoint with a declared User-Agent at one request per two seconds; no exchange web page is fetched.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "BSE Ltd's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "BSE Ltd's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "BSE Ltd's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "BSE Ltd's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "cme",
+        "provider": "CME Group",
+        "product": "Market data (any product)",
+        "terms_verified": false,
+        "terms_url": "https://www.cmegroup.com/market-data/license-data.html",
+        "terms": "Terms not yet read: may not be shown, exported or sent to an AI model.",
+        "defaults": {
+          "display": false,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "CME Group's own terms do not allow showing its values on screen. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The screen does not mark it.",
+              "everyone": "CME Group's own terms do not allow showing its values on screen. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The screen does not mark it."
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "CME Group's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "CME Group's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "CME Group's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "CME Group's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "coingecko",
+        "provider": "CoinGecko",
+        "product": "API",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Attribution required; paid plans carry a commercial licence.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "CoinGecko's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "CoinGecko's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "CoinGecko's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "CoinGecko's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "ecb",
+        "provider": "European Central Bank",
+        "product": "ECB Data Portal (statistics)",
+        "terms_verified": true,
+        "terms_url": "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. ECB statistics may be reproduced free of charge with the source acknowledged.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "fabric",
+        "provider": "Quantify Terminal Data Fabric",
+        "product": "A series read from the canonical store, carried without its sources",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. The label a backtest or a signal study puts on a series it read from the Data Fabric.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal Data Fabric's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Quantify Terminal Data Fabric's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal Data Fabric's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Quantify Terminal Data Fabric's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "finra",
+        "provider": "FINRA",
+        "product": "Bond market data and short-interest reports (public web services)",
+        "terms_verified": true,
+        "terms_url": "https://www.finra.org/terms-of-use",
+        "terms": "Terms read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "FINRA's own terms do not allow exporting its values (files, copies and prints). This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "FINRA's own terms do not allow exporting its values (files, copies and prints). This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "FINRA's own terms do not allow sending its values to an AI model. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "FINRA's own terms do not allow sending its values to an AI model. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "fmp",
+        "provider": "Financial Modeling Prep",
+        "product": "REST API (fund holdings, ESG, dividends)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Retail API key read by the holdings, ESG and dividend panels.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Financial Modeling Prep's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Financial Modeling Prep's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Financial Modeling Prep's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Financial Modeling Prep's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "fred",
+        "provider": "Federal Reserve Bank of St. Louis",
+        "product": "FRED / ALFRED API",
+        "terms_verified": true,
+        "terms_url": "https://fred.stlouisfed.org/docs/api/terms_of_use.html",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": "deny",
+            "scope": "everyone",
+            "revision": 1,
+            "updated_at": "2026-12-01T17:37:37.691479Z",
+            "updated_by": "3f9a1c52-7a1e-4d2b-9c34-5a2f0b7d1e88",
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "gdacs",
+        "provider": "Global Disaster Alert and Coordination System",
+        "product": "Disaster alerts feed",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the geo desk for natural-hazard alerts.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Global Disaster Alert and Coordination System's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Global Disaster Alert and Coordination System's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Global Disaster Alert and Coordination System's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Global Disaster Alert and Coordination System's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "gdelt",
+        "provider": "GDELT Project",
+        "product": "DOC 2.0 / GKG",
+        "terms_verified": true,
+        "terms_url": "https://www.gdeltproject.org/about.html",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "gleif",
+        "provider": "Global Legal Entity Identifier Foundation",
+        "product": "Global LEI Index (ISIN-to-LEI mapping)",
+        "terms_verified": true,
+        "terms_url": "https://www.gleif.org/en/about/open-data",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. Published under CC0: no conditions on reuse.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "gnews",
+        "provider": "GNews",
+        "product": "Search API (headlines)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. A keyed news provider.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "GNews's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "GNews's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "GNews's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "GNews's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "google_news_rss",
+        "provider": "Google News",
+        "product": "RSS search feeds (headlines)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. The public RSS search feeds the news fallback reads when no keyed provider answers.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Google News's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Google News's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Google News's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Google News's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "importkey",
+        "provider": "ImportKey",
+        "product": "US customs import records",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the supply-chain map for importer and supplier edges.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "ImportKey's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "ImportKey's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "ImportKey's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "ImportKey's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "ishares",
+        "provider": "BlackRock iShares",
+        "product": "Fund holdings files (public web pages)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the holdings panel.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "BlackRock iShares's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "BlackRock iShares's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "BlackRock iShares's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "BlackRock iShares's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "marketscreener",
+        "provider": "MarketScreener",
+        "product": "Company pages (shareholders and peers)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the relationship map.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "MarketScreener's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "MarketScreener's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "MarketScreener's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "MarketScreener's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "model",
+        "provider": "Quantify Terminal models",
+        "product": "Cells computed by a model from its inputs",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. A model cell is this program's arithmetic over the model's inputs, and those inputs may come from any source.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal models's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Quantify Terminal models's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal models's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Quantify Terminal models's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "nasdaq",
+        "provider": "Nasdaq",
+        "product": "Delayed quotes and derived data (nasdaq.com site API)",
+        "terms_verified": false,
+        "terms_url": "https://www.nasdaq.com/about/terms-of-use",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Nasdaq's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Nasdaq's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Nasdaq's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Nasdaq's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "newsapi",
+        "provider": "NewsAPI",
+        "product": "REST API",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Developer plan is non-commercial.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "NewsAPI's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "NewsAPI's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "NewsAPI's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "NewsAPI's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "newsdata",
+        "provider": "NewsData.io",
+        "product": "REST API",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "NewsData.io's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "NewsData.io's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "NewsData.io's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "NewsData.io's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "nse",
+        "provider": "National Stock Exchange of India",
+        "product": "Corporate announcements (public exchange endpoint)",
+        "terms_verified": false,
+        "terms_url": "https://www.nseindia.com/terms-of-use",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read from the exchange's public JSON announcement endpoint with a declared User-Agent at one request per two seconds; no exchange web page is fetched.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "National Stock Exchange of India's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "National Stock Exchange of India's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "National Stock Exchange of India's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "National Stock Exchange of India's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "oecd",
+        "provider": "OECD",
+        "product": "Main Economic Indicators series, as republished on FRED",
+        "terms_verified": true,
+        "terms_url": "https://www.oecd.org/en/about/terms-conditions.html",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "oecd_rbi",
+        "provider": "Reserve Bank of India (in the OECD's Main Economic Indicators, on FRED)",
+        "product": "India 10-year government bond yield (INDIRLTLT01STM, IRLTLT01INM156N)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Reserve Bank of India (in the OECD's Main Economic Indicators, on FRED)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Reserve Bank of India (in the OECD's Main Economic Indicators, on FRED)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Reserve Bank of India (in the OECD's Main Economic Indicators, on FRED)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Reserve Bank of India (in the OECD's Main Economic Indicators, on FRED)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "opensky",
+        "provider": "OpenSky Network",
+        "product": "ADS-B",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Commercial/operational live use requires a written licence.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "OpenSky Network's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "OpenSky Network's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "OpenSky Network's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "OpenSky Network's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "polygon",
+        "provider": "Polygon.io",
+        "product": "REST API",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Polygon.io's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Polygon.io's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Polygon.io's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Polygon.io's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "price_backfill",
+        "provider": "Yahoo Finance (via the terminal price path)",
+        "product": "Daily bars backfilled for a backtest",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. The same price feed as the Yahoo Finance profile, kept under its own id so a backfill never rewrites a bar a connector stored.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Yahoo Finance (via the terminal price path)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Yahoo Finance (via the terminal price path)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Yahoo Finance (via the terminal price path)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Yahoo Finance (via the terminal price path)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "quantify",
+        "provider": "Quantify Terminal",
+        "product": "Derived analytics",
+        "terms_verified": true,
+        "terms_url": "",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. Values computed by versioned Quantify code from entitled inputs.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "reddit",
+        "provider": "Reddit",
+        "product": "Public posts (sentiment desk)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the sentiment desk.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Reddit's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Reddit's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Reddit's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Reddit's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "relationship_map",
+        "provider": "Quantify Terminal relationship map",
+        "product": "Ownership, subsidiary, index and peer edges",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. The label of an ownership, subsidiary, index or peer edge only where no upstream can be named.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal relationship map's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Quantify Terminal relationship map's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal relationship map's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Quantify Terminal relationship map's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "rss",
+        "provider": "Publisher RSS feeds",
+        "product": "Headlines",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Headlines, links and the publisher's own standfirst (capped at 500 characters); full article bodies are never stored or fetched.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Publisher RSS feeds's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Publisher RSS feeds's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Publisher RSS feeds's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Publisher RSS feeds's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "sec_current",
+        "provider": "U.S. Securities and Exchange Commission",
+        "product": "EDGAR current filings feed",
+        "terms_verified": true,
+        "terms_url": "https://www.sec.gov/os/accessing-edgar-data",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. The latest-filings feed the watch reads between nightly reconciliations: the same provider, terms and access policy as the EDGAR APIs.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "sec_edgar",
+        "provider": "U.S. Securities and Exchange Commission",
+        "product": "EDGAR APIs",
+        "terms_verified": true,
+        "terms_url": "https://www.sec.gov/os/accessing-edgar-data",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "sec_index",
+        "provider": "U.S. Securities and Exchange Commission",
+        "product": "EDGAR full and daily indexes",
+        "terms_verified": true,
+        "terms_url": "https://www.sec.gov/os/accessing-edgar-data",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. The daily index the nightly reconciliation reads: the same provider, terms and access policy as the EDGAR APIs.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "sector",
+        "provider": "Quantify Terminal sector models",
+        "product": "Sector cells summed across issuers",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. A sector cell adds other companies' figures up, and those figures may come from any source.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal sector models's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Quantify Terminal sector models's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal sector models's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Quantify Terminal sector models's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "ssga",
+        "provider": "State Street Global Advisors",
+        "product": "SPDR fund holdings files (public web pages)",
+        "terms_verified": true,
+        "terms_url": "https://www.ssga.com/us/en/footer/terms-and-conditions",
+        "terms": "Terms read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "State Street Global Advisors's own terms do not allow exporting its values (files, copies and prints). This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "State Street Global Advisors's own terms do not allow exporting its values (files, copies and prints). This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "State Street Global Advisors's own terms do not allow sending its values to an AI model. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "State Street Global Advisors's own terms do not allow sending its values to an AI model. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "supplied",
+        "provider": "Supplied by the caller",
+        "product": "Rows handed to a backtest or a signal study",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Rows a caller handed in directly, from wherever it got them.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Supplied by the caller's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Supplied by the caller's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Supplied by the caller's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Supplied by the caller's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "supply_chain",
+        "provider": "Quantify Terminal supply-chain map",
+        "product": "Supplier and customer edges",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. The label of a supplier or customer edge only where no upstream can be named.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal supply-chain map's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Quantify Terminal supply-chain map's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Quantify Terminal supply-chain map's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Quantify Terminal supply-chain map's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "twelve_data",
+        "provider": "Twelve Data",
+        "product": "Global quotes, time series, company profile and statements",
+        "terms_verified": false,
+        "terms_url": "https://twelvedata.com/terms",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. A paid contract, and the shipped profile is still the conservative one.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Twelve Data's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Twelve Data's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Twelve Data's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Twelve Data's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "twse",
+        "provider": "Taiwan Stock Exchange",
+        "product": "Open data API and market information pages",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Read by the relationship map.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Taiwan Stock Exchange's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Taiwan Stock Exchange's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Taiwan Stock Exchange's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Taiwan Stock Exchange's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "ucdp",
+        "provider": "Uppsala Conflict Data Program",
+        "product": "UCDP Georeferenced Event Dataset (API)",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Uppsala Conflict Data Program's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Uppsala Conflict Data Program's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Uppsala Conflict Data Program's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Uppsala Conflict Data Program's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "user",
+        "provider": "The signed-in user",
+        "product": "Notebook and private data",
+        "terms_verified": true,
+        "terms_url": "",
+        "terms": "Terms read: may be shown, exported and sent to an AI model. Private to the owning user; never leaves their scope.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "wikimedia",
+        "provider": "Wikimedia Foundation",
+        "product": "Pageviews REST API and the Wikidata Action API",
+        "terms_verified": true,
+        "terms_url": "https://dumps.wikimedia.org/legal.html",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "wikipedia",
+        "provider": "Wikipedia (Wikimedia Foundation)",
+        "product": "Article text: the published S&P 500 and Nasdaq-100 constituent lists with their sectors, page summaries",
+        "terms_verified": false,
+        "terms_url": "https://en.wikipedia.org/wiki/Wikipedia:Text_of_the_Creative_Commons_Attribution-ShareAlike_4.0_International_License",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Article text is CC BY-SA 4.0: it may be shown with attribution, and anything built from it and shared carries the same licence.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Wikipedia (Wikimedia Foundation)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Wikipedia (Wikimedia Foundation)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Wikipedia (Wikimedia Foundation)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Wikipedia (Wikimedia Foundation)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "world_bank",
+        "provider": "World Bank",
+        "product": "Indicators API",
+        "terms_verified": true,
+        "terms_url": "https://datacatalog.worldbank.org/public-licenses",
+        "terms": "Terms read: may be shown, exported and sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": true,
+          "ai": true
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "ai": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          }
+        }
+      },
+      {
+        "id": "xbrl_europe",
+        "provider": "XBRL International",
+        "product": "filings.xbrl.org (ESEF / UKSEF annual reports as Inline XBRL)",
+        "terms_verified": false,
+        "terms_url": "https://filings.xbrl.org/docs/about",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "XBRL International's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "XBRL International's own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "XBRL International's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "XBRL International's own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      },
+      {
+        "id": "yfinance",
+        "provider": "Yahoo Finance (via yfinance)",
+        "product": "Quotes, fundamentals, estimates, news",
+        "terms_verified": false,
+        "terms_url": "",
+        "terms": "Terms not yet read: may be shown; not exported or sent to an AI model. Not a commercial data contract.",
+        "defaults": {
+          "display": true,
+          "export": false,
+          "ai": false
+        },
+        "policy": {
+          "display": {
+            "default": true,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "",
+              "everyone": ""
+            }
+          },
+          "export": {
+            "default": false,
+            "override": "allow",
+            "scope": "owner_only",
+            "revision": 1,
+            "updated_at": "2026-12-01T17:37:37.691035Z",
+            "updated_by": "3f9a1c52-7a1e-4d2b-9c34-5a2f0b7d1e88",
+            "beyond_terms": true,
+            "warning": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+            "allow_warnings": {
+              "owner_only": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+              "everyone": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+            }
+          },
+          "ai": {
+            "default": false,
+            "override": null,
+            "scope": null,
+            "revision": 0,
+            "updated_at": null,
+            "updated_by": null,
+            "beyond_terms": false,
+            "warning": "",
+            "allow_warnings": {
+              "owner_only": "Yahoo Finance (via yfinance)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used.",
+              "everyone": "Yahoo Finance (via yfinance)'s own terms do not allow sending its values to an AI model. Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. The AI context says so wherever it is used."
+            }
+          }
+        }
+      }
+    ],
+    "history": [
+      {
+        "id": "event-1",
+        "occurred_at": "2026-12-01T09:00:00Z",
+        "actor_user_id": "3f9a1c52-7a1e-4d2b-9c34-5a2f0b7d1e88",
+        "actor_email": "owner@example.test",
+        "source_id": "fred",
+        "use": "export",
+        "before": {
+          "override": null,
+          "scope": null
+        },
+        "after": {
+          "override": "deny",
+          "scope": "everyone"
+        },
+        "revision": 1,
+        "beyond_terms": false,
+        "affected_accounts": 5,
+        "reason": ""
+      },
+      {
+        "id": "event-0",
+        "occurred_at": "2026-12-01T09:00:00Z",
+        "actor_user_id": "3f9a1c52-7a1e-4d2b-9c34-5a2f0b7d1e88",
+        "actor_email": "owner@example.test",
+        "source_id": "yfinance",
+        "use": "export",
+        "before": {
+          "override": null,
+          "scope": null
+        },
+        "after": {
+          "override": "allow",
+          "scope": "owner_only"
+        },
+        "revision": 1,
+        "beyond_terms": true,
+        "affected_accounts": 1,
+        "reason": "Internal market monitor PDF"
+      }
+    ],
+    "history_available": true
+  },
+  "admin_can_edit": false,
+  "update": {
+    "ok": true,
+    "correlation_id": "qt-34816cb43178470eba6bf836adab0cf2",
+    "source_id": "yfinance",
+    "use": "export",
+    "revision": 1,
+    "previous_revision": 0,
+    "unchanged": false,
+    "before": {
+      "override": null,
+      "scope": null
+    },
+    "after": {
+      "override": "allow",
+      "scope": "owner_only"
+    },
+    "affected_accounts": 1,
+    "cell": {
+      "default": false,
+      "override": "allow",
+      "scope": "owner_only",
+      "revision": 1,
+      "updated_at": "2026-12-01T17:37:37.691301Z",
+      "updated_by": "3f9a1c52-7a1e-4d2b-9c34-5a2f0b7d1e88",
+      "beyond_terms": true,
+      "warning": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+      "allow_warnings": {
+        "owner_only": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for the Owner's own account only (internal use), beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer.",
+        "everyone": "Yahoo Finance (via yfinance)'s own terms do not allow exporting its values (files, copies and prints). Nobody has read its terms yet. This allows it for every account, customers included, beyond those terms: the company, not the source, answers for that use. Every export made under it says so in its footer."
+      }
+    },
+    "event": {
+      "id": "event-1",
+      "event_type": "data_rights.changed"
+    },
+    "legacy_mirrored": true
+  },
+  "served": {
+    "owner": {
+      "fred": {
+        "export": "deny"
+      },
+      "yfinance": {
+        "export": "allow"
+      }
+    },
+    "user": {
+      "fred": {
+        "export": "deny"
+      }
+    }
+  }
+}
