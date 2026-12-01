@@ -98,6 +98,7 @@ function GstChecks({ document }: { document: AccountApiAdminPlans }) {
   );
   return (
     <Section
+      eyebrow="Razorpay"
       id="admin-plans-razorpay"
       title="Razorpay check"
       description={`Each Razorpay plan set for a plan or an add-on, against what it should charge.`}
@@ -314,6 +315,7 @@ export function AdminPlans({
                 )}
 
                 <Section
+                  eyebrow="Settings"
                   id="admin-plans-table"
                   title="Plans by setting"
                   description="Values in force now. Where the Owner has changed one, the code's default is shown under it."
@@ -381,6 +383,7 @@ export function AdminPlans({
                 </Section>
 
                 <Section
+                  eyebrow="Trial"
                   id="admin-plans-trial"
                   title="Trial"
                   description={`A trial grants another plan for a while; the account returns to its own when it ends.`}
@@ -463,6 +466,7 @@ export function AdminPlans({
 
                 {document.tabs && (
                   <Section
+                    eyebrow="Modules"
                     id="admin-plans-modules"
                     title="Modules"
                     description="Which desktop tabs each plan opens, and which add-ons open a tab on top of a plan."
@@ -473,6 +477,7 @@ export function AdminPlans({
 
                 {document.addons && (
                   <Section
+                    eyebrow="Add-ons"
                     id="admin-plans-addons"
                     title="Add-ons"
                     description="Bought on top of a plan, each its own Razorpay subscription, ending when the plan ends. Prices before GST."
@@ -519,6 +524,7 @@ export function AdminPlans({
 
                 {authorized.canEdit && modulesAction && document.tabs && (
                   <Section
+                    eyebrow="Tabs"
                     id="admin-plans-modules-edit"
                     title="Change a plan's tabs"
                     description="Tick the tabs the plan opens. Every account on it is served the change at its next refresh."
@@ -529,6 +535,7 @@ export function AdminPlans({
 
                 {authorized.canEdit && addonAction && document.addons && (
                   <Section
+                    eyebrow="Add-on"
                     id="admin-plans-addon-edit"
                     title="Change or make an add-on"
                     description="Its name, what it adds, the plans it is offered on, its prices and Razorpay plans."
@@ -539,6 +546,7 @@ export function AdminPlans({
 
                 {authorized.canEdit && listingAction && document.listings && (
                   <Section
+                    eyebrow="Listing"
                     id="admin-plans-listing-edit"
                     title="Change what a plan is sold as"
                     description="The name, lines, features and prices before GST the website and the welcome page show."
@@ -549,6 +557,7 @@ export function AdminPlans({
 
                 {authorized.canEdit && updateAction && (
                   <Section
+                    eyebrow="Plan"
                     id="admin-plans-edit"
                     title="Change a plan"
                     description="Every account the plan reaches is served the new values from its next refresh."

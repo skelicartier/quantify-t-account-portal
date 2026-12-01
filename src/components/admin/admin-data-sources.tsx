@@ -101,6 +101,7 @@ function Service({
   const streaming = document.streaming;
   return (
     <Section
+      eyebrow="Service"
       id="data-sources-service"
       title="Service"
       description="Twelve Data, through the market-data service."
@@ -165,6 +166,7 @@ function Usage({ document }: { document: AccountApiAdminDataSources }) {
         : "default";
   return (
     <Section
+      eyebrow="Usage"
       id="data-sources-usage"
       title="Usage"
       description="Credits and streaming symbols against the plan, as the service last reported them."
@@ -254,6 +256,7 @@ function Accounts({ document }: { document: AccountApiAdminDataSources }) {
   const total = Math.max(1, document.requests.today);
   return (
     <Section
+      eyebrow="Accounts"
       id="data-sources-accounts"
       title="Requests by account"
       description="Today's requests per account, most first."
@@ -431,6 +434,7 @@ function Coverage({ document }: { document: AccountApiAdminDataSources }) {
   const indices = Object.entries(document.symbology.indices);
   return (
     <Section
+      eyebrow="Gaps"
       id="data-sources-coverage"
       title="Not on the data plan"
       description="What Twelve Data's plan leaves out, as the desktop says it."
@@ -543,6 +547,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 <Accounts document={document} />
 
                 <Section
+                  eyebrow="Vendor plan"
                   id="data-sources-plan"
                   title="Plan and limits"
                   description="The vendor plan's facts, how fresh each market is on it, and how the service shares it out."
@@ -582,6 +587,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 </Section>
 
                 <Section
+                  eyebrow="Entitlements"
                   id="data-sources-offering"
                   title="What each plan receives"
                   description="Each kind of data, by plan, and the packs that add to it."
@@ -594,6 +600,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 </Section>
 
                 <Section
+                  eyebrow="Packs"
                   id="data-sources-packs"
                   title="Market data packs"
                   description="Extra markets or feeds bought from Twelve Data and sold as an add-on."

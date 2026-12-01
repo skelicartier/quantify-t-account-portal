@@ -163,6 +163,7 @@ export function AdminAccess({ access, now }: AdminAccessProps) {
                 )}
 
                 <Card
+                  eyebrow="Staff"
                   title="Staff"
                   titleId="admin-access-staff-heading"
                   description="Built from the role stores, so an account whose profile cannot be read is still named."
@@ -187,6 +188,7 @@ export function AdminAccess({ access, now }: AdminAccessProps) {
 
                 {staff.can_grant ? (
                   <Card
+                    eyebrow="Access"
                     title="Grant or remove staff access"
                     titleId="admin-access-grant-heading"
                     description="Owner and Admin are set from Roles. Nobody can change their own access."
@@ -200,6 +202,7 @@ export function AdminAccess({ access, now }: AdminAccessProps) {
                 )}
 
                 <Card
+                  eyebrow="Roles"
                   title="What each role permits"
                   titleId="admin-access-roles-heading"
                   description="Sent by the account service, not described here, so this page and the rules it renders cannot drift apart."

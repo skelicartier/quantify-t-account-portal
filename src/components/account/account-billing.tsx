@@ -244,6 +244,7 @@ export function AccountBilling({
       <Section id="account-subscription-billing" eyebrow="Billing" title="Billing">
         <StandingNotice billing={state} />
         <Card
+          eyebrow="Subscription"
           titleId="account-subscription-billing-card"
           title={
             subscription ? `${planLabel(subscription.plan)} through Razorpay` : "Not subscribed"

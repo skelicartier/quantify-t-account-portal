@@ -320,7 +320,7 @@ export function AccountDataControls({
           {deleteState.status === "success" && (
             <DeletionConfirmation message={deleteState.message} erasure={deleteState.erasure} />
           )}
-          <Card danger>
+          <Card eyebrow="Deletion" danger>
             {activeDeletion ? (
               <p className="card__desc">
                 {`Status ${activeDeletion.status}, scheduled for deletion after `}

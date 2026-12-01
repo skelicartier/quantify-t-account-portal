@@ -23,8 +23,8 @@ export function AdminPasskeyNotice({ passkey }: { passkey: PasskeyState | null |
     return (
       <Callout tone="attention" role="status" className="callout--banner" compact>
         This staff account has no passkey, so its password alone opens Administration.{" "}
-        <Link href="/account/security#security-passkeys-heading">Add a passkey</Link> to ask
-        for your fingerprint first.
+        <Link href="/account/security#security-passkeys-heading">Add a passkey</Link> to ask for
+        your fingerprint first.
       </Callout>
     );
   }
@@ -35,8 +35,8 @@ export function AdminPasskeyNotice({ passkey }: { passkey: PasskeyState | null |
     return (
       <Callout tone="attention" role="status" className="callout--banner passkey-notice" compact>
         <span>
-          Reading is open. Changing an account, a role, a plan, a credential or a notice needs
-          your passkey again.
+          Reading is open. Changing an account, a role, a plan, a credential or a notice needs your
+          passkey again.
         </span>
         <PasskeyConfirm label="Confirm with passkey" size="small" />
       </Callout>

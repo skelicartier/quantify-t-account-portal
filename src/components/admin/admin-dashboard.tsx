@@ -502,6 +502,7 @@ function Worklists({
   const pastDue = worklists.payments ? worklists.payments.accounts.slice(0, WORKLIST_ROWS) : null;
   return (
     <Section
+      eyebrow="Queue"
       id="admin-worklists"
       title="Waiting for you"
       description="The people and accounts that need a decision or a look."
@@ -598,6 +599,7 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
 
           {authorized?.overviewAllowed !== false && (
             <Section
+              eyebrow="Numbers"
               id="admin-key-numbers"
               title="Key numbers"
               description="Revenue, customers, the queues, AI spend and market data, counted by the service over every account."
@@ -623,6 +625,7 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
 
           {metrics && (
             <Section
+              eyebrow="Security"
               id="admin-activity"
               title="Sign-ins and security"
               description="Sessions and sign-in events in the last 24 hours, and the last 30 days by day."
@@ -704,12 +707,18 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
           )}
 
           <Section
+            eyebrow="Access"
             id="admin-access-roles"
             title="Your access and roles"
             description="What you may do here, and whether every stored role agrees with the registry."
           >
             <div className="card-grid card-grid--2">
-              <Card title="Your access" titleId="admin-access-heading" description={me.user.email}>
+              <Card
+                eyebrow="You"
+                title="Your access"
+                titleId="admin-access-heading"
+                description={me.user.email}
+              >
                 <div className="access-badges">
                   <RoleBadge role={me.role.effective} />
                   <EnvBadge environment={me.environment} />
@@ -735,6 +744,7 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
               </Card>
 
               <Card
+                eyebrow="Integrity"
                 title="Role integrity"
                 description={roleReportStatus(roleReport)}
                 titleId="admin-role-integrity-heading"
@@ -759,6 +769,7 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
 
           {roleReport && (
             <Section
+              eyebrow="Review"
               id="admin-role-report"
               title="Roles that need review"
               description="Accounts whose stored role and legacy registry entry disagree."

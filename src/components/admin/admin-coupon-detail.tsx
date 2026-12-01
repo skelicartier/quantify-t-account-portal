@@ -51,7 +51,7 @@ const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 function Terms({ coupon, now }: { coupon: AccountApiAdminCoupon; now?: number | undefined }) {
   return (
-    <Card titleId="admin-coupon-terms-card" title="What it takes off, for whom">
+    <Card eyebrow="Discount" titleId="admin-coupon-terms-card" title="What it takes off, for whom">
       <KeyValue columns={2}>
         <KeyValueRow label="Discount">{couponDiscountLabel(coupon)}</KeyValueRow>
         <KeyValueRow label="Duration">{couponDurationLabel(coupon)}</KeyValueRow>
@@ -165,7 +165,7 @@ export function AdminCouponDetail({
           <AdminGate access={access} section="Coupons">
             {authorized && coupon && (
               <div className="board">
-                <Section id="admin-coupon-terms" title="Terms">
+                <Section eyebrow="Terms" id="admin-coupon-terms" title="Terms">
                   <div className="stack">
                     <Terms coupon={coupon} now={now} />
                     <Callout tone="attention" role="status" title="Check the offer in Razorpay">
@@ -181,6 +181,7 @@ export function AdminCouponDetail({
                 </Section>
 
                 <Section
+                  eyebrow="Edit"
                   id="admin-coupon-change"
                   title="Change this code"
                   description="Changes need your passkey confirmed in the last few minutes."
@@ -193,7 +194,7 @@ export function AdminCouponDetail({
                         active={coupon.active}
                         action={setActiveAction}
                       />
-                      <Card titleId="admin-coupon-edit-card" title="Edit">
+                      <Card eyebrow="Form" titleId="admin-coupon-edit-card" title="Edit">
                         <AdminCouponForm
                           mode="edit"
                           coupon={formCoupon(coupon)}
@@ -203,6 +204,7 @@ export function AdminCouponDetail({
                     </div>
                   ) : (
                     <Card
+                      eyebrow="Owner only"
                       titleId="admin-coupon-change-locked"
                       title="Changing codes needs the Owner role"
                       description="Your role can read every code and who used it. An Owner creates, changes and turns them off."
@@ -211,6 +213,7 @@ export function AdminCouponDetail({
                 </Section>
 
                 <Section
+                  eyebrow="Uses"
                   id="admin-coupon-redemptions"
                   title="Redemptions"
                   description={`${pluralize(redemptions.length, "subscription")} taken out with this code, newest first.`}

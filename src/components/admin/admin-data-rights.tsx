@@ -163,6 +163,7 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
                 )}
 
                 <Section
+                  eyebrow="Sources"
                   id="admin-data-rights-table"
                   title="Sources by use"
                   description={`${formatNumber(document.sources.length)} sources. ${
@@ -198,6 +199,7 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
 
                 {authorized.canEdit && updateAction && (
                   <Section
+                    eyebrow="Change"
                     id="admin-data-rights-edit"
                     title="Change a source"
                     description="One use of one source at a time, for your own account or for every account."
@@ -207,6 +209,7 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
                 )}
 
                 <Section
+                  eyebrow="History"
                   id="admin-data-rights-history"
                   title="Changes"
                   description="Every change, newest first, with what it was before and after and who made it."

@@ -119,6 +119,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
 
         {needs.length > 0 && (
           <Section
+            eyebrow="Attention"
             id="needs"
             title={
               <>
@@ -144,6 +145,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
         )}
 
         <Section
+          eyebrow="Sessions"
           id="signed-in"
           title="Signed in now"
           description={
@@ -197,6 +199,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
         </Section>
 
         <Section
+          eyebrow="Activity"
           id="recent"
           title="Recent activity"
           description="Sign-ins, password changes and session events on your account."

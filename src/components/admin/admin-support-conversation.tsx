@@ -96,6 +96,7 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
               <div className="record-layout">
                 <div className="record-layout__main">
                   <Card
+                    eyebrow="Thread"
                     title="Conversation"
                     titleId="support-thread-heading"
                     description="Oldest first, the way it was written."
@@ -119,7 +120,11 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
                 </div>
 
                 <aside className="record-layout__side">
-                  <Card title="About this account" titleId="support-context-heading">
+                  <Card
+                    eyebrow="Account"
+                    title="About this account"
+                    titleId="support-context-heading"
+                  >
                     <KeyValue>
                       <KeyValueRow label="Customer">
                         {conversation.account_email || <span className="quiet">Not recorded</span>}
@@ -155,6 +160,7 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
 
                   {authorized.canManage && (
                     <Card
+                      eyebrow="Queue"
                       title="Run the queue"
                       titleId="support-manage-heading"
                       description="Assigning, prioritising and closing are recorded in the thread. None of them answers the customer."

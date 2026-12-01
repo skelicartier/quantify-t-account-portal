@@ -347,6 +347,7 @@ export function AdminUserDetail({
               />
 
               <Section
+                eyebrow="Profile"
                 id="admin-user-profile"
                 title="Profile"
                 description="The names, contact details and sign-in address the account keeps."
@@ -366,6 +367,7 @@ export function AdminUserDetail({
               </Section>
 
               <Section
+                eyebrow="Access"
                 id="admin-user-access"
                 title="Access and role"
                 description="Whether the account is admitted, what its role lets it do, and the record behind it."
@@ -514,6 +516,7 @@ export function AdminUserDetail({
               </Section>
 
               <Section
+                eyebrow="Support"
                 id="admin-user-support"
                 title="Support"
                 description="This account's conversations with the support desk."

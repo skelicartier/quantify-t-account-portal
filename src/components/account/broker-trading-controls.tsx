@@ -378,6 +378,7 @@ export function KillSwitchPanel({
 
   return (
     <Card
+      eyebrow="Safety"
       title="Kill switch"
       titleId="kill-switch-heading"
       danger
@@ -565,6 +566,7 @@ export function StandingAuthorisations({
 }) {
   return (
     <Card
+      eyebrow="Authorisations"
       title="Standing authorisations"
       titleId="authorisations-heading"
       description="What lets a strategy in the desktop app send live orders without you confirming each one."

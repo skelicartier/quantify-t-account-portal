@@ -182,6 +182,7 @@ function Steps({ tiles }: { tiles: DownloadTile[] }) {
   if (shown.length === 0) return null;
   return (
     <Section
+      eyebrow="Install"
       id="download-install"
       title="Installing"
       description="Three steps on each system. The app signs in with this account."
@@ -285,6 +286,7 @@ export function AccountDownload({ view, detected, requestLink, navigate = goTo }
           </Callout>
         )}
         <Section
+          eyebrow="Download"
           id="download-platforms"
           title="Desktop app"
           description="Your system first."

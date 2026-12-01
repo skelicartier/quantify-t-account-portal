@@ -159,6 +159,7 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
             {authorized && (
               <div className="board">
                 <Section
+                  eyebrow="Codes"
                   id="admin-coupons-list"
                   title="Discount codes"
                   description="Newest first."
@@ -189,16 +190,18 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
                 </Section>
 
                 <Section
+                  eyebrow="New"
                   id="admin-coupons-create"
                   title="New discount code"
                   description="Create the offer in the Razorpay Dashboard first, then the code that lets customers use it."
                 >
                   {authorized.canWrite ? (
-                    <Card titleId="admin-coupons-create-card" title="Create a code">
+                    <Card eyebrow="Form" titleId="admin-coupons-create-card" title="Create a code">
                       <AdminCouponForm mode="create" action={createAction} />
                     </Card>
                   ) : (
                     <Card
+                      eyebrow="Owner only"
                       titleId="admin-coupons-create-locked"
                       title="Creating codes needs the Owner role"
                       description="Your role can read every code and who used it. An Owner creates and changes them."
