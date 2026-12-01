@@ -1,6 +1,11 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
-type SummaryItem = { label: string; value: ReactNode };
+type SummaryItem = {
+  label: string;
+  value: ReactNode;
+  /** Two cells wide: for a value that is long by nature, such as an email address. */
+  wide?: boolean;
+};
 
 /**
  * A record's facts in one bordered strip: name and value, cell by cell. Words rather than
@@ -8,9 +13,23 @@ type SummaryItem = { label: string; value: ReactNode };
  */
 export function SummaryList({ label, items }: { label: string; items: readonly SummaryItem[] }) {
   return (
-    <dl className="summary-list" aria-label={label}>
+    // One row of cells on a wide screen, however many facts there are; fewer per row below.
+    <dl
+      className="summary-list"
+      aria-label={label}
+      style={
+        {
+          "--summary-columns": items.reduce((sum, item) => sum + (item.wide ? 2 : 1), 0),
+        } as CSSProperties
+      }
+    >
       {items.map((item) => (
-        <div key={item.label} className="summary-list__item">
+        <div
+          key={item.label}
+          className={
+            item.wide ? "summary-list__item summary-list__item--wide" : "summary-list__item"
+          }
+        >
           <dt>{item.label}</dt>
           <dd>{item.value}</dd>
         </div>

@@ -272,7 +272,7 @@ export function AdminUserDetail({
           <SummaryList
             label="Account summary"
             items={[
-              { label: "Email", value: detail.user.email || "No email" },
+              { label: "Email", value: detail.user.email || "No email", wide: true },
               { label: "Plan", value: plan },
               {
                 label: "Status",

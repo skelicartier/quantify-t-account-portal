@@ -84,6 +84,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
             { label: "Plan", value: plan },
             {
               label: "Sign-in email",
+              wide: true,
               value: (
                 <>
                   <span>{account.email ?? "Unavailable"}</span>
