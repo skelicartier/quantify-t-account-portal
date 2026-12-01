@@ -100,7 +100,8 @@ function GstChecks({ document }: { document: AccountApiAdminPlans }) {
     <Section
       id="admin-plans-razorpay"
       title="Razorpay check"
-      description={`Each Razorpay plan set for a plan or an add-on, against what it should charge: the rupee price × 1.${String(document.gst_percent ?? 18).padStart(2, "0")} (GST at ${document.gst_percent ?? 18}%), the dollar price as it is. Razorpay charges its own plan's amount; this service never adds tax.`}
+      description={`Each Razorpay plan set for a plan or an add-on, against what it should charge.`}
+      note={`Should charge: the rupee price × 1.${String(document.gst_percent ?? 18).padStart(2, "0")} (GST at ${document.gst_percent ?? 18}%), the dollar price as it is. Razorpay charges its own plan's amount; this service never adds tax.`}
     >
       {wrong.length > 0 && (
         <Callout
@@ -382,7 +383,8 @@ export function AdminPlans({
                 <Section
                   id="admin-plans-trial"
                   title="Trial"
-                  description={`A trial grants another plan for a while; the account returns to its own when it ends. ${formatNumber(document.trial.accounts.total)} ${document.trial.accounts.total === 1 ? "account is" : "accounts are"} on a trial now.`}
+                  description={`A trial grants another plan for a while; the account returns to its own when it ends.`}
+                  note={`${formatNumber(document.trial.accounts.total)} ${document.trial.accounts.total === 1 ? "account is" : "accounts are"} on a trial now.`}
                 >
                   <DataTable
                     columns={[
@@ -463,7 +465,7 @@ export function AdminPlans({
                   <Section
                     id="admin-plans-modules"
                     title="Modules"
-                    description="Which desktop tabs each plan opens, and which add-ons open a tab on top of a plan. A tab not opened stays visible in the app with a lock."
+                    description="Which desktop tabs each plan opens, and which add-ons open a tab on top of a plan."
                   >
                     <ModuleMatrix document={document} />
                   </Section>
@@ -473,7 +475,7 @@ export function AdminPlans({
                   <Section
                     id="admin-plans-addons"
                     title="Add-ons"
-                    description="Bought on top of a plan, each its own Razorpay subscription, ending when the plan ends. Prices are before GST."
+                    description="Bought on top of a plan, each its own Razorpay subscription, ending when the plan ends. Prices before GST."
                   >
                     <DataTable
                       columns={[
@@ -529,7 +531,7 @@ export function AdminPlans({
                   <Section
                     id="admin-plans-addon-edit"
                     title="Change or make an add-on"
-                    description="Its name, what it adds, the plans it is offered on, its prices and Razorpay plans. A market data pack is made here too."
+                    description="Its name, what it adds, the plans it is offered on, its prices and Razorpay plans."
                   >
                     <AdminAddonEditor document={document} action={addonAction} />
                   </Section>
@@ -539,7 +541,7 @@ export function AdminPlans({
                   <Section
                     id="admin-plans-listing-edit"
                     title="Change what a plan is sold as"
-                    description="The name, lines, features and prices before GST the website and the welcome page show. What the plan grants is changed above."
+                    description="The name, lines, features and prices before GST the website and the welcome page show."
                   >
                     <AdminListingEditor document={document} action={listingAction} />
                   </Section>
@@ -549,7 +551,7 @@ export function AdminPlans({
                   <Section
                     id="admin-plans-edit"
                     title="Change a plan"
-                    description="Every account the plan reaches is served the new values from its next refresh: within a minute for AI chat, within five minutes on a desktop."
+                    description="Every account the plan reaches is served the new values from its next refresh."
                   >
                     <AdminPlanEditor document={document} action={updateAction} />
                   </Section>

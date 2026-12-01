@@ -6989,3 +6989,38 @@
     border: 0;
   }
 }
+
+@layer ui {
+  /* A section built by hand (a header and its content, no body wrapper) is padded the same. */
+  .section:not(:has(> .section__body)) {
+    padding-bottom: 24px;
+  }
+
+  .section:not(:has(> .section__body)) > :not(.section__header) {
+    margin: 20px 24px 0;
+  }
+
+  @media (max-width: 720px) {
+    .section:not(:has(> .section__body)) > :not(.section__header) {
+      margin: 16px 16px 0;
+    }
+  }
+}
+
+@layer ui {
+  /* A caveat that protects a customer or the Owner: short, boxed, inside its panel. */
+  .panel-note {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--accent);
+    background: var(--bg);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    max-width: 80ch;
+  }
+  .card .panel-note {
+    margin-top: 4px;
+  }
+}

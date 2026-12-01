@@ -470,7 +470,7 @@ export function AdminInstallerFiles({
       eyebrow="Downloads"
       title="Installer files"
       titleId="admin-installer-files-heading"
-      description="What customers download from the console's Download page. A version holds one file per system; each system offers its newest file that is not withdrawn."
+      description="What customers download from the console's Download page."
     >
       {!files ? (
         <Callout tone="attention" role="status" compact>

@@ -244,7 +244,7 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
 
       <Group
         title="Markets you care about"
-        description="These shape the desktop's tab order, its Pulse universe and what a fresh watchlist starts with. You answered them once during setup — this is where you change your mind."
+        description="These shape the desktop's tab order, its Pulse universe and what a fresh watchlist starts with."
         headingId="profile-focus-heading"
       >
         {errors.focus[0] && (

@@ -33,7 +33,7 @@ export default async function BrokersPage() {
         eyebrow="Account"
         title="Brokers"
         titleId="brokers-heading"
-        description="Connect a brokerage account here. Your credentials stay with the account service — the desktop app never receives them."
+        description="Connect a brokerage account here."
       />
       <div className="page-content">
         {view.status === "unconfigured" && (

@@ -255,7 +255,8 @@ export function AccountDataControls({
           id="account-export"
           title="Account export"
           eyebrow="Export"
-          description={`A private, encrypted copy of your account data. Up to ${pluralize(lifecycle.export_queue.per_user_limit, "export")} can be kept at a time.`}
+          description={`A private, encrypted copy of your account data.`}
+          note={`Up to ${pluralize(lifecycle.export_queue.per_user_limit, "export")} kept at a time.`}
         >
           <form action={exportFormAction} className="form">
             <input type="hidden" name="revision" value={lifecycle.revision} />

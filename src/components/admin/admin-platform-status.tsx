@@ -358,7 +358,7 @@ export function AdminReleases({
                   eyebrow="Release management"
                   title="Policy"
                   titleId="admin-release-controls-heading"
-                  description="What this product allows, wherever it is deployed. Whether this console can reach the publishing endpoint is answered above."
+                  description="What this product allows, wherever it is deployed."
                 >
                   <KeyValue>
                     <KeyValueRow label="Publishing happens">

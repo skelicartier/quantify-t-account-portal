@@ -732,7 +732,7 @@ export function AccountOvernight({
             </span>
           ) : undefined
         }
-        description="Each morning the terminal reads what was filed overnight on the names you hold and checks it against the beliefs you recorded. It sends that brief here, so you can read it before the terminal is open. Decisions stay in the terminal."
+        description="Each morning the terminal reads what was filed overnight on the names you hold and checks it against the beliefs you recorded."
       />
       <div className="page-content">
         {view.status === "unavailable" && (
@@ -743,7 +743,7 @@ export function AccountOvernight({
         {view.status === "ready" && view.mornings.length === 0 && (
           <EmptyState
             title="No morning brief has arrived yet."
-            description="The terminal builds a brief each morning from the names you hold and sends it here. Sign in to the terminal with this account; the first brief arrives after its next morning run."
+            description="Sign in to the terminal with this account; the first brief arrives after its next morning run."
           />
         )}
         {view.status === "ready" && view.mornings.length > 0 && (

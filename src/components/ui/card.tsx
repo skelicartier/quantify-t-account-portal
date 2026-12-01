@@ -9,6 +9,8 @@ type CardProps = {
   titleAs?: "h2" | "h3" | undefined;
   titleId?: string | undefined;
   description?: ReactNode;
+  /** A caveat that protects someone, kept short and boxed inside the panel. */
+  note?: ReactNode;
   important?: boolean | undefined;
   danger?: boolean | undefined;
   soft?: boolean | undefined;
@@ -45,6 +47,7 @@ export function Card({
   titleAs: TitleTag = "h3",
   titleId,
   description,
+  note,
   important,
   danger,
   soft,
@@ -68,6 +71,7 @@ export function Card({
         </TitleTag>
       )}
       {description && <p className="card__desc">{description}</p>}
+      {note && <p className="panel-note">{note}</p>}
       {children && <div className="card__body">{children}</div>}
       {actions && <div className="card__actions">{actions}</div>}
     </article>
@@ -99,6 +103,8 @@ type SectionProps = {
   /** The panel's tag: a few mono capitals that say what the panel is (PLANS, ADD-ONS). */
   eyebrow?: ReactNode;
   description?: ReactNode;
+  /** A caveat that protects someone, kept short and boxed inside the panel. */
+  note?: ReactNode;
   actions?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -114,6 +120,7 @@ export function Section({
   title,
   eyebrow,
   description,
+  note,
   actions,
   className,
   children,
@@ -134,7 +141,10 @@ export function Section({
         </div>
         {actions && <div className="section__actions">{actions}</div>}
       </div>
-      <div className="section__body">{children}</div>
+      <div className="section__body">
+        {note && <p className="panel-note">{note}</p>}
+        {children}
+      </div>
     </section>
   );
 }

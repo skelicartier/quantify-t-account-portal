@@ -287,7 +287,8 @@ export function AccountDownload({ view, detected, requestLink, navigate = goTo }
         <Section
           id="download-platforms"
           title="Desktop app"
-          description="Your system first. Each installer is checked against its SHA-256 before a link is made, and the link lasts ten minutes."
+          description="Your system first."
+          note="Each installer is checked against its SHA-256; its link lasts ten minutes."
         >
           <div className="download-list">
             {tiles.map((tile) => (

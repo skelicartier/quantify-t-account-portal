@@ -43,7 +43,7 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     return (
       <AuthShell
         title="Too many attempts"
-        description="Too many confirmation links have been opened from here recently. Your link has not been used up — wait a few minutes and open it again."
+        description="Too many links were opened from here. Yours still works: wait a few minutes and open it again."
       >
         <Actions>
           <Link className="auth-secondary" href="/login">
@@ -73,7 +73,7 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     return (
       <AuthShell
         title="This link is invalid or has expired"
-        description="A link to confirm a new address works once and expires after a day, and only while the account still has the address it was sent to replace. Ask our team to send a new one."
+        description="A new-address link works once, for a day, while the old address is still on the account. Ask our team for a new one."
       >
         <Actions>
           <Link className="auth-submit" href="/login">
@@ -88,7 +88,7 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     return (
       <AuthShell
         title="This link is invalid or has expired"
-        description="Confirmation links work once and expire after a day. Sign in to get a new one, or reset your password if you can't get in."
+        description="Confirmation links work once, for a day. Sign in to get a new one, or reset your password."
       >
         <Actions>
           <Link className="auth-submit" href="/login">

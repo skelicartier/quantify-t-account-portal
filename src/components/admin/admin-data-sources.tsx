@@ -103,7 +103,7 @@ function Service({
     <Section
       id="data-sources-service"
       title="Service"
-      description="Twelve Data, through the market-data service. The key is held in AWS and never shown here, only whether the service found one."
+      description="Twelve Data, through the market-data service."
     >
       <SummaryList
         label="The market-data service"
@@ -256,7 +256,8 @@ function Accounts({ document }: { document: AccountApiAdminDataSources }) {
     <Section
       id="data-sources-accounts"
       title="Requests by account"
-      description="Today's requests per account, most first. Counts only: the service never records which symbols anybody watches."
+      description="Today's requests per account, most first."
+      note="Counts only: the service never records which symbols anybody watches."
     >
       <DataTable
         caption="Market data requests by account today"
@@ -432,7 +433,7 @@ function Coverage({ document }: { document: AccountApiAdminDataSources }) {
     <Section
       id="data-sources-coverage"
       title="Not on the data plan"
-      description="What Twelve Data's plan leaves out, as the desktop says it: not available on this data plan, never a look-alike from another source."
+      description="What Twelve Data's plan leaves out, as the desktop says it."
     >
       <SummaryList
         label="What the data plan carries"
@@ -491,7 +492,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
         eyebrow="Platform"
         title="Data sources"
         titleId="admin-data-sources-heading"
-        description="Market data from Twelve Data: the key, credits and streaming against the plan, who is using it, and what each plan and pack receives."
+        description="Market data from Twelve Data."
         meta={
           document?.updated_at ? (
             <Timestamp value={document.updated_at} now={now} prefix="Settings changed" />
@@ -544,7 +545,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 <Section
                   id="data-sources-plan"
                   title="Plan and limits"
-                  description="The vendor plan's facts, how fresh each market is on it, and how the service shares it out. Moving to Twelve Data's Enterprise plan is a change here, not a release."
+                  description="The vendor plan's facts, how fresh each market is on it, and how the service shares it out."
                 >
                   {canEdit && actions ? (
                     <div className="ds-edit-columns">
@@ -583,7 +584,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 <Section
                   id="data-sources-offering"
                   title="What each plan receives"
-                  description="Each kind of data, by plan, and the packs that add to it. A trial is served as Terminal Pro; the Owner receives everything."
+                  description="Each kind of data, by plan, and the packs that add to it."
                 >
                   {canEdit && actions ? (
                     <DataSourcesOfferingForm document={document} action={actions.settings} />
@@ -595,7 +596,8 @@ export function AdminDataSources({ access, actions, now }: Props) {
                 <Section
                   id="data-sources-packs"
                   title="Market data packs"
-                  description="Extra markets or feeds bought from Twelve Data and sold as an add-on. A pack opens nothing for anybody until it is marked bought; then put its add-on on sale from Plans."
+                  description="Extra markets or feeds bought from Twelve Data and sold as an add-on."
+                  note="A pack opens nothing until it is marked bought; then put its add-on on sale from Plans."
                   actions={
                     <ButtonLink href="/admin/plans#admin-plans-addons" variant="default">
                       Add-ons on Plans

@@ -35,7 +35,7 @@ export default async function SecurityPage({
         eyebrow="Account"
         title="Security"
         titleId="security-heading"
-        description="Change your password, move to a new verified email, and protect this account with a passkey. Every change here asks for your current password."
+        description="Your password, your email and your passkey. Each change asks for your current password."
       />
 
       <div className="page-content">

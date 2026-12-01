@@ -280,7 +280,7 @@ export function BrokerConnections({
         eyebrow="Connected brokers"
         title="Your brokerage connections"
         titleId="broker-list-heading"
-        description="Credentials are held by the account service and never reach the desktop app. The terminal sends an order; the service places it."
+        description="Credentials are held by the account service and never reach the desktop app."
       >
         <DataTable
           caption="Broker connections"
@@ -392,7 +392,7 @@ export function BrokerConnections({
           eyebrow="Add a broker"
           title="Connect a brokerage account"
           titleId="broker-connect-heading"
-          description="Only brokers the service has a working adapter for can be connected. Storing a key the product cannot use would be risk with no benefit."
+          description="Only brokers the service has a working adapter for can be connected."
         >
           <ConnectForm connect={connect} />
         </Card>

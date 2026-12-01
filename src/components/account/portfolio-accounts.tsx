@@ -322,7 +322,8 @@ export function PortfolioAccounts({
         eyebrow="Your portfolios"
         title="Books your trades are recorded against"
         titleId="portfolio-list-heading"
-        description="The default is where a trade goes when you do not pick one. A portfolio that holds positions or history is not closed — empty it first."
+        description="The default is where a trade goes when you do not pick one."
+        note="A portfolio with positions or history cannot be closed: empty it first."
       >
         <DataTable
           caption="Portfolios"

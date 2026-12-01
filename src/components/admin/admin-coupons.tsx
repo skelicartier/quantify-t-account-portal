@@ -134,7 +134,7 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
         eyebrow="Administration"
         title="Coupons"
         titleId="admin-coupons-heading"
-        description="Discount codes customers can enter when they subscribe. Each one names a Razorpay offer, which is what takes the money off."
+        description="Discount codes customers can enter when they subscribe."
         meta={
           authorized ? (
             <>
@@ -161,7 +161,8 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
                 <Section
                   id="admin-coupons-list"
                   title="Discount codes"
-                  description="Newest first. Uses count once a subscription taken out with the code is authorised; a checkout in progress holds a use for half an hour."
+                  description="Newest first."
+                  note="A use counts once the subscription is authorised; a checkout in progress holds one for half an hour."
                 >
                   <DataTable
                     rowLinks

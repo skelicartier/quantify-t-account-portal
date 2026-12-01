@@ -161,7 +161,7 @@ export function AdminSecretControls({
               name="confirm"
               tone="danger"
               label={`Clear ${label}`}
-              description="Anything already holding a copy keeps working until it refreshes, and a machine with the value in its own environment keeps working indefinitely. Withdraw it at the provider as well."
+              description="Copies already held keep working until they refresh, and a machine with the value in its own environment keeps working. Withdraw it at the provider as well."
               required
             />
             <div className="form-actions">

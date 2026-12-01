@@ -578,7 +578,7 @@ function OverrideForm({ userId, action }: { userId: string; action: OverrideActi
           id={`override-unlimited-${userId}`}
           name="unlimited"
           label="Unlimited"
-          description="No ceiling at all. Unlimited is not zero and cannot be undone by a smaller number — only by removing the override."
+          description="No ceiling at all. Only removing the override undoes it; a smaller number does not."
           checked={unlimited}
           disabled={pending}
           onChange={(event) => setUnlimited(event.target.checked)}
@@ -808,7 +808,8 @@ export function AdminUserSubscription({
             title="Plan"
             titleId="admin-user-plan-heading"
             important
-            description="Moves the account between plans. Refused while a paid subscription pays for its plan, and on your own account."
+            description="Moves the account between plans."
+            note="Refused while a paid subscription pays for its plan, and on your own account."
           >
             <PlanForm
               userId={userId}

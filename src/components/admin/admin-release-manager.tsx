@@ -549,7 +549,8 @@ export function AdminReleaseManager({
         eyebrow="History"
         title="Published releases"
         titleId="admin-release-history-heading"
-        description="Roll back to make an earlier release current again. A desktop already on a later build stays there — an update check only ever offers a higher version."
+        description="Roll back to make an earlier release current again."
+        note="A desktop already on a later build stays there: an update check only offers a higher version."
       >
         <Catalogue catalogue={catalogue} rollback={rollback} setDisabled={setDisabled} />
       </Card>

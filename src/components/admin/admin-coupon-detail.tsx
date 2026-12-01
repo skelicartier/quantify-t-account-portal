@@ -213,7 +213,7 @@ export function AdminCouponDetail({
                 <Section
                   id="admin-coupon-redemptions"
                   title="Redemptions"
-                  description={`${pluralize(redemptions.length, "subscription")} taken out with this code, newest first. A use counts once the subscription is authorised.`}
+                  description={`${pluralize(redemptions.length, "subscription")} taken out with this code, newest first.`}
                 >
                   <DataTable
                     columns={REDEMPTION_COLUMNS}

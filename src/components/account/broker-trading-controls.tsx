@@ -381,7 +381,8 @@ export function KillSwitchPanel({
       title="Kill switch"
       titleId="kill-switch-heading"
       danger
-      description="Stops all trading on this account at once: every connection is switched off, every standing authorisation is revoked, and each broker is asked to cancel every working order, paper included."
+      description="Stops all trading on this account at once."
+      note="Switches off every connection, revokes every authorisation and asks each broker to cancel every working order, paper included."
     >
       <div className="stack">
         <div className="kill-switch">
@@ -566,7 +567,8 @@ export function StandingAuthorisations({
     <Card
       title="Standing authorisations"
       titleId="authorisations-heading"
-      description="What lets a strategy in the desktop app send live orders without you confirming each one. Each is armed in the desktop app with your password, for one strategy on one connection, for at most a day. Revoke one here and its orders stop at once; the kill switch revokes them all."
+      description="What lets a strategy in the desktop app send live orders without you confirming each one."
+      note="Armed in the desktop app with your password, for one strategy, for at most a day. Revoke one and its orders stop at once."
     >
       {view.status === "unavailable" ? (
         <Callout tone="danger" role="alert" compact>

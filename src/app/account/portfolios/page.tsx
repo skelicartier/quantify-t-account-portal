@@ -38,7 +38,7 @@ export default async function PortfoliosPage() {
         eyebrow="Account"
         title="Portfolios"
         titleId="portfolios-heading"
-        description="The books your trades are recorded against. They follow your account, so the terminal finds them on any machine you sign in to."
+        description="The books your trades are recorded against."
       />
       <div className="page-content">
         {view.status === "unavailable" && (

@@ -132,7 +132,7 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
         eyebrow="Platform"
         title="Data rights"
         titleId="admin-data-rights-heading"
-        description="What each data source's own terms let the terminal show, export and send to an AI model, and where the Owner has changed that. The terms stay the default."
+        description="What each data source's own terms let the terminal show, export and send to an AI model, and where the Owner has changed that."
         meta={
           document?.generated_at ? (
             <Timestamp value={document.generated_at} now={now} prefix="Updated" />
@@ -200,7 +200,7 @@ export function AdminDataRights({ access, updateAction, now }: AdminDataRightsPr
                   <Section
                     id="admin-data-rights-edit"
                     title="Change a source"
-                    description="One use of one source at a time, for your own account or for every account. The accounts it reaches are served it at their next refresh, within five minutes on a desktop."
+                    description="One use of one source at a time, for your own account or for every account."
                   >
                     <AdminDataRightEditor document={document} action={updateAction} />
                   </Section>
