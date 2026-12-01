@@ -117,7 +117,7 @@ describe("AdminDashboard", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Control center" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
     expect(screen.getByText("owner@example.test")).toBeVisible();
     expect(screen.getByText("42")).toBeVisible();
     expect(screen.getByText("Active sessions")).toBeVisible();
