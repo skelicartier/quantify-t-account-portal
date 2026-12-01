@@ -587,7 +587,7 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
           <Field
             id="ds-pack-mics"
             label="Venues"
-            hint="MICs such as XNSE, or * for every venue."
+            hint="MICs such as XLON, or * for every venue."
             error={err("mics")}
           >
             <Input
