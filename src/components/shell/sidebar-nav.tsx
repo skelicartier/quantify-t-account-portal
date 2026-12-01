@@ -43,7 +43,7 @@ export function SidebarNav({ label, heading, links, collapsed = false }: Sidebar
                     aria-current={current ? "page" : undefined}
                     title={collapsed ? text : undefined}
                   >
-                    <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
+                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" />
                     <span className="rail__link-label">{text}</span>
                   </Anchor>
                 </li>

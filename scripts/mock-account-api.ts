@@ -264,6 +264,8 @@ function summary(p: (typeof PEOPLE)[number]) {
       display_name: `${p.first} ${p.last}`,
       is_active: p.active,
       subscription_tier: p.tier,
+      // The application's state, as the service sends it, so the directory is not all pending.
+      access_status: p.access,
       created_at: createdAt(p.id),
       last_login_at: p.active ? iso(37) : "",
       updated_at: iso(60 * 5),

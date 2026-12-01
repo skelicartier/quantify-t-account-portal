@@ -1,10 +1,9 @@
 /* =====================================================================
    Quantify Terminal Console — visual system
-   Monochrome: white with near-black type in the light theme, the inverse in the dark.
-   The purple dot (#9810fa) is the only colour: the brand, and the one thing on a page
-   that most needs the eye (`.attention-dot`). Success, warning and danger are muted and
-   used only for state. Large type on a 16px base, 48px table rows, 40px controls, pages
-   up to 1,360px wide. Space Grotesk headings; JetBrains Mono only for identifiers.
+   The HQ portal's design, a size up: near-black surfaces, warm hairlines, amber as the single
+   accent, green, red and cyan as signal colours only, square edges, Space Grotesk headings,
+   JetBrains Mono for identifiers, timestamps and micro labels. An inverted L: a rail on the
+   left and a context bar on top. One type scale (--fs-*) from the title down.
    Layers, in cascade order: tokens → reset → base → shell → ui → pages → motion
    ===================================================================== */
 
@@ -14,69 +13,73 @@
 @layer tokens {
   :root {
     color-scheme: dark;
-    /* Dark: near-black ground, white type, grey hairlines. No warm or cool cast. */
-    --bg: #0a0a0a;
-    --surface: #0a0a0a;
-    --panel: #111111;
-    --panel-raised: #171717;
-    --panel-soft: #1c1c1c;
-    --line: #2a2a2a;
-    --line-soft: #1f1f1f;
-    --line-strong: #404040;
-    --text: #fafafa;
-    --muted: #a3a3a3;
-    /* The quietest text still clears 4.5:1 on every panel. */
-    --quiet: #8c8c8c;
-    --accent: #fafafa;
-    --accent-soft: #e5e5e5;
-    --accent-ink: #0a0a0a;
-    --accent-ring: rgba(250, 250, 250, 0.22);
-    --accent-wash: rgba(250, 250, 250, 0.06);
-    /* State only, and muted: a dot, a word, a thin rule — never a filled block. */
-    --success: #5fb38a;
-    --success-ring: rgba(95, 179, 138, 0.2);
-    --danger: #e0766d;
-    --danger-ring: rgba(224, 118, 109, 0.2);
-    --danger-soft: rgba(224, 118, 109, 0.08);
-    --attention: #d0a160;
-    --attention-ring: rgba(208, 161, 96, 0.2);
-    --info: #a3a3a3;
-    /* The full stop of the wordmark, the dot of the logo and of the loading mark. */
+    /* HQ's palette: warm near-black surfaces, warm hairlines, amber as the single accent;
+       green, red and cyan only as signals. */
+    --bg: #030404;
+    --surface: #080909;
+    --panel: #0d0e0e;
+    --panel-raised: #131312;
+    --panel-soft: #171613;
+    --line: #292722;
+    --line-soft: #171717;
+    --line-strong: #3a372f;
+    --text: #f7f4ed;
+    --muted: #b4afa6;
+    --quiet: #8f897e;
+    --accent: #f0a028;
+    --accent-soft: #f6b453;
+    --accent-ink: #030404;
+    --accent-ring: rgba(240, 160, 40, 0.22);
+    --accent-wash: rgba(240, 160, 40, 0.08);
+    --success: #2fd189;
+    --success-ring: rgba(47, 209, 137, 0.22);
+    --danger: #ff6565;
+    --danger-ring: rgba(255, 101, 101, 0.22);
+    --danger-soft: rgba(255, 101, 101, 0.07);
+    --attention: #f0a028;
+    --attention-ring: rgba(240, 160, 40, 0.22);
+    --info: #5cc7e8;
+    /* The wordmark's full stop and the loader's dot. */
     --brand-dot: #9810fa;
     --brand-ring: rgba(152, 16, 250, 0.22);
     --focus-ring: 0 0 0 3px var(--accent-ring);
-    --lift-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-    /* Controls are softly rounded; frames a little more. */
-    --radius: 6px;
-    --radius-lg: 10px;
-    --content: 1360px;
+    --lift-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    /* HQ draws every edge square. */
+    --radius: 0;
+    --radius-lg: 0;
+    --content: none;
     --gutter: 16px;
-    --content-gutter: 40px;
-    /* The frame: a side navigation and a 56px top bar. */
+    --content-gutter: 32px;
+    /* The inverted L: a rail on the left and a context bar on top, HQ's, scaled up. */
     --rail: 256px;
     --rail-collapsed: 64px;
     --rail-width: var(--rail);
-    --bar: 56px;
-    /* Rows: 48px in tables, 56px when a row carries a second line. */
-    --row: 48px;
+    --rail-row: 38px;
+    --rail-icon: 19px;
+    --bar: 52px;
+    /* Rows: 44px for one line, 56px for two. */
+    --row: 44px;
     --row-2: 56px;
-    --row-head: 44px;
+    --row-head: 40px;
     --control: 40px;
-    --control-sm: 36px;
-    --control-lg: 48px;
-    /* Type scale. */
+    --control-sm: 34px;
+    --control-lg: 46px;
+    /* The type scale, HQ's set one step up from the title down (HQ: 20 title, 14 body, 13 ui,
+       12 mono, 10.5 labels). One scale, used everywhere. */
+    --fs-label: 12px;
     --fs-xs: 13px;
+    --fs-mono: 13px;
     --fs-sm: 14px;
     --fs-ui: 15px;
-    --fs-body: 16px;
-    --fs-lg: 18px;
-    --fs-section: 20px;
-    --fs-h2: 22px;
-    --fs-h1: 24px;
-    --fs-figure: 30px;
-    --fs-title: 32px;
-    --fs-mono: 13px;
-    --fs-label: var(--fs-xs);
+    --fs-body: 15px;
+    --fs-table: 15px;
+    --fs-lg: 17px;
+    --fs-section: 19px;
+    --fs-h2: 19px;
+    --fs-h1: 22px;
+    --fs-figure: 27px;
+    --fs-title: 29px;
+    --label-tracking: 0.12em;
     --sidebar: var(--rail-width);
     --topbar: var(--bar);
     --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -86,11 +89,10 @@
       ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif;
     --font-heading: var(--font-space-grotesk), var(--font-body);
     --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
-    /* Chart series, in the order a mix is drawn: greys first, a state colour only for a state. */
-    --chart-1: #e5e5e5;
-    --chart-2: #8c8c8c;
-    --chart-3: #525252;
-    --chart-4: #a3a3a3;
+    --chart-1: var(--accent);
+    --chart-2: var(--success);
+    --chart-3: var(--info);
+    --chart-4: var(--muted);
     --chart-5: var(--line-strong);
     --chart-6: var(--danger);
   }
@@ -99,37 +101,37 @@
      sign-in pages take the same tokens below, from the theme cookie. */
   .shell[data-theme="light"] {
     color-scheme: light;
-    --chart-1: #171717;
-    --chart-2: #737373;
-    --chart-3: #a3a3a3;
-    --chart-4: #525252;
-    --chart-5: #d4d4d4;
-    --chart-6: #b3372d;
+    --chart-1: #d97706;
+    --chart-2: #15803d;
+    --chart-3: #0369a1;
+    --chart-4: #5c6270;
+    --chart-5: #cfd3da;
+    --chart-6: #b42318;
     --bg: #ffffff;
     --surface: #ffffff;
-    --panel: #fafafa;
-    --panel-raised: #f5f5f5;
-    --panel-soft: #f2f2f2;
-    --line: #e5e5e5;
-    --line-soft: #efefef;
-    --line-strong: #d0d0d0;
-    --text: #0a0a0a;
-    --muted: #525252;
-    --quiet: #6b6b6b;
-    --accent: #0a0a0a;
-    --accent-soft: #262626;
+    --panel: #ffffff;
+    --panel-raised: #fafafa;
+    --panel-soft: #f6f6f7;
+    --line: #e5e7eb;
+    --line-soft: #eef0f2;
+    --line-strong: #cfd3da;
+    --text: #0b0e17;
+    --muted: #5c6270;
+    --quiet: #6b7280;
+    --accent: #0b0e17;
+    --accent-soft: #000000;
     --accent-ink: #ffffff;
-    --accent-ring: rgba(10, 10, 10, 0.16);
-    --accent-wash: rgba(10, 10, 10, 0.04);
-    --success: #2f7a55;
-    --success-ring: rgba(47, 122, 85, 0.16);
-    --danger: #b3372d;
-    --danger-ring: rgba(179, 55, 45, 0.16);
-    --danger-soft: rgba(179, 55, 45, 0.05);
-    --attention: #94620f;
-    --attention-ring: rgba(148, 98, 15, 0.16);
-    --info: #525252;
-    --lift-shadow: 0 16px 40px rgba(10, 10, 10, 0.1);
+    --accent-ring: rgba(11, 14, 23, 0.1);
+    --accent-wash: rgba(11, 14, 23, 0.04);
+    --success: #15803d;
+    --success-ring: rgba(21, 163, 74, 0.2);
+    --danger: #b42318;
+    --danger-ring: rgba(217, 45, 32, 0.18);
+    --danger-soft: rgba(217, 45, 32, 0.06);
+    --attention: #b45309;
+    --attention-ring: rgba(180, 83, 9, 0.18);
+    --info: #0369a1;
+    --lift-shadow: 0 16px 40px rgba(11, 14, 23, 0.08);
   }
 
   html:has(.shell[data-theme="light"]),
@@ -145,30 +147,28 @@
     color-scheme: light;
     --bg: #ffffff;
     --surface: #ffffff;
-    --panel: #fafafa;
-    --panel-raised: #f5f5f5;
-    --panel-soft: #f2f2f2;
-    --line: #e5e5e5;
-    --line-soft: #efefef;
-    --line-strong: #d0d0d0;
-    --text: #0a0a0a;
-    --muted: #525252;
-    --quiet: #6b6b6b;
-    --accent: #0a0a0a;
-    --accent-soft: #262626;
+    --panel: #ffffff;
+    --panel-raised: #fafafa;
+    --panel-soft: #f6f6f7;
+    --line: #e5e7eb;
+    --line-soft: #eef0f2;
+    --line-strong: #cfd3da;
+    --text: #0b0e17;
+    --muted: #5c6270;
+    --quiet: #6b7280;
+    --accent: #0b0e17;
+    --accent-soft: #000000;
     --accent-ink: #ffffff;
-    --accent-ring: rgba(10, 10, 10, 0.16);
-    --accent-wash: rgba(10, 10, 10, 0.04);
-    /* The light shell's state colours too: the dark ones are too pale to read on white
-       (a met password requirement, a confirmed-email notice, a field's error ring). */
-    --success: #2f7a55;
-    --success-ring: rgba(47, 122, 85, 0.16);
-    --danger: #b3372d;
-    --danger-ring: rgba(179, 55, 45, 0.16);
-    --danger-soft: rgba(179, 55, 45, 0.05);
-    --attention: #94620f;
-    --attention-ring: rgba(148, 98, 15, 0.16);
-    --info: #525252;
+    --accent-ring: rgba(11, 14, 23, 0.1);
+    --accent-wash: rgba(11, 14, 23, 0.04);
+    --success: #15803d;
+    --success-ring: rgba(21, 163, 74, 0.2);
+    --danger: #b42318;
+    --danger-ring: rgba(217, 45, 32, 0.18);
+    --danger-soft: rgba(217, 45, 32, 0.06);
+    --attention: #b45309;
+    --attention-ring: rgba(180, 83, 9, 0.18);
+    --info: #0369a1;
     color: var(--text);
     background: var(--bg);
   }
@@ -420,7 +420,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The one purple mark on a page: beside the thing that most needs the eye. */
+  /* The one dot on a page beside the thing that most needs the eye (amber, below). */
   .attention-dot {
     display: inline-block;
     flex: 0 0 auto;
@@ -610,7 +610,7 @@
     bottom: 9px;
     left: 0;
     width: 2px;
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--text);
   }
 
@@ -657,7 +657,7 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: 0;
     color: var(--text);
     background: var(--panel-soft);
     border: 1px solid var(--line);
@@ -917,7 +917,7 @@
     width: 32px;
     height: 30px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 0;
     color: var(--quiet);
     background: transparent;
     transition:
@@ -1513,7 +1513,7 @@
     height: 18px;
     margin: 2px 0 0;
     border: 1px solid var(--muted);
-    border-radius: 4px;
+    border-radius: 0;
     background: var(--bg);
     cursor: pointer;
     -webkit-appearance: none;
@@ -2251,7 +2251,7 @@
     margin: 0 -6px;
     padding: 4px 6px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 0;
     color: inherit;
     background: none;
     font: inherit;
@@ -2323,7 +2323,7 @@
     height: 26px;
     padding: 0 10px;
     border: 1px solid var(--line-strong);
-    border-radius: 999px;
+    border-radius: 0;
     color: var(--muted);
     font-family: var(--font-body);
     font-size: var(--fs-xs);
@@ -2453,7 +2453,7 @@
     min-height: 30px;
     padding: 0 12px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: 0;
     color: var(--muted);
     background: var(--surface);
     font-size: var(--fs-sm);
@@ -2472,7 +2472,7 @@
     height: 18px;
     padding: 0;
     border: 0;
-    border-radius: 2px;
+    border-radius: 0;
     background: transparent;
     color: var(--quiet);
   }
@@ -2542,7 +2542,7 @@
     width: 100%;
     padding: 8px 10px;
     border: 0;
-    border-radius: 2px;
+    border-radius: 0;
     background: transparent;
     color: var(--text);
     font-size: var(--fs-ui);
@@ -3145,7 +3145,7 @@
     overflow: hidden;
     vertical-align: bottom;
     border: 1px solid var(--line);
-    border-radius: 4px;
+    border-radius: 0;
     color: var(--muted);
     background: var(--panel);
     font-family: var(--font-mono);
@@ -3298,13 +3298,13 @@
   .meter__track {
     block-size: 6px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: 0;
     background: var(--panel-soft);
   }
 
   .meter__fill {
     block-size: 100%;
-    border-radius: 999px;
+    border-radius: 0;
     background: var(--text);
   }
 
@@ -3883,8 +3883,8 @@
   /* Sign-in, sign-up, recovery, confirmation, the desktop handoff and the passkey door: the
      wordmark at the top, one column in the middle, the legal links and a word on security at
      the foot. The fields are joined into one panel with the label inside each cell. The
-     purple is the wordmark's and the spinner's dot only; focus, the ticked box and the button
-     are ink, as everywhere in the console. Type sizes are the console's --fs-* scale. */
+     purple is the wordmark's and the spinner's dot only; the button and focus are the accent,
+     as everywhere in the console. Type sizes are the console's --fs-* scale. */
   .auth--entry {
     --auth-focus: var(--text);
     --auth-focus-ring: var(--accent-ring);
@@ -4166,7 +4166,7 @@
     margin-top: 2px;
   }
 
-  /* The consent line: a square box in the house's zero radius, ticked in the brand's purple. */
+  /* The consent line: a square box in the house's zero radius, ticked in the accent. */
   .auth-consent {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
@@ -4401,8 +4401,7 @@
   }
 
   /* The plan chosen on the website, above the form: a label like a field's, "Change" on the
-     same row, and the plan on one line under them, marked by an ink edge: the purple is the
-     wordmark's alone on these pages. */
+     same row, and the plan on one line under them, marked by the accent's edge. */
   .auth-plan {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -5445,7 +5444,7 @@
     width: 20px;
     height: 20px;
     border: 1px solid var(--line);
-    border-radius: 50%;
+    border-radius: 0;
     font-size: var(--fs-xs);
   }
 
@@ -5533,7 +5532,7 @@
   .welcome-plan__badge {
     padding: 1px 7px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: 0;
     color: var(--muted);
     font-size: var(--fs-xs);
     font-weight: 500;
@@ -5811,7 +5810,7 @@
     width: 24px;
     height: 24px;
     border: 1px solid var(--line-strong);
-    border-radius: 999px;
+    border-radius: 0;
     color: var(--muted);
     font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
@@ -6208,5 +6207,370 @@
     padding-left: 20px;
     color: var(--muted);
     font-size: var(--fs-ui);
+  }
+}
+
+/* =====================================================================================
+   HQ's look, scaled up (2 Dec 2026). The founder chose the HQ portal's design with bigger
+   sizes: warm near-black, warm hairlines, amber as the single accent, square edges, Space
+   Grotesk headings and JetBrains Mono micro labels, set one step up from the title down
+   through the --fs-* scale above. These rules come last in their layers, so they decide.
+   ===================================================================================== */
+@layer shell {
+  /* The rail: the full height of the window, fixed while the page scrolls. Its head and the
+     user box are fixed rows; only the groups between them scroll, so the user box never
+     leaves the bottom of the screen however long the menu or the page. */
+  .rail {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .rail__head {
+    position: static;
+    margin: 0;
+    padding: 0 12px 0 20px;
+  }
+
+  .rail__groups {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 0;
+    padding: 14px 12px 18px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .rail__identity {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  /* A section of the console (ACCOUNT, ADMINISTRATION): a mono heading in full strength over a
+     hairline, never the size or face of the rows under it. */
+  .rail__group + .rail__group {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .rail__group-label {
+    margin: 0 0 4px;
+    padding: 0 10px 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* A group inside it (OPERATIONS, CUSTOMERS): HQ's quiet mono label with room above. */
+  .rail__subgroup + .rail__subgroup {
+    margin-top: 14px;
+  }
+
+  .rail__subgroup-label {
+    margin: 10px 0 4px;
+    padding: 0 10px;
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    line-height: 20px;
+    text-transform: uppercase;
+  }
+
+  .rail__group ul {
+    gap: 1px;
+  }
+
+  .rail__group ul a {
+    gap: 12px;
+    height: var(--rail-row);
+    padding: 0 10px;
+    color: var(--muted);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+  }
+
+  /* Where you are: a filled row, HQ's. No bar on its edge. */
+  .rail__group ul a[aria-current="page"] {
+    color: var(--text);
+    background: var(--panel-raised);
+    font-weight: 600;
+  }
+
+  .rail__group ul a[aria-current="page"]::before {
+    content: none;
+    display: none;
+  }
+
+  .rail__identity-role {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cbar__crumbs,
+  .cbar__clock {
+    font-size: var(--fs-sm);
+  }
+
+  .cbar__clock {
+    font-family: var(--font-mono);
+  }
+
+  /* The title row: HQ's, a size up. */
+  .pagebar {
+    padding-bottom: 22px;
+  }
+
+  .pagebar__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-title);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .pagebar__desc {
+    color: var(--muted);
+    font-size: var(--fs-body);
+  }
+
+  .pagebar__meta {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+  }
+
+  .pagebar__crumbs {
+    font-size: var(--fs-sm);
+  }
+
+  @media (max-width: 760px) {
+    .rail {
+      padding: 0;
+    }
+
+    .rail__groups {
+      padding: calc(68px + env(safe-area-inset-top)) 16px 16px;
+    }
+
+    .rail__identity {
+      padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+  }
+}
+
+@layer ui {
+  /* The one thing on a page that most needs the eye: HQ's amber dot. */
+  .attention-dot {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  /* The stat strip: hairlines above and below, a rule between figures, mono labels. */
+  .stat-grid {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Each figure draws its own left and top rules; the strip hides the outer ones, so only the
+     rules between figures show. */
+  .stat-grid {
+    overflow: hidden;
+  }
+
+  .stat {
+    gap: 6px;
+    margin: -1px 0 0 -1px;
+    padding: 16px 24px 18px;
+    border-top: 1px solid var(--line-soft);
+    border-left: 1px solid var(--line-soft);
+  }
+
+  .meter__fill:not(.meter__fill--attention, .meter__fill--danger, .meter__fill--success) {
+    background: var(--accent);
+  }
+
+  .stat__label {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .stat__value {
+    font-family: var(--font-heading);
+    font-size: var(--fs-figure);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .stat__hint {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+  }
+
+  /* Tables: HQ's sortable mono headers over two-line rows. */
+  .data-table {
+    font-size: var(--fs-table);
+  }
+
+  .data-table thead th {
+    color: var(--quiet);
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .data-table__secondary {
+    font-size: var(--fs-sm);
+  }
+
+  /* Tags: outlined mono capitals. */
+  .badge {
+    height: auto;
+    padding: 5px 8px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .pill {
+    font-size: var(--fs-sm);
+  }
+
+  /* Headings stand apart from the lists under them: the face, the size and the weight. */
+  .section__header h2 {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .section__desc {
+    color: var(--muted);
+    font-size: var(--fs-body);
+  }
+
+  .card__title,
+  .worklist__head h3,
+  .ds-subhead,
+  .install-card h3,
+  .download-row__name h3 {
+    font-family: var(--font-heading);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+
+  /* Field labels: HQ's strong sans; the micro labels of facts in mono capitals. */
+  .field__label {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .summary-list__item dt,
+  .download-row__facts dt,
+  .download-row__label,
+  .ds-suggestions__label,
+  .ds-fieldset > legend {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .summary-list__item dd {
+    font-size: var(--fs-body);
+  }
+
+  /* Tabs: HQ's underline in the accent. */
+  .segmented a,
+  .section-links a {
+    font-size: var(--fs-ui);
+  }
+
+  .callout {
+    font-size: var(--fs-body);
+  }
+}
+
+@layer ui {
+  /* HQ's table frame: hairlines above and below, no box round it. */
+  .table-frame {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+  }
+
+  .data-table th:first-child,
+  .data-table td:first-child {
+    padding-left: 0;
+  }
+}
+
+@layer pages {
+  /* The sign-in pages: HQ's mono micro labels inside the joined field cells, as approved on
+     24 Nov, a size up; the chosen plan marked by the amber edge. */
+  .auth-field__label,
+  .auth-field__note,
+  .auth-reveal,
+  .auth-plan__label,
+  .auth__code-label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .auth-requirement__text {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+  }
+
+  .auth-plan {
+    border-left: 2px solid var(--accent);
+  }
+}
+
+@layer ui {
+  /* HQ's micro labels, wherever HQ draws one: mono capitals in the quiet colour, a size up. */
+  .chart__legend,
+  .data-table__category td,
+  .eyebrow,
+  .fieldset__legend,
+  .kv__label,
+  .label,
+  .notice__meta,
+  .rail__menu-label,
+  .rhead__readout dt {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
   }
 }
