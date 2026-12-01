@@ -6170,3 +6170,26 @@
     border-top: 1px solid var(--line-soft);
   }
 }
+
+@layer pages {
+  .ds-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+
+  .ds-suggestions__label {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-coverage {
+    display: grid;
+    gap: 8px;
+    margin: 20px 0 0;
+    padding-left: 20px;
+    color: var(--muted);
+    font-size: var(--fs-ui);
+  }
+}

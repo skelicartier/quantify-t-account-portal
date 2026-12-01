@@ -224,14 +224,14 @@ describe("an add-on", () => {
         key: "lse_pack",
         kind: "data_pack",
         expectedRevision: "0",
-        name: "LSE real-time",
-        packId: "lse_realtime",
+        name: "Europe real-time",
+        packId: "eu_realtime",
         "plan:pro": "on",
         "price:INR:monthly": "1500",
         sort: "80",
       }),
     );
-    expect(result).toMatchObject({ status: "success", message: "LSE real-time saved." });
+    expect(result).toMatchObject({ status: "success", message: "Europe real-time saved." });
     expect(mocks.updateAccountApiAddon).toHaveBeenCalledWith(
       "token",
       "lse_pack",
@@ -239,10 +239,10 @@ describe("an add-on", () => {
         expected_revision: 0,
         definition: expect.objectContaining({
           kind: "data_pack",
-          pack_id: "lse_realtime",
+          pack_id: "eu_realtime",
           bought_upstream: false,
           offered: false,
-          grants: { "data.pack.lse_realtime": true },
+          grants: { "data.pack.eu_realtime": true },
         }),
       },
       { idempotencyKey: expect.stringMatching(/^portal-/u) },

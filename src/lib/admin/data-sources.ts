@@ -1,7 +1,6 @@
 import type {
   AccountApiAdminDataSources,
   DataSourcesFreshness,
-  DataSourcesIndex,
   DataSourcesPlan,
 } from "@/lib/admin/account-api";
 
@@ -64,7 +63,7 @@ export const DATASET_LABELS: Record<string, { label: string; note: string }> = {
   commodities: { label: "Commodities", note: "Spot metals and energy" },
   fx: { label: "FX", note: "Currency pairs" },
   crypto: { label: "Crypto", note: "Digital assets" },
-  indices: { label: "Indices", note: "Only confirmed entries" },
+  indices: { label: "Indices", note: "None: the vendor has ETFs only" },
 };
 
 export function datasetLabel(dataset: string): string {
@@ -320,7 +319,6 @@ export type ParsedSettings =
         plan?: DataSourcesPlan;
         limits?: Record<string, number>;
         offering?: Record<string, string[]>;
-        symbology?: { indices: Record<string, DataSourcesIndex> };
       };
     }
   | Refusal;
@@ -394,6 +392,7 @@ export function parsePlanForm(
         stream_symbols: symbols,
         daily_credit_limit: daily,
         distribution: formData.get("distribution") === "on",
+        india_eod: formData.get("indiaEod") === "on",
         markets,
         other_markets: other,
         assets,
@@ -434,38 +433,6 @@ export function parseOfferingForm(
     );
   }
   return { ok: true, ...base, sections: { offering } };
-}
-
-/**
- * One index confirmed against the vendor, or withdrawn, with its vendor symbol. The rest of the
- * table is sent as stored: the service replaces the section whole.
- */
-export function parseIndexForm(
-  formData: FormData,
-  document: AccountApiAdminDataSources,
-): ParsedSettings {
-  const base = common(formData);
-  if (isRefusal(base)) return base;
-  const symbol = text(formData, "symbol");
-  const current = document.symbology.indices[symbol];
-  if (!current) return refuse("form", "Choose one of the indices and try again.");
-  const vendor = text(formData, "vendorSymbol");
-  if (!/^[A-Za-z0-9.\-/:]{1,24}$/u.test(vendor)) {
-    return refuse("vendorSymbol", "Enter the vendor's symbol for this index, such as SPX.");
-  }
-  const confirmed = text(formData, "confirmed") === "yes";
-  return {
-    ok: true,
-    ...base,
-    sections: {
-      symbology: {
-        indices: {
-          ...document.symbology.indices,
-          [symbol]: { ...current, vendor_symbol: vendor, confirmed },
-        },
-      },
-    },
-  };
 }
 
 const PACK_ID = /^[a-z][a-z0-9_]{2,31}$/u;

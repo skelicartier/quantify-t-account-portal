@@ -16,26 +16,35 @@ const EMAILS: Record<string, string> = {
   "8b2d4e61-1c3a-4f5b-8d9e-2a4c6b8d0f11": "admin@example.test",
 };
 
+/**
+ * As the service answers after the vendor's answers (2 Dec 2026): real-time US only, Europe and
+ * Australia end of day, no indices, India off. `pack` defines the suggested Europe pack, sold by
+ * an add-on (not bought unless `bought`), so the pack table has a row.
+ */
 export function dataSourcesDocument(
   mode: DataSourcesMode = "on",
-  options: { bought?: boolean; overrides?: Partial<AccountApiAdminDataSources> } = {},
+  options: {
+    bought?: boolean;
+    pack?: boolean;
+    overrides?: Partial<AccountApiAdminDataSources>;
+  } = {},
 ): AccountApiAdminDataSources {
-  const store = new DataSourcesStore(mode);
-  const sold =
-    mode === "off"
-      ? {}
-      : {
-          nse_realtime: {
-            bought_upstream: options.bought ?? false,
-            addons: [
-              {
-                key: "nse_realtime",
-                offered: false,
-                bought_upstream: options.bought ?? false,
-              },
-            ],
-          },
-        };
+  const pack = options.pack ?? mode !== "off";
+  const store = new DataSourcesStore(mode, pack ? ["eu_realtime"] : []);
+  const sold = !pack
+    ? {}
+    : {
+        eu_realtime: {
+          bought_upstream: options.bought ?? false,
+          addons: [
+            {
+              key: "eu_realtime",
+              offered: false,
+              bought_upstream: options.bought ?? false,
+            },
+          ],
+        },
+      };
   const raw = {
     ok: true,
     correlation_id: "qt-data-sources",

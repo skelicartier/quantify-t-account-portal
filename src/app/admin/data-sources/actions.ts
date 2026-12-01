@@ -21,7 +21,6 @@ import {
 } from "@/lib/admin/access";
 import {
   LIMITS,
-  parseIndexForm,
   parseLimitsForm,
   parseOfferingForm,
   parsePackForm,
@@ -35,7 +34,7 @@ import { createServerAzureClient } from "@/lib/supabase/server";
 
 const PAGE = "/admin/data-sources";
 const OWNER_ONLY = "Only the Owner can change the market data settings.";
-const SETTINGS_FORMS = ["plan", "limits", "offering", "index"] as const;
+const SETTINGS_FORMS = ["plan", "limits", "offering"] as const;
 type SettingsForm = (typeof SETTINGS_FORMS)[number];
 
 const failure = (message: string, field?: string, form?: string): AdminDataSourcesEditState => ({
@@ -150,10 +149,9 @@ const SAVED: Record<SettingsForm, string> = {
   plan: "The plan's facts are saved. The market-data service reads them within a minute.",
   limits: "The limits are saved. The market-data service reads them within a minute.",
   offering: "What each plan receives is saved. Desktops are served it within a minute.",
-  index: "The index is saved. The market-data service reads it within a minute.",
 };
 
-/** One section of the settings: the plan's facts, the limits, the offering or one index. */
+/** One section of the settings: the plan's facts, the limits or the offering. */
 export async function updateDataSourcesSettings(
   _previousState: AdminDataSourcesEditState,
   formData: FormData,
@@ -169,8 +167,7 @@ export async function updateDataSourcesSettings(
     let parsed: ParsedSettings;
     if (form === "plan") parsed = parsePlanForm(formData, session.document);
     else if (form === "limits") parsed = parseLimitsForm(formData);
-    else if (form === "offering") parsed = parseOfferingForm(formData, session.document);
-    else parsed = parseIndexForm(formData, session.document);
+    else parsed = parseOfferingForm(formData, session.document);
     if (!parsed.ok) {
       return failure(parsed.message, parsed.field === "form" ? undefined : parsed.field, form);
     }

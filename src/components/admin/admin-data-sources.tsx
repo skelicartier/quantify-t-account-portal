@@ -1,5 +1,4 @@
 import {
-  DataSourcesIndexForm,
   DataSourcesLimitsForm,
   DataSourcesOfferingForm,
   DataSourcesPackBought,
@@ -54,7 +53,7 @@ const SECTIONS = [
   { id: "data-sources-plan", label: "Plan and limits" },
   { id: "data-sources-offering", label: "What each plan receives" },
   { id: "data-sources-packs", label: "Market data packs" },
-  { id: "data-sources-confirm", label: "Waiting for you" },
+  { id: "data-sources-coverage", label: "Not on the data plan" },
 ];
 
 function Command({ children }: { children: string }) {
@@ -321,6 +320,10 @@ function PlanFacts({ document }: { document: AccountApiAdminDataSources }) {
         </tr>
       ))}
       <tr>
+        <th scope="row">India (NSE, BSE)</th>
+        <td>{plan.india_eod ? "End of day" : "Not carried"}</td>
+      </tr>
+      <tr>
         <th scope="row">Every other venue</th>
         <td>{freshnessLabel(plan.other_markets)}</td>
       </tr>
@@ -358,8 +361,8 @@ function Packs({
         isEmpty={document.packs.length === 0}
         empty={
           <p className="quiet">
-            No pack is defined. A pack is made when a Twelve Data add-on is bought: real-time NSE,
-            for instance.
+            No pack is defined. A pack is made when one of Twelve Data&rsquo;s market add-ons is
+            bought: start from Europe real-time or Australia (ASX) below.
           </p>
         }
       >
@@ -415,63 +418,56 @@ function Packs({
   );
 }
 
-function Waiting({
-  document,
-  action,
-  canEdit,
-}: {
-  document: AccountApiAdminDataSources;
-  action?: DataSourcesAction | undefined;
-  canEdit: boolean;
-}) {
+/**
+ * What the vendor's standard plan does not carry, in the Owner's words: no indices at all,
+ * Europe and Australia only through their packs, India only once he says the vendor serves it,
+ * and no exports of price tables without the vendor's Enterprise plan (its support, 2 Dec 2026).
+ */
+function Coverage({ document }: { document: AccountApiAdminDataSources }) {
+  const plan = document.plan;
+  const realtime = plan.markets.filter((market) => market.freshness.state === "realtime");
+  const rest = plan.markets.filter((market) => market.freshness.state !== "realtime");
   const indices = Object.entries(document.symbology.indices);
-  const waiting = indices.filter(([, entry]) => !entry.confirmed).length;
-  const commodities = document.plan.assets.commodities;
-  const australia = document.plan.markets.find((market) => market.market === "AU");
   return (
     <Section
-      id="data-sources-confirm"
-      title="Waiting for you"
-      description={`${waiting === 0 ? "Every index is confirmed." : `${waiting} of ${indices.length} indices wait for your confirmation.`} An index is served only once you confirm Twelve Data's symbol for it on this plan; until then the desktop says not available, never a look-alike.`}
+      id="data-sources-coverage"
+      title="Not on the data plan"
+      description="What Twelve Data's plan leaves out, as the desktop says it: not available on this data plan, never a look-alike from another source."
     >
-      <DataTable
-        caption="Indices and their confirmation"
-        columns={[
-          { key: "index", label: "Index" },
-          { key: "freshness", label: "Freshness" },
-          { key: "state", label: "State" },
-          { key: "vendor", label: "Twelve Data symbol" },
+      <SummaryList
+        label="What the data plan carries"
+        items={[
+          {
+            label: "Real-time",
+            value: `${realtime.map((market) => marketLabel(market.market)).join(", ") || "None"}, with FX, crypto and commodities`,
+            wide: true,
+          },
+          {
+            label: "End of day",
+            value: rest.map((market) => marketLabel(market.market)).join(", ") || "None",
+          },
+          { label: "India (NSE, BSE)", value: plan.india_eod ? "End of day" : "Not carried" },
+          { label: "Indices", value: indices.length === 0 ? "None" : `${indices.length} listed` },
+          { label: "Exports", value: plan.distribution ? "Licensed" : "Enterprise plan only" },
         ]}
-        minWidth={760}
-        isEmpty={indices.length === 0}
-        empty={<p className="quiet">No index is listed.</p>}
-      >
-        {indices.map(([symbol, entry]) => (
-          <tr key={symbol}>
-            <th scope="row">
-              <span className="data-table__primary">{entry.name}</span>
-              <span className="data-table__secondary mono">{symbol}</span>
-            </th>
-            <td>{freshnessLabel(entry.freshness)}</td>
-            <td>
-              <StatusPill
-                value={entry.confirmed ? "active" : "pending"}
-                label={entry.confirmed ? "Served" : "Waiting"}
-              />
-            </td>
-            <td>
-              {canEdit && action ? (
-                <DataSourcesIndexForm document={document} action={action} symbol={symbol} />
-              ) : (
-                <span className="mono">{entry.vendor_symbol}</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </DataTable>
-      <p className="quiet ds-footnote">
-        {`Also labelled cautiously until Twelve Data confirms them: spot metals as ${freshnessLabel(commodities).toLowerCase()}${australia ? `, Australia as ${freshnessLabel(australia.freshness).toLowerCase()}` : ""}. Change them under Plan and limits once confirmed.`}
-      </p>
+      />
+      <ul className="ds-coverage">
+        {indices.length === 0 && (
+          <li>
+            The data vendor provides no indices (ETFs only). An index is never answered by an ETF
+            that tracks it.
+          </li>
+        )}
+        <li>
+          {`Europe and Australia are end of day until their packs are bought from Twelve Data and sold: ${(document.suggested_packs ?? []).map((pack) => pack.name).join(" and ") || "see Market data packs"}.`}
+        </li>
+        <li>
+          {plan.india_eod
+            ? "India is served end of day."
+            : "India is not carried: every .NS and .BO symbol is not available until Twelve Data confirms end-of-day NSE and BSE and the switch under Plan and limits is turned on."}
+        </li>
+        <li>Exporting price tables needs Twelve Data&rsquo;s Enterprise plan.</li>
+      </ul>
     </Section>
   );
 }
@@ -615,7 +611,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
                   )}
                 </Section>
 
-                <Waiting document={document} action={actions?.settings} canEdit={canEdit} />
+                <Coverage document={document} />
               </>
             )}
           </AdminGate>

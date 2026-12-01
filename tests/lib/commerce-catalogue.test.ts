@@ -149,7 +149,7 @@ describe("the entitlements answer", () => {
       ...base,
       access: "trial",
       tabs: { theses: true, trade_desk: false },
-      data_packs: { lse_realtime: false },
+      data_packs: { eu_realtime: false },
       addons: [],
     });
     expect(parsed.success).toBe(true);
@@ -192,7 +192,7 @@ describe("an add-on form", () => {
   const document = adminCatalogue();
   const common = {
     expectedRevision: "0",
-    name: "LSE real-time",
+    name: "Europe real-time",
     description: "Live London prices.",
     "plan:pro": "on",
     "plan:desk": "on",
@@ -207,7 +207,7 @@ describe("an add-on form", () => {
         new: "on",
         key: "lse_pack",
         kind: "data_pack",
-        packId: "lse_realtime",
+        packId: "eu_realtime",
         offered: "on",
       }),
       document,
@@ -215,7 +215,7 @@ describe("an add-on form", () => {
     expect(refused).toMatchObject({ ok: false, field: "offered" });
 
     const made = parseAddonForm(
-      form({ ...common, new: "on", key: "lse_pack", kind: "data_pack", packId: "lse_realtime" }),
+      form({ ...common, new: "on", key: "lse_pack", kind: "data_pack", packId: "eu_realtime" }),
       document,
     );
     expect(made).toEqual({
@@ -225,7 +225,7 @@ describe("an add-on form", () => {
       reason: "",
       definition: {
         kind: "data_pack",
-        name: "LSE real-time",
+        name: "Europe real-time",
         description: "Live London prices.",
         plans: ["pro", "desk"],
         prices: { INR: { monthly: 150_000, yearly: null }, USD: { monthly: null, yearly: null } },
@@ -233,9 +233,9 @@ describe("an add-on form", () => {
         offered: false,
         owner_note: "",
         sort: 80,
-        pack_id: "lse_realtime",
+        pack_id: "eu_realtime",
         bought_upstream: false,
-        grants: { "data.pack.lse_realtime": true },
+        grants: { "data.pack.eu_realtime": true },
       },
     });
     const bought = parseAddonForm(
@@ -244,7 +244,7 @@ describe("an add-on form", () => {
         new: "on",
         key: "lse_pack",
         kind: "data_pack",
-        packId: "lse_realtime",
+        packId: "eu_realtime",
         boughtUpstream: "on",
         offered: "on",
         "razorpay:monthly_INR": "plan_LSEPACK00001",

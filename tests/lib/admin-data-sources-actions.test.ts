@@ -165,6 +165,7 @@ describe("the market data settings", () => {
     data.set("streamSymbols", "10000");
     data.set("dailyCreditLimit", "");
     data.set("distribution", "on");
+    data.set("indiaEod", "on");
     document.plan.markets.forEach((market, index) => {
       data.set(`market:${index}:mics`, market.mics.join(", "));
       data.set(`market:${index}:state`, market.freshness.state);
@@ -184,6 +185,7 @@ describe("the market data settings", () => {
       stream_symbols: 10000,
       daily_credit_limit: null,
       distribution: true,
+      india_eod: true,
     });
     expect(plan.markets.map((market: { market: string }) => market.market)).toEqual([
       "US",
@@ -191,21 +193,6 @@ describe("the market data settings", () => {
       "AU",
     ]);
     expect(plan.assets.commodities).toEqual({ state: "realtime" });
-  });
-
-  it("confirms one index and sends the rest of the table as stored", async () => {
-    const data = new FormData();
-    data.set("form", "index");
-    data.set("expectedRevision", "3");
-    data.set("symbol", "^GSPC");
-    data.set("vendorSymbol", "SPX");
-    data.set("confirmed", "yes");
-    await updateDataSourcesSettings(INITIAL_DATA_SOURCES_EDIT_STATE, data);
-    const indices =
-      mocks.updateAccountApiAdminDataSourcesSettings.mock.calls[0]![1].settings.symbology.indices;
-    expect(indices["^GSPC"].confirmed).toBe(true);
-    expect(indices["^VIX"].confirmed).toBe(false);
-    expect(Object.keys(indices)).toHaveLength(6);
   });
 
   it("is the Owner's alone, and needs a fresh passkey", async () => {
@@ -287,7 +274,7 @@ describe("market data packs", () => {
     expect(
       await updateDataSourcesPack(
         INITIAL_DATA_SOURCES_EDIT_STATE,
-        packForm({ packId: "nse_realtime" }),
+        packForm({ packId: "eu_realtime" }),
       ),
     ).toMatchObject({ field: "packId" });
     expect(
@@ -298,7 +285,7 @@ describe("market data packs", () => {
 
   function boughtForm(bought: "yes" | "no"): FormData {
     const data = new FormData();
-    data.set("packId", "nse_realtime");
+    data.set("packId", "eu_realtime");
     data.set("bought", bought);
     return data;
   }
@@ -308,22 +295,22 @@ describe("market data packs", () => {
     catalogue.addons = [
       ...(catalogue.addons ?? []),
       {
-        key: "nse_realtime",
-        product: "addon:nse_realtime",
+        key: "eu_realtime",
+        product: "addon:eu_realtime",
         revision: 4,
         is_default: false,
         purchasable: offered,
         definition: {
           kind: "data_pack",
-          name: "India real-time (NSE)",
+          name: "Europe real-time",
           description: "",
-          grants: { "data.pack.nse_realtime": true },
+          grants: { "data.pack.eu_realtime": true },
           plans: ["pro", "desk"],
           prices: { INR: { monthly: 299_900, yearly: null }, USD: { monthly: null, yearly: null } },
           razorpay_plan_ids: {},
           offered,
           sort: 80,
-          pack_id: "nse_realtime",
+          pack_id: "eu_realtime",
           bought_upstream: offered,
         },
       },
@@ -337,14 +324,14 @@ describe("market data packs", () => {
       INITIAL_DATA_SOURCES_EDIT_STATE,
       boughtForm("yes"),
     );
-    expect(result).toMatchObject({ status: "success", form: "bought:nse_realtime" });
+    expect(result).toMatchObject({ status: "success", form: "bought:eu_realtime" });
     const [, key, body] = mocks.updateAccountApiAddon.mock.calls[0]!;
-    expect(key).toBe("nse_realtime");
+    expect(key).toBe("eu_realtime");
     expect(body.expected_revision).toBe(4);
     expect(body.definition).toMatchObject({
       bought_upstream: true,
       offered: false,
-      pack_id: "nse_realtime",
+      pack_id: "eu_realtime",
     });
   });
 
@@ -364,7 +351,7 @@ describe("market data packs", () => {
       boughtForm("yes"),
     );
     expect(result.status).toBe("error");
-    expect(result.message).toMatch(/No add-on sells India real-time \(NSE\) yet/u);
+    expect(result.message).toMatch(/No add-on sells Europe real-time yet/u);
     expect(mocks.updateAccountApiAddon).not.toHaveBeenCalled();
   });
 });

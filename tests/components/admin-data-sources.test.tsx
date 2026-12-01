@@ -6,6 +6,7 @@
  * account of a service that is not deployed or an Account API that does not serve the page.
  */
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { AdminDataSources } from "@/components/admin/admin-data-sources";
 import type { AdminDataSourcesAccess } from "@/lib/admin/access";
@@ -96,7 +97,7 @@ describe("the Data sources page", () => {
     expect(within(table).getByText("4,210")).toBeVisible();
   });
 
-  it("offers the Owner the plan, limits, offering, pack and index forms", () => {
+  it("offers the Owner the plan, limits, offering and pack forms, and no index to confirm", () => {
     render(<AdminDataSources access={authorized()} actions={actions} />);
     expect(screen.getByRole("form", { name: "Plan facts" })).toBeVisible();
     expect(screen.getByRole("form", { name: "Limits" })).toBeVisible();
@@ -105,9 +106,46 @@ describe("the Data sources page", () => {
     expect(screen.getByLabelText("Streaming symbols")).toHaveValue("2500");
     expect(screen.getByLabelText("Quotes on Terminal")).toBeChecked();
     expect(
-      screen.getByRole("button", { name: "Bought from Twelve Data: India real-time (NSE)" }),
+      screen.getByRole("button", { name: "Bought from Twelve Data: Europe real-time" }),
     ).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getAllByRole("button", { name: "Confirm" })).toHaveLength(6);
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  });
+
+  it("has the India switch off, with one line on what it does", () => {
+    render(<AdminDataSources access={authorized()} actions={actions} />);
+    const india = screen.getByRole("checkbox", { name: "India end of day (NSE and BSE)" });
+    expect(india).not.toBeChecked();
+    expect(screen.getByText(/every \.NS and \.BO symbol says not available/u)).toBeVisible();
+  });
+
+  it("shows Europe and Australia end of day, and real-time for the US alone", () => {
+    render(<AdminDataSources access={authorized(dataSourcesDocument(), false)} />);
+    const facts = screen.getByRole("region", {
+      name: "The vendor plan and how fresh each market is",
+    });
+    const row = (name: string) => within(facts).getByText(name).closest("tr") as HTMLElement;
+    expect(within(row("United States")).getByText("Real-time")).toBeVisible();
+    expect(within(row("Europe")).getByText("End of day")).toBeVisible();
+    expect(within(row("Australia")).getByText("End of day")).toBeVisible();
+    expect(within(row("India (NSE, BSE)")).getByText("Not carried")).toBeVisible();
+  });
+
+  it("starts a pack from a suggestion in one press", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminDataSources
+        access={authorized(dataSourcesDocument("on", { pack: false }))}
+        actions={actions}
+      />,
+    );
+    const start = screen.getByRole("group", { name: "Start from a suggested pack" });
+    await user.click(within(start).getByRole("button", { name: "Australia (ASX)" }));
+    expect(screen.getByLabelText("Id")).toHaveValue("asx");
+    expect(screen.getByLabelText("Name")).toHaveValue("Australia (ASX)");
+    expect(screen.getByLabelText("Venues")).toHaveValue("XASX");
+    expect(screen.getByRole("checkbox", { name: "Streaming" })).toBeChecked();
+    await user.click(within(start).getByRole("button", { name: "Europe real-time" }));
+    expect(screen.getByLabelText("Id")).toHaveValue("eu_realtime");
   });
 
   it("shows an Admin everything and no control", () => {
@@ -116,7 +154,6 @@ describe("the Data sources page", () => {
     );
     expect(screen.getByText("Only the Owner can change the market data settings.")).toBeVisible();
     expect(screen.queryByRole("form")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(screen.getByText("Not bought")).toBeVisible();
     const limits = screen.getByRole("region", { name: "How the service shares the plan out" });
     expect(within(limits).getByText("600 credits a minute")).toBeVisible();
@@ -148,10 +185,14 @@ describe("the Data sources page", () => {
     expect(screen.getByText("Data sources could not be read")).toBeVisible();
   });
 
-  it("lists the indices waiting for confirmation", () => {
+  it("says plainly that the vendor provides no indices, and what else the plan leaves out", () => {
     render(<AdminDataSources access={authorized()} actions={actions} />);
-    const waiting = screen.getByRole("region", { name: "Waiting for you" });
-    expect(within(waiting).getByText(/6 of 6 indices wait for your confirmation/u)).toBeVisible();
-    expect(within(waiting).getByText("^GSPC")).toBeVisible();
+    const coverage = screen.getByRole("region", { name: "Not on the data plan" });
+    expect(
+      within(coverage).getByText(/The data vendor provides no indices \(ETFs only\)/u),
+    ).toBeVisible();
+    expect(within(coverage).getByText(/Exporting price tables needs Twelve Data/u)).toBeVisible();
+    expect(within(coverage).getByText(/India is not carried/u)).toBeVisible();
+    expect(screen.queryByText(/\^GSPC/u)).toBeNull();
   });
 });

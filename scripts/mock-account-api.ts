@@ -653,39 +653,48 @@ function accessOf(userId: string, persona: Persona, tier: string): string {
   return canonicalPlan(tier) === "free" ? "none" : "paid";
 }
 
+/** MOCK_DATA_PACK=eu_realtime or asx: that suggested pack is defined and an add-on sells it. */
+const MOCK_DATA_PACK = String(process.env.MOCK_DATA_PACK ?? "").trim();
+
 const dataSources = new DataSourcesStore(
   (["on", "off", "nearly-full"].includes(String(process.env.MOCK_MARKET_DATA))
     ? process.env.MOCK_MARKET_DATA
     : "on") as DataSourcesMode,
+  MOCK_DATA_PACK ? [MOCK_DATA_PACK] : [],
 );
 
 /**
- * The plans catalogue the Owner edits, with one market data pack's add-on (not bought, not on
- * sale) so Data sources and Plans show the same pack from both sides.
+ * The plans catalogue the Owner edits. No market data pack is seeded, as on the service: with
+ * MOCK_DATA_PACK=eu_realtime (or asx) the suggested pack is defined on Data sources and an add-on
+ * sells it, not bought and not on sale, so both pages show the pack from both sides.
  */
-const catalogueDataPack = {
-  key: "nse_realtime",
-  product: "addon:nse_realtime",
-  revision: 0,
-  is_default: false,
-  purchasable: false,
-  definition: {
-    kind: "data_pack" as const,
-    name: "India real-time (NSE)",
-    description: "Real-time NSE prices.",
-    grants: { "data.pack.nse_realtime": true } as Record<string, number | boolean | string | null>,
-    plans: ["pro", "desk"],
-    prices: { INR: { monthly: 299_900, yearly: null }, USD: { monthly: null, yearly: null } },
-    razorpay_plan_ids: {} as Record<string, string>,
-    offered: false,
-    owner_note: "Waiting for the Twelve Data add-on to be bought.",
-    sort: 80,
-    pack_id: "nse_realtime",
-    bought_upstream: false,
-  },
-};
 const catalogue = adminCatalogue();
-catalogue.addons = [...(catalogue.addons ?? []), catalogueDataPack];
+if (MOCK_DATA_PACK === "eu_realtime" || MOCK_DATA_PACK === "asx") {
+  catalogue.addons = [
+    ...(catalogue.addons ?? []),
+    {
+      key: MOCK_DATA_PACK,
+      product: `addon:${MOCK_DATA_PACK}`,
+      revision: 0,
+      is_default: false,
+      purchasable: false,
+      definition: {
+        kind: "data_pack" as const,
+        name: MOCK_DATA_PACK === "asx" ? "Australia (ASX)" : "Europe real-time",
+        description: "Sold once the vendor's add-on is bought.",
+        grants: { [`data.pack.${MOCK_DATA_PACK}`]: true },
+        plans: ["pro", "desk"],
+        prices: { INR: { monthly: null, yearly: null }, USD: { monthly: null, yearly: null } },
+        razorpay_plan_ids: {},
+        offered: false,
+        owner_note: "Waiting for the vendor's add-on to be bought.",
+        sort: 80,
+        pack_id: MOCK_DATA_PACK,
+        bought_upstream: false,
+      },
+    },
+  ];
+}
 
 /** The catalogue's view of each market data pack, as `data_sources._catalogue_packs` reads it. */
 function catalogueSold() {
@@ -3410,7 +3419,9 @@ const server = createServer(async (request, response) => {
         revision: entry?.revision ?? 0,
       });
     }
-    const definition = json.definition as typeof catalogueDataPack.definition;
+    const definition = json.definition as NonNullable<
+      typeof catalogue.addons
+    >[number]["definition"];
     if (definition.kind === "data_pack" && definition.offered && !definition.bought_upstream) {
       return fail(
         response,

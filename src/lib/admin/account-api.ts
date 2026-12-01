@@ -953,6 +953,10 @@ export const accountApiAdminUserAccessDecisionSchema = z
       .nullable()
       .optional(),
     decision_emailed: z.boolean().optional(),
+    // When the approval started the account's trial (backend release 2), or null when the
+    // address has had one. Declared because this answer is strict: without it every approval
+    // made against the new service would read as a failure though it was made.
+    trial_ends_at: z.string().max(64).nullable().optional(),
     event: z
       .object({
         id: z.union([z.string().max(64), z.number().int()]).nullable(),
@@ -5413,6 +5417,11 @@ const dataSourcesPlanSchema = z.object({
   distribution: z.boolean(),
   markets: z.array(dataSourcesMarketSchema).max(40),
   other_markets: dataSourcesFreshnessSchema,
+  /**
+   * Whether the vendor serves end-of-day NSE and BSE (backend release 2, after the vendor's
+   * answers). Off by default; absent on the first build, which never served India either.
+   */
+  india_eod: z.boolean().optional(),
   assets: z.record(z.string().max(20), dataSourcesFreshnessSchema),
 });
 
@@ -5526,6 +5535,30 @@ export const accountApiAdminDataSourcesSchema = z.object({
   plans: z.array(z.string().max(20)).max(8),
   packs: z.array(dataSourcesPackSchema).max(100),
   packs_without_definition: z.array(z.string().max(40)).max(100).optional(),
+  /**
+   * Definitions to start from for the vendor's two market add-ons (Europe and Australia), shown
+   * until a pack with that id exists. Nothing is made from them until the Owner saves a pack.
+   */
+  suggested_packs: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        name: z.string().max(60),
+        description: z.string().max(400),
+        unlocks: z
+          .array(
+            z.object({
+              datasets: z.array(z.string().max(20)).max(20),
+              mics: z.array(z.string().max(8)).max(200),
+              freshness: dataSourcesFreshnessSchema.optional(),
+            }),
+          )
+          .max(20),
+        entitlement: z.string().max(80).optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
   revision: z.number().int().nonnegative(),
   updated_at: z.string().max(64).nullable(),
   updated_by: z.string().max(64).nullable(),

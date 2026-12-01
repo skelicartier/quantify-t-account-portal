@@ -140,7 +140,35 @@ it("offers the editors to the Owner alone", async () => {
 
   const listing = screen.getByRole("region", { name: "Change what a plan is sold as" });
   expect(within(listing).getByLabelText("Features")).toHaveValue(
-    "Dashboard and watchlists\nDeep Research ({deep_research} runs / month)",
+    "Dashboard and watchlists\nReal-time US market data, with FX, crypto and commodities\nDeep Research ({deep_research} runs / month)",
   );
   expect(within(listing).getByLabelText("Monthly · ₹ before GST")).toHaveValue("14000");
+});
+
+it("says a refused listing price once, under the price, and keeps what was typed", async () => {
+  const user = userEvent.setup();
+  const refuse = vi.fn(async () => ({
+    status: "error" as const,
+    message: "Enter the monthly INR price in rupees before GST, or leave it empty.",
+    field: "price:INR:monthly",
+    plan: "pro",
+  }));
+  render(<AdminPlans access={access(true)} listingAction={refuse} />);
+  const listing = screen.getByRole("region", { name: "Change what a plan is sold as" });
+  const name = within(listing).getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "Terminal X");
+  const price = within(listing).getByLabelText("Monthly · ₹ before GST");
+  await user.clear(price);
+  await user.type(price, "lots");
+  await user.click(within(listing).getByRole("button", { name: /^Save / }));
+  expect(
+    await within(listing).findAllByText(
+      "Enter the monthly INR price in rupees before GST, or leave it empty.",
+    ),
+  ).toHaveLength(1);
+  expect(price).toHaveAttribute("aria-invalid", "true");
+  expect(name).not.toHaveAttribute("aria-invalid", "true");
+  expect(name).toHaveValue("Terminal X");
+  expect(price).toHaveValue("lots");
 });

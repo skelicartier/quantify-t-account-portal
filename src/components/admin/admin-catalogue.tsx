@@ -35,8 +35,21 @@ import {
 } from "@/lib/admin/plans";
 import { formatNumber } from "@/lib/format";
 
-function Outcome({ state }: { state: AdminPlanEditState }) {
+/** The listing form's fields that carry their own error line. */
+const LISTING_MARKED_FIELDS = (field: string) =>
+  ["name", "badge", "audience", "tagline", "cta", "note", "features"].includes(field) ||
+  field.startsWith("price:");
+
+function Outcome({
+  state,
+  markedFields,
+}: {
+  state: AdminPlanEditState;
+  /** Fields whose refusal the form shows under the field itself, so it is not said twice. */
+  markedFields?: (field: string) => boolean;
+}) {
   if (!state.message) return null;
+  if (state.status === "error" && state.field && markedFields?.(state.field)) return null;
   return (
     <Callout
       tone={state.status === "success" ? "success" : "danger"}
@@ -265,7 +278,7 @@ function AddonForm({
           <Field
             id={id("packId")}
             label="Pack id"
-            hint="The id the market-data service knows the feed by, such as lse_realtime."
+            hint="The id the market-data service knows the feed by, such as eu_realtime."
             error={fieldError("packId")}
           >
             <Input
@@ -662,7 +675,8 @@ export function AdminListingEditor({
         <Field id={id("reason")} label="Reason" hint="Optional. Recorded in the audit trail.">
           <Input id={id("reason")} name="reason" maxLength={200} disabled={pending} />
         </Field>
-        <Outcome state={shown} />
+        {/* A refusal about a field this form marks is said under that field only. */}
+        <Outcome state={shown} markedFields={LISTING_MARKED_FIELDS} />
         <div className="form-actions">
           <Button variant="primary" type="submit" disabled={pending}>
             {pending ? "Saving…" : `Save ${listing.name}`}

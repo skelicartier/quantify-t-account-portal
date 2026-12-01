@@ -67,15 +67,17 @@ const DEFAULT_PLAN = {
         "XLIS",
         "XWBO",
       ],
-      freshness: { state: "realtime" } as Freshness,
+      freshness: { state: "eod" } as Freshness,
     },
     {
       market: "AU",
       mics: ["XASX"],
-      freshness: { state: "delayed", delay_minutes: 20 } as Freshness,
+      freshness: { state: "eod" } as Freshness,
     },
   ],
   other_markets: { state: "eod" } as Freshness,
+  // Whether the vendor serves end-of-day NSE and BSE: off until it says so (2 Dec 2026).
+  india_eod: false,
   assets: {
     fx: { state: "realtime" } as Freshness,
     crypto: { state: "realtime" } as Freshness,
@@ -112,24 +114,38 @@ export const LIMIT_RANGES: Record<string, [number, number]> = {
   max_symbols_per_request: [1, 120],
 };
 
-function index(vendor: string, name: string) {
-  return {
-    vendor_symbol: vendor,
-    name,
-    freshness: { state: "delayed", delay_minutes: 15 } as Freshness,
-    confirmed: false,
-  };
-}
+type IndexEntry = { vendor_symbol: string; name: string; freshness: Freshness; confirmed: boolean };
 
-const DEFAULT_SYMBOLOGY = {
-  indices: {
-    "^GSPC": index("SPX", "S&P 500"),
-    "^DJI": index("DJI", "Dow Jones Industrial Average"),
-    "^IXIC": index("IXIC", "Nasdaq Composite"),
-    "^NDX": index("NDX", "Nasdaq 100"),
-    "^RUT": index("RUT", "Russell 2000"),
-    "^VIX": index("VIX", "Cboe Volatility Index"),
-  } as Record<string, ReturnType<typeof index>>,
+/** The vendor carries no indices at all, only ETFs (its support, 2 Dec 2026). */
+const DEFAULT_SYMBOLOGY = { indices: {} as Record<string, IndexEntry> };
+
+const EU_MICS = DEFAULT_PLAN.markets[1]!.mics;
+
+/** `market_data_settings.SUGGESTED_PACKS`: the vendor's two market add-ons, to start from. */
+export const SUGGESTED_PACKS: Record<string, Omit<Pack, "id" | "entitlement" | "updated_at">> = {
+  eu_realtime: {
+    name: "Europe real-time",
+    description:
+      "Live prices for the European exchanges (the vendor's Cboe EU add-on) instead of end of day.",
+    unlocks: [
+      {
+        datasets: ["quotes", "streaming", "history"],
+        mics: [...EU_MICS],
+        freshness: { state: "realtime" },
+      },
+    ],
+  },
+  asx: {
+    name: "Australia (ASX)",
+    description: "ASX prices (the vendor's ASX add-on) instead of end of day.",
+    unlocks: [
+      {
+        datasets: ["quotes", "streaming", "history"],
+        mics: ["XASX"],
+        freshness: { state: "realtime" },
+      },
+    ],
+  },
 };
 
 type Pack = {
@@ -158,17 +174,25 @@ export class DataSourcesStore {
   settings: Partial<Settings> = {};
   packs: Record<string, Pack> = {};
 
-  constructor(readonly mode: DataSourcesMode) {
-    if (mode !== "off") {
-      // One pack made and not yet bought, so the page shows the switch in both states.
-      this.packs.nse_realtime = {
-        id: "nse_realtime",
-        name: "India real-time (NSE)",
-        description: "Real-time NSE prices, when bought from Twelve Data.",
-        unlocks: [{ datasets: ["quotes", "streaming"], mics: ["XNSE"] }],
-        entitlement: "data.pack.nse_realtime",
-        updated_at: "2026-12-01T18:00:00Z",
+  /**
+   * No pack is seeded, as on the service: `definedPacks` makes some of the suggested ones, for
+   * a test or a picture that needs a pack on the page.
+   */
+  constructor(
+    readonly mode: DataSourcesMode,
+    definedPacks: readonly string[] = [],
+  ) {
+    for (const id of definedPacks) {
+      const suggestion = SUGGESTED_PACKS[id];
+      if (!suggestion) continue;
+      this.packs[id] = {
+        id,
+        ...clone(suggestion),
+        entitlement: `data.pack.${id}`,
+        updated_at: "2026-12-02T10:00:00Z",
       };
+    }
+    if (mode !== "off") {
       this.revision = 3;
       this.updatedAt = "2026-12-01T18:00:00Z";
       this.updatedBy = "4c7715ea-9ae3-4abd-b2f7-2d2c9a037d9b";
@@ -293,6 +317,9 @@ export class DataSourcesStore {
           on_sale: (known?.addons ?? []).some((addon) => addon.offered),
         };
       }),
+      suggested_packs: Object.entries(SUGGESTED_PACKS)
+        .filter(([id]) => !this.packs[id])
+        .map(([id, definition]) => ({ id, ...clone(definition), entitlement: `data.pack.${id}` })),
       packs_without_definition: Object.keys(sold)
         .filter((id) => !this.packs[id])
         .sort(),
@@ -340,7 +367,16 @@ export class DataSourcesStore {
     }
     if (body.plan !== undefined) {
       const plan = body.plan as Record<string, unknown>;
-      const missing = Object.keys(DEFAULT_PLAN).filter((name) => !(name in plan));
+      // `_known` and the missing-field check: india_eod may be left out (it was added later).
+      const unknownFields = Object.keys(plan).filter((name) => !(name in DEFAULT_PLAN));
+      if (unknownFields.length)
+        return { field: "plan", message: `unknown fields: ${unknownFields}` };
+      if (plan.india_eod !== undefined && typeof plan.india_eod !== "boolean") {
+        return { field: "plan.india_eod", message: "expected true or false" };
+      }
+      const missing = Object.keys(DEFAULT_PLAN).filter(
+        (name) => name !== "india_eod" && !(name in plan),
+      );
       if (missing.length) return { field: "plan", message: `missing fields: ${missing}` };
       for (const name of ["api_credits_per_minute", "stream_symbols"]) {
         const value = plan[name];
@@ -354,7 +390,7 @@ export class DataSourcesStore {
       if (typeof plan.name !== "string" || !plan.name.trim()) {
         return { field: "plan.name", message: "required" };
       }
-      out.plan = clone(plan) as typeof DEFAULT_PLAN;
+      out.plan = { india_eod: false, ...clone(plan) } as typeof DEFAULT_PLAN;
     }
     if (body.offering !== undefined) {
       const offering = body.offering as Record<string, unknown>;

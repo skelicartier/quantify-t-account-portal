@@ -60,7 +60,11 @@ export function publicPricing(
         audience: "For analysts, portfolio managers and professional investors.",
         tagline: "Everything you need to research and track markets in one place.",
         badge: null,
-        features: ["Dashboard and watchlists", "Deep Research (10 runs / month)"],
+        features: [
+          "Dashboard and watchlists",
+          "Real-time US market data, with FX, crypto and commodities",
+          "Deep Research (10 runs / month)",
+        ],
         cta: "Get Terminal",
         deep_research_runs: 10,
         portfolios: 2,
@@ -236,7 +240,11 @@ export function adminCatalogue(
           audience: "For analysts.",
           tagline: "Everything you need.",
           badge: "",
-          features: ["Dashboard and watchlists", "Deep Research ({deep_research} runs / month)"],
+          features: [
+            "Dashboard and watchlists",
+            "Real-time US market data, with FX, crypto and commodities",
+            "Deep Research ({deep_research} runs / month)",
+          ],
           cta: "Get Terminal",
           note: "",
           prices: {

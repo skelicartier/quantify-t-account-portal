@@ -197,8 +197,16 @@ export function DataSourcesPlanForm({ document, action }: FormProps) {
             id="ds-distribution"
             name="distribution"
             label="The plan licenses distribution"
-            description="Exports and onward use. Venture licenses display only."
+            description="Exporting price tables is onward use, which needs Twelve Data's Enterprise plan; Venture licenses display only."
             defaultChecked={plan.distribution}
+            className="form-grid__span"
+          />
+          <Checkbox
+            id="ds-india-eod"
+            name="indiaEod"
+            label="India end of day (NSE and BSE)"
+            description="Turn on only once Twelve Data confirms it carries them: until then every .NS and .BO symbol says not available on this data plan."
+            defaultChecked={plan.india_eod === true}
             className="form-grid__span"
           />
         </div>
@@ -412,58 +420,6 @@ export function OfferingTable({
   );
 }
 
-/** One index: its vendor symbol, and the Owner's confirmation that the plan carries it. */
-export function DataSourcesIndexForm({ document, action, symbol }: FormProps & { symbol: string }) {
-  const [state, formAction, , onSubmit] = useKeptFormAction(
-    action,
-    INITIAL_DATA_SOURCES_EDIT_STATE,
-  );
-  const entry = document.symbology.indices[symbol];
-  if (!entry) return null;
-  const id = `ds-index-${symbol.replace(/[^A-Za-z0-9]/gu, "")}`;
-  const error = errorFor(state, "vendorSymbol");
-  return (
-    <form
-      className="ds-inline-form"
-      action={formAction}
-      onSubmit={onSubmit}
-      aria-label={`${entry.name}`}
-    >
-      <input type="hidden" name="form" value="index" />
-      <input type="hidden" name="symbol" value={symbol} />
-      <input type="hidden" name="expectedRevision" value={document.revision} />
-      <input type="hidden" name="confirmed" value={entry.confirmed ? "no" : "yes"} />
-      <label className="sr-only" htmlFor={id}>
-        {`Vendor symbol for ${entry.name}`}
-      </label>
-      <Input
-        id={id}
-        name="vendorSymbol"
-        defaultValue={entry.vendor_symbol}
-        className="ds-inline-form__input"
-        invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      <Button type="submit" size="small" variant={entry.confirmed ? "default" : "primary"}>
-        {entry.confirmed ? "Withdraw" : "Confirm"}
-      </Button>
-      {error && (
-        <p className="field__error" id={`${id}-error`}>
-          {error}
-        </p>
-      )}
-      {state.status !== "idle" && !error && state.message && (
-        <p
-          className={state.status === "success" ? "quiet" : "field__error"}
-          role={state.status === "success" ? "status" : "alert"}
-        >
-          {state.message}
-        </p>
-      )}
-    </form>
-  );
-}
-
 /** Mark a pack bought from Twelve Data, or not: the switch that lets it be sold. */
 export function DataSourcesPackBought({
   pack,
@@ -509,8 +465,16 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
     INITIAL_DATA_SOURCES_EDIT_STATE,
   );
   const [selected, setSelected] = useState<string>("");
+  // A suggestion fills a new pack's fields from the service's own definition; it is made only
+  // when the Owner saves it.
+  const [suggestion, setSuggestion] = useState<string>("");
   const pack = document.packs.find((entry) => entry.id === selected) ?? null;
-  const unlock = pack?.unlocks[0];
+  const suggested = pack
+    ? null
+    : ((document.suggested_packs ?? []).find((entry) => entry.id === suggestion) ?? null);
+  const start = pack ?? suggested;
+  const unlock = start?.unlocks[0];
+  const suggestions = document.suggested_packs ?? [];
   const err = (field: string) => errorFor(state, field);
   return (
     <form
@@ -519,12 +483,34 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
       onSubmit={onSubmit}
       aria-label="Make or change a pack"
     >
+      {suggestions.length > 0 && (
+        <div className="ds-suggestions" role="group" aria-label="Start from a suggested pack">
+          <span className="ds-suggestions__label">Start from</span>
+          {suggestions.map((entry) => (
+            <Button
+              key={entry.id}
+              size="small"
+              variant={suggestion === entry.id && !pack ? "primary" : "default"}
+              aria-pressed={suggestion === entry.id && !pack}
+              onClick={() => {
+                setSelected("");
+                setSuggestion(entry.id);
+              }}
+            >
+              {entry.name}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="form-grid">
         <Field id="ds-pack-choice" label="Pack">
           <Select
             id="ds-pack-choice"
             value={selected}
-            onChange={(event) => setSelected(event.target.value)}
+            onChange={(event) => {
+              setSelected(event.target.value);
+              setSuggestion("");
+            }}
           >
             <option value="">A new pack</option>
             {document.packs.map((entry) => (
@@ -535,7 +521,7 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
           </Select>
         </Field>
         {/* Drawn again when another pack is chosen, so its fields start from what it holds. */}
-        <div key={selected || "new"} className="form-grid__span form-grid">
+        <div key={selected || suggestion || "new"} className="form-grid__span form-grid">
           {!pack && <input type="hidden" name="new" value="on" />}
           <Field
             id="ds-pack-id"
@@ -546,7 +532,7 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
             <Input
               id="ds-pack-id"
               name="packId"
-              defaultValue={pack?.id ?? ""}
+              defaultValue={start?.id ?? ""}
               readOnly={Boolean(pack)}
               invalid={Boolean(err("packId"))}
             />
@@ -555,7 +541,7 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
             <Input
               id="ds-pack-name"
               name="name"
-              defaultValue={pack?.name ?? ""}
+              defaultValue={start?.name ?? ""}
               maxLength={60}
               invalid={Boolean(err("name"))}
             />
@@ -571,7 +557,7 @@ export function DataSourcesPackForm({ document, action }: FormProps) {
               id="ds-pack-description"
               name="description"
               rows={2}
-              defaultValue={pack?.description ?? ""}
+              defaultValue={start?.description ?? ""}
               maxLength={400}
               invalid={Boolean(err("description"))}
             />
