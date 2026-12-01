@@ -341,3 +341,37 @@ describe("AccountSubscription", () => {
     expect(screen.getByRole("heading", { name: "Owner: all access" })).toBeVisible();
   });
 });
+
+describe("AccountSubscription after the trial (30 Nov 2026)", () => {
+  it("says plainly that an account on no plan is locked, and offers the plans rather than the download", () => {
+    render(
+      <AccountSubscription
+        view={{
+          ...view,
+          entitlements: { ...entitlements, plan: "free", access: "none" },
+        }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "No plan" })).toBeVisible();
+    expect(screen.getByText(/the desktop app is locked but for its Account tab/u)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Plans and add-ons" })).toHaveAttribute(
+      "href",
+      "/account/welcome",
+    );
+    expect(screen.queryByRole("link", { name: "Download the app" })).toBeNull();
+  });
+
+  it("offers the download to a paying or trialling account", () => {
+    render(
+      <AccountSubscription
+        view={{ ...view, entitlements: { ...entitlements, access: "paid" } }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Download the app" })).toHaveAttribute(
+      "href",
+      "/account/download",
+    );
+  });
+});
