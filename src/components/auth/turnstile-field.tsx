@@ -7,7 +7,7 @@ import { CHALLENGE_FIELD_NAME } from "@/lib/auth/challenge";
 
 type TurnstileRenderOptions = {
   sitekey: string;
-  theme: "dark";
+  theme: "dark" | "light";
   size: "flexible";
   callback: (token: string) => void;
   "expired-callback": () => void;
@@ -45,7 +45,8 @@ export function TurnstileField({ siteKey, error, disabled = false }: TurnstileFi
 
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: siteKey,
-      theme: "dark",
+      // The widget matches the page, which follows the console's theme.
+      theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
       size: "flexible",
       callback: (nextToken) => {
         setToken(nextToken);

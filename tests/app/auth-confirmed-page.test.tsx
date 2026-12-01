@@ -19,7 +19,7 @@ describe("ConfirmedPage", () => {
   it("keeps a desktop handoff in the sign-in link and says the app is waiting", async () => {
     render(await ConfirmedPage({ searchParams: Promise.resolve({ next: HANDOFF_PATH }) }));
 
-    expect(screen.getByText(/Quantify Terminal on your computer is waiting/u)).toBeVisible();
+    expect(screen.getByText(/The desktop app on your computer is waiting/u)).toBeVisible();
     expect(screen.getByRole("link", { name: "Sign in to the console" })).toHaveAttribute(
       "href",
       `/login?next=${encodeURIComponent(HANDOFF_PATH)}`,
@@ -51,5 +51,40 @@ describe("ConfirmedPage", () => {
       "/forgot-password",
     );
     expect(screen.queryByText(/verified/u)).not.toBeInTheDocument();
+  });
+
+  it("carries a plan chosen on the website into the sign-in link and says it", async () => {
+    render(
+      await ConfirmedPage({
+        searchParams: Promise.resolve({
+          plan: "terminal-pro",
+          interval: "month",
+          currency: "INR",
+          addons: "bogus",
+        }),
+      }),
+    );
+
+    expect(screen.getByRole("link", { name: "Sign in to continue" })).toHaveAttribute(
+      "href",
+      "/login?plan=terminal-pro&interval=month&currency=INR",
+    );
+    expect(document.querySelector(".auth-plan")).toHaveTextContent(
+      "Terminal Pro · monthly · 7-day free trial",
+    );
+    expect(document.body.textContent).not.toContain("bogus");
+  });
+
+  it("keeps both a desktop handoff and a plan in the sign-in link", async () => {
+    render(
+      await ConfirmedPage({
+        searchParams: Promise.resolve({ next: HANDOFF_PATH, plan: "terminal" }),
+      }),
+    );
+
+    expect(screen.getByRole("link", { name: "Sign in to continue" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent(HANDOFF_PATH)}&plan=terminal`,
+    );
   });
 });

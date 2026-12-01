@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "@/components/ui/link";
-import { useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
+import {
+  AuthField,
+  AuthFormAlert,
+  AuthInput,
+  AuthPasswordInput,
+  AuthSubmit,
+  submitWith,
+  useAuthForm,
+  type FieldCheck,
+} from "@/components/auth/auth-form";
 import { TurnstileField } from "@/components/auth/turnstile-field";
-import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { Field, Input, describedBy } from "@/components/ui/field";
+import { emailFieldSchema, fieldMessage, loginPasswordFieldSchema } from "@/lib/auth/fields";
 import {
   INITIAL_LOGIN_CHALLENGE_STATE,
   INITIAL_LOGIN_STATE,
@@ -22,6 +30,21 @@ type LoginFormProps = {
   turnstileSiteKey: string;
 };
 
+type LoginField = "email" | "password";
+
+const ORDER: readonly LoginField[] = ["email", "password"];
+
+const CHECKS: Partial<Record<LoginField, FieldCheck<LoginField>>> = {
+  email: ({ email }) => fieldMessage(emailFieldSchema, email),
+  password: ({ password }) => fieldMessage(loginPasswordFieldSchema, password),
+};
+
+const INITIAL_VALUES = { email: "", password: "" };
+
+type ChallengeField = "code";
+const CHALLENGE_ORDER: readonly ChallengeField[] = ["code"];
+const CHALLENGE_CHECKS: Partial<Record<ChallengeField, FieldCheck<ChallengeField>>> = {};
+
 function LoginChallengeForm({
   action,
   nextPath,
@@ -31,48 +54,63 @@ function LoginChallengeForm({
   nextPath: string;
   prompt: string | null;
 }) {
-  const [state, formAction, isPending] = useActionState(action, INITIAL_LOGIN_CHALLENGE_STATE);
-  const codeError = state.fieldErrors.code[0];
+  const [state, dispatch, isPending] = useActionState(action, INITIAL_LOGIN_CHALLENGE_STATE);
+  const [attempt, setAttempt] = useState(0);
+  const form = useAuthForm<ChallengeField>({
+    initial: { code: "" },
+    order: CHALLENGE_ORDER,
+    checks: CHALLENGE_CHECKS,
+    serverErrors: state.fieldErrors,
+    serverState: state,
+  });
 
   return (
-    <>
-      <form className="auth-form" action={formAction} noValidate>
-        <h2>Enter your authenticator code</h2>
-        <input type="hidden" name="next" value={nextPath} />
-        <Field id="login-totp-code" label="Authenticator code" hint={prompt} error={codeError}>
-          <Input
-            id="login-totp-code"
-            name="code"
+    <form
+      className="auth-form"
+      action={dispatch}
+      onSubmit={submitWith(form.validateAll, dispatch, isPending, startTransition, () =>
+        setAttempt((value) => value + 1),
+      )}
+      aria-busy={isPending || undefined}
+      noValidate
+    >
+      <h2 className="auth-form__step">Enter your authenticator code</h2>
+      <input type="hidden" name="next" value={nextPath} />
+      <div className="auth-fields">
+        <AuthField
+          id="login-totp-code"
+          label="Authenticator code"
+          hint={prompt}
+          error={form.errors.code}
+        >
+          <AuthInput
+            {...form.field("code", "login-totp-code", { hint: Boolean(prompt) })}
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern={`\\d{${TOTP_CODE_LENGTH}}`}
             maxLength={TOTP_CODE_LENGTH}
             autoFocus
             required
-            disabled={isPending}
-            invalid={Boolean(codeError)}
-            aria-describedby={describedBy("login-totp-code", { hint: prompt, error: codeError })}
+            readOnly={isPending}
           />
-        </Field>
-        <Button variant="primary" type="submit" block disabled={isPending}>
-          {isPending ? "Verifying code…" : "Verify and continue"}
-        </Button>
-      </form>
-
-      {state.message && (
-        <Callout tone="danger" role="alert" compact className="auth__note">
-          {state.message}
-        </Callout>
-      )}
-    </>
+        </AuthField>
+      </div>
+      {state.message && <AuthFormAlert key={attempt}>{state.message}</AuthFormAlert>}
+      <AuthSubmit pending={isPending} label="Verify and continue" pendingLabel="Verifying code…" />
+    </form>
   );
 }
 
 export function LoginForm({ action, challengeAction, nextPath, turnstileSiteKey }: LoginFormProps) {
-  const [state, formAction, isPending] = useActionState(action, INITIAL_LOGIN_STATE);
-  const emailError = state.fieldErrors.email[0];
-  const passwordError = state.fieldErrors.password[0];
-  const challengeError = state.fieldErrors.challenge[0];
+  const [state, dispatch, isPending] = useActionState(action, INITIAL_LOGIN_STATE);
+  const [attempt, setAttempt] = useState(0);
+  const form = useAuthForm<LoginField>({
+    initial: INITIAL_VALUES,
+    order: ORDER,
+    checks: CHECKS,
+    serverErrors: state.fieldErrors,
+    serverState: state,
+  });
 
   // The password was accepted but the session still owes a second factor, so the
   // credential form is replaced rather than supplemented: there is nothing left to
@@ -83,14 +121,25 @@ export function LoginForm({ action, challengeAction, nextPath, turnstileSiteKey 
     );
   }
 
+  const challengeError = state.fieldErrors.challenge[0];
+  const anyFieldError = Object.values(state.fieldErrors).some((list) => list.length > 0);
+  const formError = state.status === "error" && !anyFieldError ? state.message : null;
+
   return (
-    <>
-      <form className="auth-form" action={formAction} noValidate>
-        <input type="hidden" name="next" value={nextPath} />
-        <Field id="email" label="Email address" error={emailError}>
-          <Input
-            id="email"
-            name="email"
+    <form
+      className="auth-form"
+      action={dispatch}
+      onSubmit={submitWith(form.validateAll, dispatch, isPending, startTransition, () =>
+        setAttempt((value) => value + 1),
+      )}
+      aria-busy={isPending || undefined}
+      noValidate
+    >
+      <input type="hidden" name="next" value={nextPath} />
+      <div className="auth-fields">
+        <AuthField id="email" label="Email address" error={form.errors.email}>
+          <AuthInput
+            {...form.field("email", "email")}
             type="email"
             autoComplete="email"
             autoCapitalize="none"
@@ -98,38 +147,31 @@ export function LoginForm({ action, challengeAction, nextPath, turnstileSiteKey 
             placeholder="name@company.com"
             maxLength={254}
             required
-            disabled={isPending}
-            invalid={Boolean(emailError)}
-            aria-describedby={describedBy("email", { error: emailError })}
+            readOnly={isPending}
           />
-        </Field>
-        <Field id="password" label="Password" error={passwordError}>
-          <Input
-            id="password"
-            name="password"
-            type="password"
+        </AuthField>
+        <AuthField
+          id="password"
+          label="Password"
+          error={form.errors.password}
+          assist={
+            <Link className="auth-field__assist" href="/forgot-password">
+              Forgot password?
+            </Link>
+          }
+        >
+          <AuthPasswordInput
+            {...form.field("password", "password")}
             autoComplete="current-password"
             maxLength={1_024}
             required
-            disabled={isPending}
-            invalid={Boolean(passwordError)}
-            aria-describedby={describedBy("password", { error: passwordError })}
+            readOnly={isPending}
           />
-          <Link className="field__assist" href="/forgot-password">
-            Forgot password?
-          </Link>
-        </Field>
-        <TurnstileField siteKey={turnstileSiteKey} error={challengeError} disabled={isPending} />
-        <Button variant="primary" type="submit" block disabled={isPending}>
-          {isPending ? "Signing in…" : "Sign in"}
-        </Button>
-      </form>
-
-      {state.message && (
-        <Callout tone="danger" role="alert" compact className="auth__note">
-          {state.message}
-        </Callout>
-      )}
-    </>
+        </AuthField>
+      </div>
+      <TurnstileField siteKey={turnstileSiteKey} error={challengeError} disabled={isPending} />
+      {formError && <AuthFormAlert key={attempt}>{formError}</AuthFormAlert>}
+      <AuthSubmit pending={isPending} label="Sign in" pendingLabel="Signing in…" />
+    </form>
   );
 }

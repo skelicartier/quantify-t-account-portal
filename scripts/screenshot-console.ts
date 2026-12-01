@@ -229,7 +229,7 @@ async function main() {
       }
       console.log("  ✓ /connect/desktop handoff, approval and poll; /auth/confirmed");
 
-      // The light console is a per-device choice; the sign-in pages stay dark regardless.
+      // The light console is a per-device choice; the sign-in pages follow it outside the shell.
       await page.goto(`${BASE}/account`, { waitUntil: "networkidle" });
       await switchTheme(page, "Light");
       for (const route of LIGHT_ROUTES) {

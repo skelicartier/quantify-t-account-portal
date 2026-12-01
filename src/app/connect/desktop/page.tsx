@@ -5,7 +5,7 @@ import { logout } from "@/app/account/actions";
 import { cancelDesktopConnect, connectDesktop } from "@/app/connect/desktop/actions";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ConnectDesktopForm } from "@/components/auth/connect-desktop-form";
-import { ButtonLink } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { Callout } from "@/components/ui/callout";
 import {
   ACCESS_MESSAGES,
@@ -58,12 +58,12 @@ function Notice({
   children?: React.ReactNode;
 }) {
   return (
-    <AuthShell themed title={title} description={description}>
-      <div className="auth-form">
+    <AuthShell title={title} description={description}>
+      <div className="auth-actions">
         {children}
-        <ButtonLink href="/account" block>
-          Go to your account
-        </ButtonLink>
+        <Link className="auth-submit" href="/account">
+          <span>Go to your account</span>
+        </Link>
       </div>
     </AuthShell>
   );
@@ -83,7 +83,7 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
     return (
       <Notice
         title="This connection link is incomplete"
-        description="Quantify Terminal opens this page itself when you choose Sign in with browser. Return to the app and try again."
+        description="The desktop app opens this page itself when you choose Sign in with browser. Return to the app and try again."
       />
     );
   }
@@ -106,7 +106,7 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
     return (
       <Notice
         title="The connection service is unavailable"
-        description="Quantify Terminal is still waiting. Reload this page in a moment to try again."
+        description="The desktop app is still waiting. Reload this page in a moment to try again."
       />
     );
   }
@@ -114,7 +114,7 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
     return (
       <Notice
         title="This sign-in request has expired"
-        description="Return to Quantify Terminal and choose Sign in with browser again. A request stays open for ten minutes."
+        description="Return to the desktop app and choose Sign in with browser again. A request stays open for ten minutes."
       />
     );
   }
@@ -122,7 +122,7 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
     return (
       <Notice
         title="Already connected"
-        description="This request was approved. Quantify Terminal signs you in on its own; you can close this tab."
+        description="This request was approved. The desktop app signs you in on its own; you can close this tab."
       />
     );
   }
@@ -130,7 +130,7 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
     return (
       <Notice
         title="This request was cancelled"
-        description="Nothing was connected. To sign in, return to Quantify Terminal and choose Sign in with browser again."
+        description="Nothing was connected. To sign in, return to the desktop app and choose Sign in with browser again."
       />
     );
   }
@@ -147,17 +147,16 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
 
   return (
     <AuthShell
-      themed
-      title="Connect Quantify Terminal on this computer"
-      description="The desktop app is waiting to sign in with your account."
-    >
-      {request.intent === "signup" && (
-        <div className="auth-form">
+      title="Connect the desktop app"
+      description="The app on this computer is waiting to sign in with your account."
+      context={
+        request.intent === "signup" ? (
           <Callout tone="neutral" role="status" compact>
             Your account is ready. Connect to sign the app in with it.
           </Callout>
-        </div>
-      )}
+        ) : undefined
+      }
+    >
       <ConnectDesktopForm
         action={connectDesktop}
         cancelAction={cancelDesktopConnect}

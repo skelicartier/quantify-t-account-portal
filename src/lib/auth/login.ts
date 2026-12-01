@@ -5,24 +5,24 @@ import {
   CHALLENGE_FIELD_NAME,
   MAX_CHALLENGE_TOKEN_LENGTH,
 } from "@/lib/auth/challenge";
+import { emailFieldSchema, loginPasswordFieldSchema } from "@/lib/auth/fields";
 import {
   desktopConnectPath,
   isDesktopConnectPath,
   parseDesktopConnectParams,
 } from "@/lib/auth/desktop-connect";
+import {
+  PLAN_INTENT_PATH,
+  isPlanIntentPath,
+  parsePlanIntent,
+  planIntentPath,
+  type PlanIntent,
+} from "@/lib/auth/plan-intent";
 import { isProtectedAdminPath, isProtectedAccountPath } from "@/lib/auth/route-policy";
 
 const loginSchema = z.object({
-  email: z
-    .string({ error: "Enter your email address." })
-    .trim()
-    .toLowerCase()
-    .max(254, "Email address is too long.")
-    .email("Enter a valid email address."),
-  password: z
-    .string({ error: "Enter your password." })
-    .min(1, "Enter your password.")
-    .max(1_024, "Password is too long."),
+  email: emailFieldSchema,
+  password: loginPasswordFieldSchema,
   challenge: z
     .string({ error: CHALLENGE_ERROR_MESSAGE })
     .trim()
@@ -90,6 +90,12 @@ export function sanitizeNextPath(value: unknown): string {
       const handoff = parseDesktopConnectParams(destination.searchParams);
       return handoff ? desktopConnectPath(handoff) : "/account";
     }
+    if (isPlanIntentPath(destination.pathname)) {
+      // The first-run page keeps only a chosen plan, rebuilt from the allow-lists; any other
+      // query it was sent with is dropped rather than carried.
+      const intent = parsePlanIntent(destination.searchParams);
+      return intent ? planIntentPath(intent) : PLAN_INTENT_PATH;
+    }
     if (
       !isProtectedAccountPath(destination.pathname) &&
       !isProtectedAdminPath(destination.pathname)
@@ -100,6 +106,17 @@ export function sanitizeNextPath(value: unknown): string {
   } catch {
     return "/account";
   }
+}
+
+/**
+ * Where a sign-in lands. A destination the visitor was already headed for (a console page, a
+ * waiting desktop app) wins; otherwise a plan chosen on the website leads to the first-run
+ * page that sells it; otherwise the account home, as before.
+ */
+export function postSignInPath(requested: unknown, intent: PlanIntent | null): string {
+  const nextPath = sanitizeNextPath(requested);
+  if (intent && nextPath === "/account") return planIntentPath(intent);
+  return nextPath;
 }
 
 // Re-exported so the sign-in surface keeps one import while the classification

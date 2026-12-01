@@ -39,17 +39,17 @@ export default async function PasskeyPage({ searchParams }: PasskeyPageProps) {
       title="Confirm it is you"
       description={`Signed in as ${account.email}. This account is protected by a passkey: use your fingerprint, face or device PIN to open the console.`}
     >
-      <div className="stack">
+      <div className="auth-actions">
         <PasskeyConfirm label="Use passkey" href={nextPath} />
-        <p className="auth__desc">
-          Lost the device that holds it? Ask the workspace Owner to reset your passkeys. Nothing
-          on this page can remove one.
-        </p>
         <form action={logout}>
-          <Button type="submit" variant="ghost">
+          <Button type="submit" variant="ghost" block>
             Sign out
           </Button>
         </form>
+        <p className="auth__fine">
+          Lost the device that holds it? Ask the workspace Owner to reset your passkeys. Nothing on
+          this page can remove one.
+        </p>
       </div>
     </AuthShell>
   );

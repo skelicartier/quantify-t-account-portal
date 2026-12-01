@@ -2,13 +2,20 @@ import Link from "@/components/ui/link";
 import { redirect } from "next/navigation";
 
 import { login, verifyLoginChallenge } from "@/app/login/actions";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
+import { PlanSummary } from "@/components/auth/plan-summary";
 import { Callout } from "@/components/ui/callout";
 import { isDesktopConnectNextPath } from "@/lib/auth/desktop-connect";
 import { devAutologinPersona } from "@/lib/auth/dev-bypass";
-import { sanitizeNextPath } from "@/lib/auth/login";
+import { postSignInPath } from "@/lib/auth/login";
+import {
+  planIntentFromSearchParams,
+  planIntentOfPath,
+  withPlanIntent,
+} from "@/lib/auth/plan-intent";
 import { turnstileSiteKey as resolveTurnstileSiteKey } from "@/lib/auth/turnstile";
+import { getCurrentAccount } from "@/lib/dal/account";
 
 export const metadata = {
   title: "Sign in",
@@ -17,11 +24,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 type LoginPageProps = {
-  searchParams: Promise<{
-    next?: string | string[];
-    notice?: string | string[];
-    form?: string | string[];
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 const NOTICES: Record<string, { tone: "neutral" | "success" | "attention"; text: string }> = {
@@ -55,15 +58,38 @@ const NOTICES: Record<string, { tone: "neutral" | "success" | "attention"; text:
   },
 };
 
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** See the sign-up page: a signed-in visitor with a chosen plan goes straight to it. */
+async function signedInElsewhere(): Promise<boolean> {
+  try {
+    return (await getCurrentAccount()) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const parameters = await searchParams;
-  const requestedPath = Array.isArray(parameters.next) ? parameters.next[0] : parameters.next;
-  const noticeKey = Array.isArray(parameters.notice) ? parameters.notice[0] : parameters.notice;
-  const nextPath = sanitizeNextPath(requestedPath);
+  const requestedPath = first(parameters.next);
+  const noticeKey = first(parameters.notice);
   const notice = noticeKey ? NOTICES[noticeKey] : undefined;
+  // The plan chosen on the website, checked against the allow-lists; anything else is dropped.
+  const requestedIntent = planIntentFromSearchParams(parameters);
+  // Where a successful sign-in lands: a page the visitor was headed for, else the chosen
+  // plan's first-run page, else the account home.
+  const nextPath = postSignInPath(requestedPath, requestedIntent);
+  // A plan can also arrive inside `next`, when the first-run page itself sent somebody
+  // signed out here; it is shown and carried the same way.
+  const intent = requestedIntent ?? planIntentOfPath(nextPath);
   // Development only: the demo skips this page (the form stays at `/login?form=1`).
   if (devAutologinPersona() && !noticeKey && !parameters.form) {
     redirect(`/dev/signin?next=${encodeURIComponent(nextPath)}`);
+  }
+  if (requestedIntent && planIntentOfPath(nextPath) && (await signedInElsewhere())) {
+    redirect(nextPath);
   }
   // The desktop app sent the visitor here; the handoff rides along into sign-up too.
   const returnsToDesktop = isDesktopConnectNextPath(nextPath);
@@ -71,25 +97,33 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   // this server verifies tokens with. A widget nothing verifies is theatre, and the site key
   // alone was set in production while every page hardcoded "".
   const turnstileSiteKey = resolveTurnstileSiteKey();
+  const signUpHref = withPlanIntent(
+    "/signup",
+    intent,
+    returnsToDesktop ? [["next", nextPath]] : [],
+  );
 
   return (
-    <AuthShell title="Sign in">
-      {notice && (
-        <div className="auth-form">
-          <Callout tone={notice.tone} role="status" compact>
-            {notice.text}
-          </Callout>
-        </div>
-      )}
-      {returnsToDesktop && (
-        <div className="auth-form">
-          <Callout tone="neutral" role="status" compact>
-            Sign in to connect the desktop app on this computer. You&apos;ll be returned to it
-            automatically.
-          </Callout>
-        </div>
-      )}
-
+    <AuthShell
+      title="Sign in"
+      description={
+        returnsToDesktop
+          ? "Sign in to connect the desktop app on this computer. You'll be returned to it automatically."
+          : "Welcome back. Manage your plan, devices and security."
+      }
+      context={
+        notice || intent ? (
+          <>
+            {notice && (
+              <Callout tone={notice.tone} role="status" compact>
+                {notice.text}
+              </Callout>
+            )}
+            {intent && <PlanSummary intent={intent} />}
+          </>
+        ) : undefined
+      }
+    >
       <LoginForm
         action={login}
         challengeAction={verifyLoginChallenge}
@@ -97,12 +131,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         turnstileSiteKey={turnstileSiteKey}
       />
 
-      <p className="auth__switch">
-        New here?{" "}
-        <Link href={returnsToDesktop ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup"}>
-          Create an account
-        </Link>
-      </p>
+      <AuthSwitch>
+        New here? <Link href={signUpHref}>Create an account</Link>
+      </AuthSwitch>
     </AuthShell>
   );
 }

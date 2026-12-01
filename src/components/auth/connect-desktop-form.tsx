@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { AuthFormAlert } from "@/components/auth/auth-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
@@ -48,8 +49,7 @@ export function ConnectDesktopForm({
     return (
       <div className="auth-form">
         <Callout tone="success" role="status" title="Connected">
-          Quantify Terminal is signing you in on this computer. You can close this tab and return to
-          the app.
+          The app is signing you in on this computer. You can close this tab and return to it.
         </Callout>
         <p className="auth__fine">
           The app showed code <span className="auth__code-inline">{state.userCode}</span>. If it is
@@ -82,7 +82,7 @@ export function ConnectDesktopForm({
     return (
       <div className="auth-form">
         <Callout tone="neutral" role="status" title="Request cancelled">
-          Nothing was connected. If you did not start this from Quantify Terminal, consider changing
+          Nothing was connected. If you did not start this from the desktop app, consider changing
           your password.
         </Callout>
       </div>
@@ -98,26 +98,22 @@ export function ConnectDesktopForm({
 
   return (
     <div className="auth-form">
-      <p className="auth__code-label">Check that Quantify Terminal shows this code</p>
-      <p className="auth__code" aria-label={`Confirmation code ${request.user_code}`}>
-        {request.user_code}
-      </p>
+      <div className="auth-code">
+        <p className="auth__code-label">Check the app shows this code</p>
+        <p className="auth__code" aria-label={`Confirmation code ${request.user_code}`}>
+          {request.user_code}
+        </p>
+      </div>
 
       <KeyValue>
         <KeyValueRow label="Signed in as">{email}</KeyValueRow>
-        <KeyValueRow label="Device">
-          {request.device_name || "Quantify Terminal desktop"}
-        </KeyValueRow>
+        <KeyValueRow label="Device">{request.device_name || "Desktop app"}</KeyValueRow>
         <KeyValueRow label="Requested">
           <Timestamp value={request.created_at} now={now} fallback="just now" />
         </KeyValueRow>
       </KeyValue>
 
-      {error && (
-        <Callout tone="danger" role="alert" compact>
-          {error}
-        </Callout>
-      )}
+      {error && <AuthFormAlert>{error}</AuthFormAlert>}
 
       <form action={formAction}>
         <input type="hidden" name="handoff" value={handoff.handoff} />
@@ -134,8 +130,8 @@ export function ConnectDesktopForm({
       </form>
 
       <p className="auth__fine">
-        Only connect if you just chose Sign in with browser in Quantify Terminal and the codes
-        match. The app signs in by itself; nothing is sent to this computer.
+        Only connect if you just chose Sign in with browser in the app and the codes match. The app
+        signs in by itself; nothing is sent to this computer.
       </p>
     </div>
   );

@@ -190,3 +190,90 @@ describe("signup with a desktop handoff", () => {
     expect(mocks.cookieSet).not.toHaveBeenCalled();
   });
 });
+
+describe("signup with a plan chosen on the website", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function planForm(): FormData {
+    const formData = signupFormData();
+    formData.set("plan", "terminal-pro");
+    formData.set("interval", "year");
+    formData.set("currency", "USD");
+    formData.set("addons", "more-ai,not-an-addon");
+    return formData;
+  }
+
+  it("remembers the allow-listed plan so the confirmation link can lead back to it", async () => {
+    mocks.createServerAzureClient.mockResolvedValue({
+      signUp: vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null }),
+    });
+
+    const result = await signup(INITIAL_SIGNUP_STATE, planForm());
+
+    expect(result.status).toBe("accepted");
+    expect(mocks.cookieSet).toHaveBeenCalledWith(
+      "qt-plan-intent",
+      "plan=terminal-pro&interval=year&currency=USD&addons=more-ai",
+      expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/", maxAge: 86_400 }),
+    );
+  });
+
+  it("remembers it too when a fresh link goes out to an unverified account", async () => {
+    mocks.createServerAzureClient.mockResolvedValue({
+      signUp: vi.fn().mockResolvedValue({
+        data: null,
+        error: {
+          status: 409,
+          code: "account_exists",
+          message: "already",
+          details: { confirmed: false, confirmation_resent: true },
+        },
+      }),
+    });
+
+    await signup(INITIAL_SIGNUP_STATE, planForm());
+
+    expect(mocks.cookieSet).toHaveBeenCalledWith(
+      "qt-plan-intent",
+      expect.stringContaining("plan=terminal-pro"),
+      expect.anything(),
+    );
+  });
+
+  it("remembers nothing for a plan it does not sell, or when registration fails", async () => {
+    mocks.createServerAzureClient.mockResolvedValue({
+      signUp: vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null }),
+    });
+    const unknown = signupFormData();
+    unknown.set("plan", "enterprise");
+    await signup(INITIAL_SIGNUP_STATE, unknown);
+    expect(mocks.cookieSet).not.toHaveBeenCalled();
+
+    mocks.createServerAzureClient.mockResolvedValue({
+      signUp: vi.fn().mockResolvedValue({ data: null, error: { message: "refused" } }),
+    });
+    await signup(INITIAL_SIGNUP_STATE, planForm());
+    expect(mocks.cookieSet).not.toHaveBeenCalled();
+  });
+
+  it("no longer needs the password typed twice, but refuses a confirmation that differs", async () => {
+    const signUp = vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null });
+    mocks.createServerAzureClient.mockResolvedValue({ signUp });
+
+    const once = signupFormData();
+    once.delete("passwordConfirmation");
+    await expect(signup(INITIAL_SIGNUP_STATE, once)).resolves.toMatchObject({ status: "accepted" });
+
+    const differs = signupFormData();
+    differs.set("passwordConfirmation", "something-else-entirely");
+    const result = await signup(INITIAL_SIGNUP_STATE, differs);
+    expect(result.status).toBe("error");
+    expect(result.fieldErrors.passwordConfirmation).toEqual(["Passwords do not match."]);
+  });
+});

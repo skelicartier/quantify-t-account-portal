@@ -1,24 +1,37 @@
 import { desktopConnectReturnCookie, readDesktopConnectReturn } from "@/lib/auth/desktop-connect";
+import {
+  parsePlanIntent,
+  planIntentCookie,
+  planIntentEntries,
+  readPlanIntentCookie,
+} from "@/lib/auth/plan-intent";
 import { rateLimitWaitSeconds } from "@/lib/auth/rate-limit";
 import { AzureAuthClient } from "@/lib/azure-auth-client";
 import { getAzureAuthConfig } from "@/lib/azure-auth-config";
 
 /**
- * On to the "you're verified" page. A desktop handoff remembered at sign-up rides along as
- * `next` and the cookie that carried it is spent, so the app the visitor started from can
- * be connected right after they sign in.
+ * On to the "you're verified" page. What the visitor started from rides along and the
+ * cookies that carried it are spent:
+ * - a desktop handoff remembered at sign-up, as `next`, so the app can be connected right
+ *   after they sign in;
+ * - the plan chosen on the website, as its own allow-listed parameters, so sign-in can lead
+ *   to it. It is taken from this link's own query when the link carries one (the Account API
+ *   does not yet put it there) and otherwise from the cookie set at sign-up.
  */
 function confirmedRedirect(request: Request, destination: URL): Response {
-  const returnTo = readDesktopConnectReturn(request.headers.get("cookie"));
-  if (!returnTo) return Response.redirect(destination, 303);
-  destination.searchParams.set("next", returnTo);
-  return new Response(null, {
-    status: 303,
-    headers: {
-      Location: destination.toString(),
-      "Set-Cookie": desktopConnectReturnCookie(null, { secure: destination.protocol === "https:" }),
-    },
-  });
+  const cookieHeader = request.headers.get("cookie");
+  const returnTo = readDesktopConnectReturn(cookieHeader);
+  const fromCookie = readPlanIntentCookie(cookieHeader);
+  const intent = parsePlanIntent(new URL(request.url).searchParams) ?? fromCookie;
+  if (!returnTo && !intent) return Response.redirect(destination, 303);
+
+  if (returnTo) destination.searchParams.set("next", returnTo);
+  for (const [name, value] of planIntentEntries(intent)) destination.searchParams.set(name, value);
+  const secure = destination.protocol === "https:";
+  const headers = new Headers({ Location: destination.toString() });
+  if (returnTo) headers.append("Set-Cookie", desktopConnectReturnCookie(null, { secure }));
+  if (fromCookie) headers.append("Set-Cookie", planIntentCookie(null, { secure }));
+  return new Response(null, { status: 303, headers });
 }
 
 export async function GET(request: Request): Promise<Response> {

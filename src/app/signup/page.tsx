@@ -1,12 +1,15 @@
 import Link from "@/components/ui/link";
+import { redirect } from "next/navigation";
 
 import { signup } from "@/app/signup/actions";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth/auth-shell";
+import { PlanSummary } from "@/components/auth/plan-summary";
 import { SignupForm } from "@/components/auth/signup-form";
-import { Callout } from "@/components/ui/callout";
 import { isDesktopConnectNextPath } from "@/lib/auth/desktop-connect";
 import { sanitizeNextPath } from "@/lib/auth/login";
+import { planIntentFromSearchParams, planIntentPath, withPlanIntent } from "@/lib/auth/plan-intent";
 import { turnstileSiteKey as resolveTurnstileSiteKey } from "@/lib/auth/turnstile";
+import { getCurrentAccount } from "@/lib/dal/account";
 
 export const metadata = {
   title: "Create account",
@@ -15,10 +18,21 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 type SignupPageProps = {
-  searchParams: Promise<{
-    next?: string | string[];
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/**
+ * Somebody who is already signed in and arrives from the website's Buy button goes straight
+ * to the plan they chose instead of being asked to make a second account. A failed read is
+ * treated as signed out: the form is the safe page to show.
+ */
+async function signedInElsewhere(): Promise<boolean> {
+  try {
+    return (await getCurrentAccount()) !== null;
+  } catch {
+    return false;
+  }
+}
 
 export default async function SignupPage({ searchParams }: SignupPageProps) {
   const parameters = await searchParams;
@@ -26,34 +40,37 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   const nextPath = sanitizeNextPath(requestedPath);
   // Only the desktop handoff is worth carrying through sign-up and email confirmation.
   const returnsToDesktop = isDesktopConnectNextPath(nextPath);
+  // The plan chosen on the website, checked against the allow-lists; anything else is dropped.
+  const intent = planIntentFromSearchParams(parameters);
+  if (intent && !returnsToDesktop && (await signedInElsewhere())) {
+    redirect(planIntentPath(intent));
+  }
   // Rendered only when the challenge is fully configured — both the site key AND the secret
   // this server verifies tokens with. A widget nothing verifies is theatre, and the site key
   // alone was set in production while every page hardcoded "".
   const turnstileSiteKey = resolveTurnstileSiteKey();
+  const signInHref = withPlanIntent("/login", intent, returnsToDesktop ? [["next", nextPath]] : []);
 
   return (
-    <AuthShell title="Create your account">
-      {returnsToDesktop && (
-        <div className="auth-form">
-          <Callout tone="neutral" role="status" compact>
-            Create your account, confirm your email, then sign in. You&apos;ll be returned to the
-            desktop app on this computer.
-          </Callout>
-        </div>
-      )}
-
+    <AuthShell
+      title="Create your account"
+      description={
+        returnsToDesktop
+          ? "Create your account, confirm your email, then sign in. You'll be returned to the desktop app on this computer."
+          : "One account for the desktop terminal and this console."
+      }
+      context={intent ? <PlanSummary intent={intent} /> : undefined}
+    >
       <SignupForm
         action={signup}
         turnstileSiteKey={turnstileSiteKey}
         nextPath={returnsToDesktop ? nextPath : undefined}
+        intent={intent}
       />
 
-      <p className="auth__switch">
-        Already have an account?{" "}
-        <Link href={returnsToDesktop ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"}>
-          Sign in
-        </Link>
-      </p>
+      <AuthSwitch>
+        Already have an account? <Link href={signInHref}>Sign in</Link>
+      </AuthSwitch>
     </AuthShell>
   );
 }

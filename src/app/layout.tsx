@@ -56,8 +56,8 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  // The signed-in console's theme; the sign-in pages ignore it, the error and not-found
-  // pages follow it so a light console never drops someone onto a black screen.
+  // The console's theme. The sign-in, error and not-found pages follow it too, so somebody
+  // who chose light is never dropped onto a black screen on the way in or out.
   const theme = await readConsoleTheme();
   return (
     <html

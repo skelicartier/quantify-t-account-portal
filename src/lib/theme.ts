@@ -4,7 +4,7 @@ export type ConsoleTheme = (typeof CONSOLE_THEMES)[number];
 
 export const DEFAULT_CONSOLE_THEME: ConsoleTheme = "dark";
 
-/** Device-level preference for the signed-in console; the sign-in pages are always dark. */
+/** Device-level preference for the console, which the sign-in pages follow too. */
 export const CONSOLE_THEME_COOKIE = "qt-console-theme";
 
 export const CONSOLE_THEME_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
