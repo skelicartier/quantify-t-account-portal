@@ -1,5 +1,3 @@
-import Link from "@/components/ui/link";
-
 import { manageSupportConversation, replyToSupportConversation } from "@/app/admin/support/actions";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminSupportManageForm } from "@/components/admin/admin-support-manage-form";
@@ -62,7 +60,7 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
   return (
     <>
       <PageHeader
-        eyebrow={<Link href="/admin/support">Support</Link>}
+        breadcrumbs={[{ href: "/admin/support", label: "Support" }]}
         title={conversation?.subject ?? "Conversation"}
         titleId="admin-support-conversation-heading"
         description="Everything the customer has sent, and everything the desk has answered."
@@ -95,78 +93,82 @@ export function AdminSupportConversation({ access, now }: AdminSupportConversati
         ) : (
           <AdminGate access={access} section="Support">
             {conversation && authorized && (
-              <div className="board">
-                <Card
-                  title="Conversation"
-                  titleId="support-thread-heading"
-                  description="Oldest first, the way it was written."
-                >
-                  <ul className="thread">
-                    {conversation.messages.map((message) => (
-                      <Message key={message.id} message={message} now={now} />
-                    ))}
-                  </ul>
-                  {authorized.canReply ? (
-                    <AdminSupportReplyForm
-                      conversationId={conversation.id}
-                      action={replyToSupportConversation}
-                    />
-                  ) : (
-                    <Callout tone="neutral" compact>
-                      This account can read the desk but not answer it.
-                    </Callout>
-                  )}
-                </Card>
-
-                <Card title="About this account" titleId="support-context-heading">
-                  <KeyValue>
-                    <KeyValueRow label="Customer">
-                      {conversation.account_email || <span className="quiet">Not recorded</span>}
-                    </KeyValueRow>
-                    <KeyValueRow label="Account">
-                      <ShortId
-                        value={conversation.account_id}
-                        href={`/admin/users/${conversation.account_id}`}
-                        full
-                      />
-                    </KeyValueRow>
-                    <KeyValueRow label="App version">
-                      {conversation.app_version || <span className="quiet">Not reported</span>}
-                    </KeyValueRow>
-                    <KeyValueRow label="Platform">
-                      {conversation.platform || <span className="quiet">Not reported</span>}
-                    </KeyValueRow>
-                    <KeyValueRow label="Opened">
-                      <Timestamp value={conversation.created_at} now={now} />
-                    </KeyValueRow>
-                    <KeyValueRow label="Last activity">
-                      <Timestamp value={conversation.updated_at} now={now} />
-                    </KeyValueRow>
-                    <KeyValueRow label="Assigned to">
-                      {conversation.assignee_id ? (
-                        conversation.assignee_name || <ShortId value={conversation.assignee_id} />
-                      ) : (
-                        <span className="quiet">Unassigned</span>
-                      )}
-                    </KeyValueRow>
-                  </KeyValue>
-                </Card>
-
-                {authorized.canManage && (
+              <div className="record-layout">
+                <div className="record-layout__main">
                   <Card
-                    title="Run the queue"
-                    titleId="support-manage-heading"
-                    description="Assigning, prioritising and closing are recorded in the thread. None of them answers the customer."
+                    title="Conversation"
+                    titleId="support-thread-heading"
+                    description="Oldest first, the way it was written."
                   >
-                    <AdminSupportManageForm
-                      conversationId={conversation.id}
-                      assigneeId={conversation.assignee_id}
-                      status={conversation.status}
-                      priority={conversation.priority}
-                      action={manageSupportConversation}
-                    />
+                    <ul className="thread">
+                      {conversation.messages.map((message) => (
+                        <Message key={message.id} message={message} now={now} />
+                      ))}
+                    </ul>
+                    {authorized.canReply ? (
+                      <AdminSupportReplyForm
+                        conversationId={conversation.id}
+                        action={replyToSupportConversation}
+                      />
+                    ) : (
+                      <Callout tone="neutral" compact>
+                        This account can read the desk but not answer it.
+                      </Callout>
+                    )}
                   </Card>
-                )}
+                </div>
+
+                <aside className="record-layout__side">
+                  <Card title="About this account" titleId="support-context-heading">
+                    <KeyValue>
+                      <KeyValueRow label="Customer">
+                        {conversation.account_email || <span className="quiet">Not recorded</span>}
+                      </KeyValueRow>
+                      <KeyValueRow label="Account">
+                        <ShortId
+                          value={conversation.account_id}
+                          href={`/admin/users/${conversation.account_id}`}
+                          full
+                        />
+                      </KeyValueRow>
+                      <KeyValueRow label="App version">
+                        {conversation.app_version || <span className="quiet">Not reported</span>}
+                      </KeyValueRow>
+                      <KeyValueRow label="Platform">
+                        {conversation.platform || <span className="quiet">Not reported</span>}
+                      </KeyValueRow>
+                      <KeyValueRow label="Opened">
+                        <Timestamp value={conversation.created_at} now={now} />
+                      </KeyValueRow>
+                      <KeyValueRow label="Last activity">
+                        <Timestamp value={conversation.updated_at} now={now} />
+                      </KeyValueRow>
+                      <KeyValueRow label="Assigned to">
+                        {conversation.assignee_id ? (
+                          conversation.assignee_name || <ShortId value={conversation.assignee_id} />
+                        ) : (
+                          <span className="quiet">Unassigned</span>
+                        )}
+                      </KeyValueRow>
+                    </KeyValue>
+                  </Card>
+
+                  {authorized.canManage && (
+                    <Card
+                      title="Run the queue"
+                      titleId="support-manage-heading"
+                      description="Assigning, prioritising and closing are recorded in the thread. None of them answers the customer."
+                    >
+                      <AdminSupportManageForm
+                        conversationId={conversation.id}
+                        assigneeId={conversation.assignee_id}
+                        status={conversation.status}
+                        priority={conversation.priority}
+                        action={manageSupportConversation}
+                      />
+                    </Card>
+                  )}
+                </aside>
               </div>
             )}
           </AdminGate>

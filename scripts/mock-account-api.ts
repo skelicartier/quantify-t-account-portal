@@ -3007,7 +3007,8 @@ const server = createServer(async (request, response) => {
         plan_source: source,
         trial_ends_at: trialEndsAt,
         trial_live: Boolean(trialEndsAt),
-        trial_ending: Boolean(trialEndsAt) && Date.parse(trialEndsAt!) - Date.now() <= 7 * 86_400_000,
+        trial_ending:
+          Boolean(trialEndsAt) && Date.parse(trialEndsAt!) - Date.now() <= 7 * 86_400_000,
         all_access: candidate.role === "owner",
         entitlement_version: entitlementVersion(candidate.id),
         billing:

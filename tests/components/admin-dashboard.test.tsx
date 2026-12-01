@@ -3,8 +3,11 @@ import { render, screen, within } from "@testing-library/react";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import type {
   AccountApiAdminMetrics,
+  AccountApiAdminSubscriptions,
+  AccountApiAdminUsers,
   AccountApiMe,
   AccountApiRoleReport,
+  AccountApiSubscriptionAccount,
 } from "@/lib/admin/account-api";
 import type { AdminDashboardAccess } from "@/lib/admin/access";
 import type { AssuranceState } from "@/lib/auth/assurance";
@@ -187,5 +190,178 @@ describe("AdminDashboard", () => {
       "href",
       "/account",
     );
+  });
+
+  describe("as an operations page", () => {
+    const applicant = {
+      user: {
+        user_id: "1a2b3c4d-0000-4000-8000-000000000001",
+        email: "priya@example.test",
+        first_name: "Priya",
+        last_name: "Nair",
+        display_name: "Priya Nair",
+        is_active: true,
+        subscription_tier: "free",
+        access_status: "pending",
+        created_at: "2026-11-30T00:00:00Z",
+        last_login_at: "",
+        updated_at: "2026-11-30T00:00:00Z",
+      },
+      role: {
+        effective: "user",
+        database: "user",
+        legacy: null,
+        mismatch: "in-sync",
+        break_glass: false,
+      },
+    } as unknown as AccountApiAdminUsers["users"][number];
+
+    function account(
+      id: string,
+      name: string,
+      extra: Partial<AccountApiSubscriptionAccount>,
+    ): AccountApiSubscriptionAccount {
+      return {
+        user_id: id,
+        email: `${name.split(" ")[0]!.toLowerCase()}@example.test`,
+        name,
+        role: "user",
+        is_active: true,
+        access_status: "approved",
+        plan: "desk",
+        stored_tier: "desk",
+        stored_plan: "desk",
+        plan_source: "paid",
+        trial_ends_at: null,
+        trial_live: false,
+        trial_ending: false,
+        entitlement_version: 1,
+        billing: null,
+        usage: {},
+        over_allowance: false,
+        ai_spend: { month_usd: 3, today_usd: 0.5, daily_budget_usd: 2 },
+        chat_model: "gemini-flash",
+        research_model: "",
+        ai_daily_budget_usd: 2,
+        overrides: [],
+        ...extra,
+      };
+    }
+
+    function overview(complete: boolean): AccountApiAdminSubscriptions {
+      const accounts = [
+        account("2b3c4d5e-0000-4000-8000-000000000002", "Sam Rivera", {
+          plan_source: "trial",
+          trial_ends_at: "2026-12-04T00:00:00Z",
+          trial_live: true,
+          trial_ending: true,
+        }),
+        account("3c4d5e6f-0000-4000-8000-000000000003", "Leo Martins", {
+          billing: {
+            status: "past_due",
+            raw_status: "pending",
+            plan: "desk",
+            interval: "monthly",
+            paying: false,
+            past_due: true,
+            renews_at: null,
+            ends_at: null,
+            last_payment: null,
+          },
+        }),
+      ];
+      return {
+        ok: true,
+        correlation_id: "qt-subscriptions",
+        generated_at: "2026-12-01T00:00:00Z",
+        plans: { desk: 2 },
+        total_accounts: 2,
+        accounts,
+        pagination: { limit: 100, offset: 0, total: complete ? 2 : 140, has_more: !complete },
+        summary: {
+          scanned: 2,
+          matched: 2,
+          by_plan: { desk: 2 },
+          by_source: { paid: 9, trial: 1 },
+          past_due: 1,
+          trial_ending: 4,
+          over_allowance: 0,
+        },
+        truncated: false,
+        billing_recorded: true,
+        ai_spend_recorded: true,
+      };
+    }
+
+    function renderOverview(complete: boolean) {
+      render(
+        <AdminDashboard
+          now={Date.parse("2026-12-01T12:00:00Z")}
+          access={
+            {
+              status: "authorized",
+              me,
+              assurance,
+              metrics,
+              roleReport,
+              pendingApplications: 3,
+              degraded: [],
+              worklists: {
+                pending: [applicant],
+                newest: [applicant],
+                subscriptions: overview(complete),
+                support: { open: 5, waiting: 2, unread: 1 },
+              },
+            } satisfies AdminDashboardAccess
+          }
+        />,
+      );
+    }
+
+    it("leads with the key numbers the service counts, and the main action at the top", () => {
+      renderOverview(true);
+      const numbers = screen.getByRole("list", { name: "Key numbers" });
+      const figure = (label: string) =>
+        within(numbers).getByText(label).closest(".stat") as HTMLElement;
+      expect(within(figure("Active subscriptions")).getByText("9")).toBeVisible();
+      expect(within(figure("Trials ending in 7 days")).getByText("4")).toBeVisible();
+      expect(within(figure("Pending approvals")).getByText("3")).toBeVisible();
+      expect(within(figure("Open support conversations")).getByText("5")).toBeVisible();
+      expect(within(figure("Payment problems")).getByText("1")).toBeVisible();
+      // Every account was on the page, so its spend is totalled: two accounts at $0.50 today.
+      expect(within(figure("AI spend today")).getByText("$1.00")).toBeVisible();
+      expect(within(figure("AI spend this month")).getByText("$6.00")).toBeVisible();
+      expect(screen.getByRole("link", { name: "Review applications" })).toHaveAttribute(
+        "href",
+        "/admin/users?access=pending",
+      );
+    });
+
+    it("does not total AI spend from a page that stops short of every account", () => {
+      renderOverview(false);
+      const numbers = screen.getByRole("list", { name: "Key numbers" });
+      expect(within(numbers).getAllByText("Not totalled")).toHaveLength(2);
+    });
+
+    it("lists who is waiting, trials ending, payment problems and the newest sign-ups", () => {
+      renderOverview(true);
+      const approvals = screen.getByRole("region", { name: "Waiting for approval" });
+      expect(within(approvals).getByRole("link", { name: "Priya Nair" })).toHaveAttribute(
+        "href",
+        "/admin/users/1a2b3c4d-0000-4000-8000-000000000001",
+      );
+      const trials = screen.getByRole("region", { name: "Trials ending in 7 days" });
+      expect(within(trials).getByRole("link", { name: "Sam Rivera" })).toBeVisible();
+      expect(within(trials).queryByText("Leo Martins")).not.toBeInTheDocument();
+      expect(within(trials).getByRole("link", { name: /every trial ending/i })).toHaveAttribute(
+        "href",
+        "/admin/subscriptions?trial_ending=1",
+      );
+      const payments = screen.getByRole("region", { name: "Payment problems" });
+      expect(within(payments).getByRole("link", { name: "Leo Martins" })).toBeVisible();
+      expect(within(payments).getByText("Past due")).toBeVisible();
+      const newest = screen.getAllByRole("region", { name: "Newest sign-ups" })[0]!;
+      expect(within(newest).getByRole("link", { name: "Priya Nair" })).toBeVisible();
+    });
   });
 });

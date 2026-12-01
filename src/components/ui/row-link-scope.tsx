@@ -2,7 +2,8 @@
 
 import type { MouseEvent, ReactNode } from "react";
 
-const INTERACTIVE = "a, button, input, select, textarea, label, summary, details, form, [role=button]";
+const INTERACTIVE =
+  "a, button, input, select, textarea, label, summary, details, form, [role=button]";
 
 /**
  * Makes a table row open its record when it is pressed anywhere, not only on its link.
@@ -22,7 +23,10 @@ export function RowLinkScope({ children }: { children: ReactNode }) {
     if (!row) return;
     const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
     if (selection && selection.toString().length > 0) return;
-    const link = row.querySelector<HTMLAnchorElement>("a[data-row-link], a.row-link");
+    // The row's own link when it names one, otherwise its first link.
+    const link =
+      row.querySelector<HTMLAnchorElement>("a[data-row-link]") ??
+      row.querySelector<HTMLAnchorElement>("a.row-link");
     link?.click();
   }
   return (

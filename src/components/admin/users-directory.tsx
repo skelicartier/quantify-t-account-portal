@@ -146,7 +146,7 @@ export function UsersDirectory({ filters, limit, view = {}, children }: UsersDir
   return (
     <div className="directory">
       <form
-        className="filter-bar filter-bar--directory"
+        className="filter-bar"
         role="search"
         aria-busy={isPending}
         onSubmit={(event) => {
