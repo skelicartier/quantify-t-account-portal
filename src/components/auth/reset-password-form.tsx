@@ -48,7 +48,8 @@ export function ResetPasswordForm({ action, token }: ResetPasswordFormProps) {
     return (
       <div className="auth-done" role="status">
         <h2 className="auth-done__title">Password updated</h2>
-        <p className="auth-done__text">{state.message}</p>
+        {/* The action's message opens with the same two words as the title. */}
+        <p className="auth-done__text">You can now sign in with your new password.</p>
         <Link className="auth-submit" href="/login?notice=password-updated">
           <span>Sign in</span>
         </Link>

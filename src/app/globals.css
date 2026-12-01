@@ -4168,9 +4168,12 @@
     cursor: pointer;
   }
 
+  /* Links inside a sentence. A button drawn as a link (the done panel's "Sign in") is not one
+     of them: matched here, it took the page's text colour on its own light face and its
+     label vanished. */
   .auth-consent__label a,
   .auth-alert a,
-  .auth-done a,
+  .auth-done a:not(.auth-submit, .auth-secondary),
   .auth-plan__change {
     color: var(--text);
     text-decoration: underline;
@@ -4180,7 +4183,7 @@
 
   .auth-consent__label a:hover,
   .auth-alert a:hover,
-  .auth-done a:hover,
+  .auth-done a:not(.auth-submit, .auth-secondary):hover,
   .auth-plan__change:hover {
     text-decoration-color: currentColor;
   }
