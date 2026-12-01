@@ -5,15 +5,11 @@ import {
   CHALLENGE_FIELD_NAME,
   MAX_CHALLENGE_TOKEN_LENGTH,
 } from "@/lib/auth/challenge";
-import { newPasswordSchema, PASSWORD_MISMATCH_MESSAGE } from "@/lib/auth/password-policy";
+import { emailFieldSchema, resetPasswordFieldSchema } from "@/lib/auth/fields";
+import { PASSWORD_MISMATCH_MESSAGE } from "@/lib/auth/password-policy";
 
 const recoveryRequestSchema = z.object({
-  email: z
-    .string({ error: "Enter your email address." })
-    .trim()
-    .toLowerCase()
-    .max(254, "Email address is too long.")
-    .email("Enter a valid email address."),
+  email: emailFieldSchema,
   challenge: z
     .string({ error: CHALLENGE_ERROR_MESSAGE })
     .trim()
@@ -24,7 +20,7 @@ const recoveryRequestSchema = z.object({
 
 const resetPasswordSchema = z
   .object({
-    password: newPasswordSchema(),
+    password: resetPasswordFieldSchema,
     passwordConfirmation: z.string({ error: "Confirm your new password." }),
   })
   .superRefine(({ password, passwordConfirmation }, context) => {

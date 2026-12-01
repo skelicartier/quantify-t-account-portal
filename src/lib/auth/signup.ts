@@ -6,33 +6,24 @@ import {
   MAX_CHALLENGE_TOKEN_LENGTH,
 } from "@/lib/auth/challenge";
 import { LEGAL_CONSENT_FIELD_NAME, isLegalConsentAccepted } from "@/lib/auth/consent";
-
-const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s'’.-]*$/u;
+import {
+  CONSENT_REQUIRED_MESSAGE,
+  emailFieldSchema,
+  fullNameFieldSchema,
+  signupPasswordFieldSchema,
+} from "@/lib/auth/fields";
+import { PASSWORD_MISMATCH_MESSAGE } from "@/lib/auth/password-policy";
 
 const signupSchema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .max(160, "Name is too long.")
-      .refine((value) => value === "" || NAME_PATTERN.test(value), {
-        message: "Use letters only in your name.",
-      })
-      .optional()
-      .or(z.literal("")),
-    email: z
-      .string({ error: "Enter your email address." })
-      .trim()
-      .toLowerCase()
-      .max(254, "Email address is too long.")
-      .email("Enter a valid email address."),
-    password: z
-      .string({ error: "Create a password." })
-      .min(12, "Use at least 12 characters.")
-      .max(128, "Password must be 128 characters or fewer."),
-    passwordConfirmation: z.string({ error: "Confirm your password." }),
+    fullName: fullNameFieldSchema.optional().or(z.literal("")),
+    email: emailFieldSchema,
+    password: signupPasswordFieldSchema,
+    // The form asks for the password once, with a way to show it, so a confirmation is no
+    // longer sent. One that is sent (an older page still open in a tab) must still match.
+    passwordConfirmation: z.string().optional(),
     legalConsent: z.custom<"on">(isLegalConsentAccepted, {
-      message: "Accept the Terms of Service and Privacy Policy to continue.",
+      message: CONSENT_REQUIRED_MESSAGE,
     }),
     challenge: z
       .string({ error: CHALLENGE_ERROR_MESSAGE })
@@ -42,11 +33,11 @@ const signupSchema = z
       .or(z.literal("")),
   })
   .superRefine(({ password, passwordConfirmation }, context) => {
-    if (password !== passwordConfirmation) {
+    if (passwordConfirmation !== undefined && password !== passwordConfirmation) {
       context.addIssue({
         code: "custom",
         path: ["passwordConfirmation"],
-        message: "Passwords do not match.",
+        message: PASSWORD_MISMATCH_MESSAGE,
       });
     }
   });
@@ -107,7 +98,7 @@ export function parseSignupFormData(formData: FormData): ParsedSignupForm {
     fullName: formData.get("fullName") ?? "",
     email: formData.get("email"),
     password: formData.get("password"),
-    passwordConfirmation: formData.get("passwordConfirmation"),
+    passwordConfirmation: formData.get("passwordConfirmation") ?? undefined,
     legalConsent: formData.get(LEGAL_CONSENT_FIELD_NAME),
     challenge: formData.get(CHALLENGE_FIELD_NAME),
   });

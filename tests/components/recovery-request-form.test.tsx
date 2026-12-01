@@ -24,7 +24,7 @@ describe("RecoveryRequestForm", () => {
     const email = screen.getByRole("textbox", { name: /email address/i });
     expect(email).toHaveAttribute("autocomplete", "email");
     await user.type(email, "user@example.com");
-    await user.click(screen.getByRole("button", { name: /send recovery email/i }));
+    await user.click(screen.getByRole("button", { name: /send recovery link/i }));
 
     await waitFor(() => expect(action).toHaveBeenCalledOnce());
     expect(await screen.findByRole("status")).toHaveTextContent("check that inbox");

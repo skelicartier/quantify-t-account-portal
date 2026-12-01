@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "@/components/ui/link";
-import { useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { Field, Input, describedBy } from "@/components/ui/field";
+import {
+  AuthField,
+  AuthFormAlert,
+  AuthPasswordInput,
+  AuthSubmit,
+  PasswordRequirement,
+  submitWith,
+  useAuthForm,
+  type FieldCheck,
+} from "@/components/auth/auth-form";
+import { confirmationMessage, fieldMessage, resetPasswordFieldSchema } from "@/lib/auth/fields";
 import { INITIAL_RESET_PASSWORD_STATE, type ResetPasswordAction } from "@/lib/auth/recovery";
 
 type ResetPasswordFormProps = {
@@ -13,79 +21,90 @@ type ResetPasswordFormProps = {
   token?: string | undefined;
 };
 
+type ResetField = "password" | "passwordConfirmation";
+
+const ORDER: readonly ResetField[] = ["password", "passwordConfirmation"];
+
+const CHECKS: Partial<Record<ResetField, FieldCheck<ResetField>>> = {
+  password: ({ password }) => fieldMessage(resetPasswordFieldSchema, password),
+  passwordConfirmation: ({ password, passwordConfirmation }) =>
+    confirmationMessage(password, passwordConfirmation),
+};
+
+const INITIAL_VALUES = { password: "", passwordConfirmation: "" };
+
 export function ResetPasswordForm({ action, token }: ResetPasswordFormProps) {
-  const [state, formAction, isPending] = useActionState(action, INITIAL_RESET_PASSWORD_STATE);
-  const passwordError = state.fieldErrors.password[0];
-  const confirmationError = state.fieldErrors.passwordConfirmation[0];
+  const [state, dispatch, isPending] = useActionState(action, INITIAL_RESET_PASSWORD_STATE);
+  const [attempt, setAttempt] = useState(0);
+  const form = useAuthForm<ResetField>({
+    initial: INITIAL_VALUES,
+    order: ORDER,
+    checks: CHECKS,
+    serverErrors: state.fieldErrors,
+    serverState: state,
+  });
 
   if (state.status === "success") {
     return (
-      <div className="auth-form">
-        <Callout tone="success" role="status" title="Password updated">
-          {state.message}{" "}
-          <Link className="text-link" href="/login?notice=password-updated">
-            Sign in
-          </Link>
-        </Callout>
+      <div className="auth-done" role="status">
+        <h2 className="auth-done__title">Password updated</h2>
+        <p className="auth-done__text">{state.message}</p>
+        <Link className="auth-submit" href="/login?notice=password-updated">
+          <span>Sign in</span>
+        </Link>
       </div>
     );
   }
 
+  const anyFieldError = Object.values(state.fieldErrors).some((list) => list.length > 0);
+  const formError = state.status === "error" && !anyFieldError ? state.message : null;
+
   return (
-    <>
-      <form className="auth-form" action={formAction} noValidate>
-        {token && <input type="hidden" name="token" value={token} />}
-        <Field
+    <form
+      className="auth-form"
+      action={dispatch}
+      onSubmit={submitWith(form.validateAll, dispatch, isPending, startTransition, () =>
+        setAttempt((value) => value + 1),
+      )}
+      aria-busy={isPending || undefined}
+      noValidate
+    >
+      {token && <input type="hidden" name="token" value={token} />}
+      <div className="auth-fields">
+        <AuthField
           id="reset-password"
           label="New password"
-          note="12–128 characters"
-          error={passwordError}
+          error={form.errors.password}
+          hint={<PasswordRequirement password={form.values.password} />}
         >
-          <Input
-            id="reset-password"
-            name="password"
-            type="password"
+          <AuthPasswordInput
+            {...form.field("password", "reset-password", { hint: true })}
             autoComplete="new-password"
             minLength={12}
             maxLength={128}
             required
-            disabled={isPending}
-            invalid={Boolean(passwordError)}
-            aria-describedby={describedBy("reset-password", { error: passwordError })}
+            readOnly={isPending}
           />
-        </Field>
+        </AuthField>
 
-        <Field
+        <AuthField
           id="reset-password-confirmation"
           label="Confirm new password"
-          error={confirmationError}
+          error={form.errors.passwordConfirmation}
         >
-          <Input
-            id="reset-password-confirmation"
-            name="passwordConfirmation"
-            type="password"
+          <AuthPasswordInput
+            {...form.field("passwordConfirmation", "reset-password-confirmation")}
             autoComplete="new-password"
             minLength={12}
             maxLength={128}
             required
-            disabled={isPending}
-            invalid={Boolean(confirmationError)}
-            aria-describedby={describedBy("reset-password-confirmation", {
-              error: confirmationError,
-            })}
+            readOnly={isPending}
           />
-        </Field>
+        </AuthField>
+      </div>
 
-        <Button variant="primary" type="submit" block disabled={isPending}>
-          {isPending ? "Updating password…" : "Update password"}
-        </Button>
-      </form>
-
-      {state.message && (
-        <Callout tone="danger" role="alert" compact className="auth__note">
-          {state.message}
-        </Callout>
-      )}
-    </>
+      {formError && <AuthFormAlert key={attempt}>{formError}</AuthFormAlert>}
+      <AuthSubmit pending={isPending} label="Update password" pendingLabel="Updating password…" />
+    </form>
   );
 }

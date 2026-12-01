@@ -5,6 +5,7 @@ import {
   CHALLENGE_FIELD_NAME,
   MAX_CHALLENGE_TOKEN_LENGTH,
 } from "@/lib/auth/challenge";
+import { emailFieldSchema, loginPasswordFieldSchema } from "@/lib/auth/fields";
 import {
   desktopConnectPath,
   isDesktopConnectPath,
@@ -20,16 +21,8 @@ import {
 import { isProtectedAdminPath, isProtectedAccountPath } from "@/lib/auth/route-policy";
 
 const loginSchema = z.object({
-  email: z
-    .string({ error: "Enter your email address." })
-    .trim()
-    .toLowerCase()
-    .max(254, "Email address is too long.")
-    .email("Enter a valid email address."),
-  password: z
-    .string({ error: "Enter your password." })
-    .min(1, "Enter your password.")
-    .max(1_024, "Password is too long."),
+  email: emailFieldSchema,
+  password: loginPasswordFieldSchema,
   challenge: z
     .string({ error: CHALLENGE_ERROR_MESSAGE })
     .trim()
