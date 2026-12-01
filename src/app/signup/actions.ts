@@ -9,6 +9,13 @@ import {
 } from "@/lib/auth/desktop-connect";
 import { accessHoldOf, normaliseAccessStatus } from "@/lib/account/access";
 import { createSignupConsentMetadata } from "@/lib/auth/consent";
+import {
+  PLAN_INTENT_COOKIE,
+  PLAN_INTENT_MAX_AGE_SECONDS,
+  parsePlanIntent,
+  planIntentCookieValue,
+  type PlanIntent,
+} from "@/lib/auth/plan-intent";
 import { parseSignupFormData, type SignupActionState } from "@/lib/auth/signup";
 import { rateLimitMessage, rateLimitWaitSeconds } from "@/lib/auth/rate-limit";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
@@ -26,7 +33,7 @@ const EMPTY_FIELD_ERRORS: SignupActionState["fieldErrors"] = {
 
 const ACCEPTED_SIGNUP_STATE: SignupActionState = {
   status: "accepted",
-  message: "Account created! Check your email to confirm your address.",
+  message: "Account created. Check your email to confirm your address.",
   fieldErrors: EMPTY_FIELD_ERRORS,
 };
 
@@ -98,6 +105,29 @@ async function rememberDesktopConnectReturn(nextPath: string): Promise<void> {
   }
 }
 
+/**
+ * Lets /auth/confirm carry the plan chosen on the website on to sign-in and the first-run
+ * page. The confirmation link is built by the Account API and carries only its token, so
+ * the choice travels in a short-lived cookie in this browser, already checked against the
+ * allow-lists and rebuilt from them.
+ */
+async function rememberPlanIntent(intent: PlanIntent): Promise<void> {
+  const value = planIntentCookieValue(intent);
+  if (!value) return;
+  try {
+    const store = await cookies();
+    store.set(PLAN_INTENT_COOKIE, value, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: PLAN_INTENT_MAX_AGE_SECONDS,
+    });
+  } catch {
+    // The account exists either way; the plan can still be chosen after sign-in.
+  }
+}
+
 export async function signup(
   _previousState: SignupActionState,
   formData: FormData,
@@ -105,6 +135,7 @@ export async function signup(
   const parsed = parseSignupFormData(formData);
   if (!parsed.success) return parsed.state;
   const returnTo = desktopConnectNextPath(formData.get("next"));
+  const intent = parsePlanIntent(formData);
 
   try {
     await requireSameOriginServerAction();
@@ -133,9 +164,14 @@ export async function signup(
     if (result.error) {
       const wait = rateLimitWaitSeconds(result.error);
       if (wait !== null) return rateLimitedState(wait);
-      return existingAccountState(result.error) ?? SERVICE_ERROR_STATE;
+      const existing = existingAccountState(result.error);
+      // A fresh confirmation link just went out to an unverified account: it should lead
+      // to the chosen plan just as the first one would have.
+      if (existing?.account?.confirmationResent && intent) await rememberPlanIntent(intent);
+      return existing ?? SERVICE_ERROR_STATE;
     }
     if (returnTo) await rememberDesktopConnectReturn(returnTo);
+    if (intent) await rememberPlanIntent(intent);
     // A new account is an application. Said at once, so nobody confirms their address and
     // then wonders why the desktop app will not sign in.
     const hold = accessHoldOf(normaliseAccessStatus(result.data?.user?.access_status));

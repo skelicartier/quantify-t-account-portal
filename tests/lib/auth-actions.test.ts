@@ -204,4 +204,26 @@ describe("desktop handoff through sign-in and sign-out", () => {
       `NEXT_REDIRECT:/login?notice=logout-incomplete&${HANDOFF_QUERY}`,
     );
   });
+
+  it("lands a sign-in with a chosen plan on the first-run page, rebuilt from the allow-lists", async () => {
+    mocks.createServerAzureClient.mockResolvedValue({
+      signInWithPassword: vi.fn().mockResolvedValue({
+        data: {
+          user: { id: "verified-user" },
+          session: { access_token: "t", refresh_token: "r", expires_in: 3600 },
+        },
+        error: null,
+      }),
+      getAccessToken: vi.fn(() => "t"),
+    });
+    const formData = loginForm();
+    formData.set(
+      "next",
+      "/account/welcome?plan=terminal-pro&interval=year&currency=USD&return=https://evil.example",
+    );
+
+    await expect(login(INITIAL_LOGIN_STATE, formData)).rejects.toThrow(
+      "NEXT_REDIRECT:/account/welcome?plan=terminal-pro&interval=year&currency=USD",
+    );
+  });
 });

@@ -129,3 +129,70 @@ describe("email confirmation for a desktop sign-up", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 });
+
+describe("email confirmation for a plan chosen on the website", () => {
+  const confirmUrl = "https://console.quantifyterminal.com/auth/confirm?token=confirm-token";
+  const INTENT = "plan=terminal-pro&interval=month&currency=INR&addons=api-access";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://console.quantifyterminal.com";
+    mocks.AzureAuthClient.mockImplementation(function (this: Record<string, unknown>) {
+      this.confirmEmail = vi.fn().mockResolvedValue(undefined);
+    });
+  });
+
+  it("carries the plan remembered at sign-up to the verified page and spends the cookie", async () => {
+    const response = await GET(
+      new Request(confirmUrl, {
+        headers: { cookie: `qt-plan-intent=${encodeURIComponent(INTENT)}` },
+      }),
+    );
+
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/auth/confirmed");
+    expect(location.search).toBe(`?${INTENT}`);
+    expect(response.headers.get("set-cookie")).toBe(
+      "qt-plan-intent=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+  });
+
+  it("takes the plan from the link itself when the Account API puts it there", async () => {
+    const response = await GET(
+      new Request(`${confirmUrl}&plan=terminal&interval=year&next=https://evil.example`),
+    );
+
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.origin).toBe("https://console.quantifyterminal.com");
+    expect(location.search).toBe("?plan=terminal&interval=year");
+  });
+
+  it("carries both a waiting desktop app and a plan, and spends both cookies", async () => {
+    const handoff = "/connect/desktop?handoff=c2VjcmV0LWhhbmRvZmYtaWQtZnJvbS10aGUtYXBw";
+    const response = await GET(
+      new Request(confirmUrl, {
+        headers: {
+          cookie: `qt-connect-return=${encodeURIComponent(handoff)}; qt-plan-intent=${encodeURIComponent(INTENT)}`,
+        },
+      }),
+    );
+
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.searchParams.get("next")).toBe(handoff);
+    expect(location.searchParams.get("plan")).toBe("terminal-pro");
+    const cookies = response.headers.getSetCookie();
+    expect(cookies).toHaveLength(2);
+    expect(cookies.join("\n")).toContain("qt-connect-return=;");
+    expect(cookies.join("\n")).toContain("qt-plan-intent=;");
+  });
+
+  it("ignores a forged plan cookie", async () => {
+    const response = await GET(
+      new Request(confirmUrl, {
+        headers: { cookie: `qt-plan-intent=${encodeURIComponent("plan=%3Cx%3E&next=//evil")}` },
+      }),
+    );
+
+    expect(response.headers.get("location")).toBe(confirmedLocation);
+  });
+});
