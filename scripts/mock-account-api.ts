@@ -72,6 +72,7 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "plans:write",
     "data-rights:read",
     "data-rights:write",
+    "overview:read",
   ],
   admin: [
     "account:read-self",
@@ -95,6 +96,8 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "coupons:read",
     // Reads the data policy; only the Owner changes it.
     "data-rights:read",
+    // The company's revenue and spend on the Overview.
+    "overview:read",
   ],
   // An agent, not a manager: their own queue plus the unassigned pile, and no reading of
   // somebody else's. The narrow case is the one worth having a persona for.
@@ -785,6 +788,7 @@ function mockOverview() {
       inactive: PEOPLE.length - active.length,
     },
     subscriptions: { by_plan: byPlan, by_addon: byAddon },
+    subscriptions_recorded: true,
     revenue: {
       mrr,
       mrr_display: { INR: display("INR", mrr.INR!), USD: display("USD", mrr.USD!) },
@@ -808,6 +812,7 @@ function mockOverview() {
     },
     market_data: {
       state: connected ? "connected" : "not_connected",
+      ...(connected ? { key_set: true, checked_at: sources.key.checked_at } : {}),
       credits: {
         this_minute: sources.credits.this_minute,
         budget_per_minute: sources.credits.budget_per_minute,
@@ -3784,7 +3789,7 @@ const server = createServer(async (request, response) => {
     return ok(response, ROLE_REPORT());
   }
   if (route === "admin/overview" && method === "GET") {
-    if (!requires("account:read-any")) return;
+    if (!requires("overview:read")) return;
     return ok(response, mockOverview());
   }
   if (route === "admin/users") {
@@ -3805,7 +3810,15 @@ const server = createServer(async (request, response) => {
     const order = url.searchParams.get("order") ?? "";
     if (
       roleFilter &&
-      !["owner", "admin", "support", "billing_manager", "auditor", "user"].includes(roleFilter)
+      ![
+        "owner",
+        "admin",
+        "support_manager",
+        "billing_manager",
+        "auditor",
+        "support",
+        "user",
+      ].includes(roleFilter)
     ) {
       return fail(
         response,

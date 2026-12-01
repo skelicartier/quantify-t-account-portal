@@ -2311,6 +2311,7 @@ export type AccountApiAdminUserFilters = {
 export const ADMIN_USER_ROLE_FILTERS = [
   "owner",
   "admin",
+  "support_manager",
   "support",
   "billing_manager",
   "auditor",
@@ -5634,9 +5635,11 @@ export const accountApiAdminOverviewSchema = z.object({
     live: z.number().int().nonnegative(),
     ending_within_7_days: z.number().int().nonnegative(),
   }),
+  /** False on a database without the billing tables: every subscription count is then 0. */
+  subscriptions_recorded: z.boolean().optional(),
   payment_problems: z.object({
-    past_due: z.number().int().nonnegative(),
-    halted_last_30_days: z.number().int().nonnegative(),
+    past_due: z.number().int().nonnegative().nullable(),
+    halted_last_30_days: z.number().int().nonnegative().nullable(),
   }),
   approvals: z.object({
     pending: z.number().int().nonnegative(),
@@ -5650,20 +5653,29 @@ export const accountApiAdminOverviewSchema = z.object({
     monthly_budget_usd: z.number().nonnegative().nullable(),
     month_percent: z.number().nonnegative().nullable(),
   }),
+  /** `connected`, `not_connected` (never reported) or `unknown` (the bucket was unreadable). */
   market_data: z.object({
     state: z.string().max(20),
-    credits: z.object({
-      this_minute: z.number().int().nonnegative(),
-      budget_per_minute: z.number().int().nonnegative(),
-      today: z.number().int().nonnegative(),
-      daily_limit: z.number().int().positive().nullable(),
-    }),
-    streaming: z.object({
-      state: z.string().max(20),
-      symbols: z.number().int().nonnegative(),
-      budget: z.number().int().nonnegative(),
-      peak_today: z.number().int().nonnegative(),
-    }),
+    key_set: z.boolean().nullable().optional(),
+    checked_at: z.string().max(64).nullable().optional(),
+    credits: z
+      .object({
+        this_minute: z.number().int().nonnegative(),
+        budget_per_minute: z.number().int().nonnegative(),
+        this_minute_percent: z.number().nonnegative().optional(),
+        today: z.number().int().nonnegative(),
+        daily_limit: z.number().int().positive().nullable(),
+      })
+      .nullable(),
+    streaming: z
+      .object({
+        state: z.string().max(20),
+        symbols: z.number().int().nonnegative(),
+        budget: z.number().int().nonnegative(),
+        peak_today: z.number().int().nonnegative(),
+        percent: z.number().nonnegative().optional(),
+      })
+      .nullable(),
   }),
 });
 

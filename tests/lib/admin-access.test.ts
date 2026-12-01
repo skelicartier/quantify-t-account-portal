@@ -487,13 +487,13 @@ describe("admin access gates", () => {
     const { access, fetchAccountApiAdminMetrics } = await loadAccessHarness();
     fetchAccountApiAdminMetrics.mockRejectedValueOnce(new Error("upstream timeout"));
 
-    // This harness is an Account API without admin/overview, so the key numbers are said
-    // not to have been read as well.
+    // This harness's caller holds no overview:read, so the key numbers are not asked for.
     await expect(access.getAdminDashboardAccess()).resolves.toMatchObject({
       status: "authorized",
       metrics: null,
       roleReport: { correlation_id: "qt-role-report" },
-      degraded: ["metrics", "overview"],
+      overviewAllowed: false,
+      degraded: ["metrics"],
     });
   });
 
@@ -561,11 +561,11 @@ describe("admin access gates", () => {
       users: [],
       pagination: { ...users.pagination, has_more: false, next_offset: null, total: 0 },
     });
-    // Without admin/overview (this harness), the count comes from the queue's own read.
+    // Without the overview (this caller holds no overview:read), the count is the queue's own.
     await expect(empty.access.getAdminDashboardAccess()).resolves.toMatchObject({
       status: "authorized",
       pendingApplications: 0,
-      degraded: ["overview"],
+      degraded: [],
     });
 
     const failing = await loadAccessHarness();
@@ -573,7 +573,7 @@ describe("admin access gates", () => {
     await expect(failing.access.getAdminDashboardAccess()).resolves.toMatchObject({
       status: "authorized",
       pendingApplications: null,
-      degraded: ["overview"],
+      degraded: [],
     });
   });
 

@@ -141,9 +141,11 @@ describe("AccountDownload", () => {
   it("puts the visitor's system first and marks it", () => {
     show({ detected: "mac" });
 
+    // Each installer is a row (an article named by its heading), the visitor's own first.
     const titles = screen
       .getAllByRole("article")
-      .map((article) => article.querySelector(".card__title")?.textContent);
+      .filter((article) => article.classList.contains("download-row"))
+      .map((article) => article.querySelector("h3")?.textContent);
     expect(titles.slice(0, 3)).toEqual(["macOS (Apple silicon)Your system", "Windows", "Linux"]);
   });
 

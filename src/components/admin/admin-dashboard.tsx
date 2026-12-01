@@ -310,7 +310,9 @@ function KeyNumbers({
   const access = overview?.accounts.by_access ?? {};
   const ai = overview?.ai;
   const market = overview?.market_data;
-  const connected = market?.state === "connected";
+  const credits = market?.credits ?? null;
+  const streaming = market?.streaming ?? null;
+  const connected = market?.state === "connected" && credits !== null && streaming !== null;
   return (
     <StatGrid columns={3} label="Key numbers">
       <Stat
@@ -390,12 +392,18 @@ function KeyNumbers({
       />
       <Stat
         label="Payment problems"
-        value={overview ? formatNumber(overview.payment_problems.past_due) : NOT_READ}
-        text={!overview}
-        tone={overview && overview.payment_problems.past_due > 0 ? "danger" : "default"}
+        value={
+          !overview
+            ? NOT_READ
+            : overview.payment_problems.past_due === null
+              ? "Not recorded"
+              : formatNumber(overview.payment_problems.past_due)
+        }
+        text={!overview || overview.payment_problems.past_due === null}
+        tone={(overview?.payment_problems.past_due ?? 0) > 0 ? "danger" : "default"}
         hint={
-          overview
-            ? `Past due now · ${formatNumber(overview.payment_problems.halted_last_30_days)} halted in 30 days`
+          overview && overview.payment_problems.past_due !== null
+            ? `Past due now · ${formatNumber(overview.payment_problems.halted_last_30_days ?? 0)} halted in 30 days`
             : undefined
         }
       />
@@ -438,27 +446,31 @@ function KeyNumbers({
       <Stat
         label="Market data credits today"
         value={
-          !market ? NOT_READ : connected ? formatNumber(market.credits.today) : "Not connected"
+          !market || market.state === "unknown"
+            ? NOT_READ
+            : connected
+              ? formatNumber(credits.today)
+              : "Not connected"
         }
         text={!market || !connected}
         hint={
-          market && connected ? (
+          connected ? (
             <>
-              {`${formatNumber(market.credits.this_minute)} of ${formatNumber(market.credits.budget_per_minute)} this minute · ${formatNumber(market.streaming.symbols)} of ${formatNumber(market.streaming.budget)} symbols streaming`}
+              {`${formatNumber(credits.this_minute)} of ${formatNumber(credits.budget_per_minute)} this minute · ${formatNumber(streaming.symbols)} of ${formatNumber(streaming.budget)} symbols streaming`}
               <Meter
                 label="Streaming symbols against the budget"
-                value={market.streaming.symbols}
-                limit={market.streaming.budget}
+                value={streaming.symbols}
+                limit={streaming.budget}
                 tone={
-                  market.streaming.state === "full"
+                  streaming.state === "full"
                     ? "danger"
-                    : market.streaming.state === "nearly_full"
+                    : streaming.state === "nearly_full"
                       ? "attention"
                       : "default"
                 }
               />
             </>
-          ) : market ? (
+          ) : market && market.state !== "unknown" ? (
             <Link href="/admin/data-sources">The market-data service is not deployed</Link>
           ) : undefined
         }
@@ -584,13 +596,20 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
             </Callout>
           )}
 
-          <Section
-            id="admin-key-numbers"
-            title="Key numbers"
-            description="Revenue, customers, the queues, AI spend and market data, counted by the service over every account."
-          >
-            <KeyNumbers overview={overview} metrics={metrics} pending={pending} support={support} />
-          </Section>
+          {authorized?.overviewAllowed !== false && (
+            <Section
+              id="admin-key-numbers"
+              title="Key numbers"
+              description="Revenue, customers, the queues, AI spend and market data, counted by the service over every account."
+            >
+              <KeyNumbers
+                overview={overview}
+                metrics={metrics}
+                pending={pending}
+                support={support}
+              />
+            </Section>
+          )}
 
           {worklists && (
             <Worklists

@@ -165,7 +165,9 @@ describe("the directory's own filters", () => {
       direction: "desc",
     });
     expect(parseUserView({ role: "root", plan: "gold", sort: "password" })).toEqual({});
-    // Not values the service takes: Free is "none" now, and support managers are Support.
-    expect(parseUserView({ role: "support_manager", plan: "free" })).toEqual({});
+    // Not a value the service takes: Free is "none" now.
+    expect(parseUserView({ role: "support_manager", plan: "free" })).toEqual({
+      role: "support_manager",
+    });
   });
 });

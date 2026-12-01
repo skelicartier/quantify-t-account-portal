@@ -94,6 +94,7 @@ export type UserSortKey = (typeof USER_SORTS)[number];
 export const USER_VIEW_ROLES = [
   "owner",
   "admin",
+  "support_manager",
   "support",
   "billing_manager",
   "auditor",

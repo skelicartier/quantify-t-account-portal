@@ -7,8 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Card, Section } from "@/components/ui/card";
-import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
+import { Section } from "@/components/ui/card";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { DownloadLinkState } from "@/app/account/download/actions";
 import type { DownloadsView } from "@/lib/dal/downloads";
@@ -64,11 +63,13 @@ function CopyChecksum({ value }: { value: string }) {
 function DownloadButton({
   download,
   locked,
+  primary,
   requestLink,
   navigate,
 }: {
   download: DesktopDownload;
   locked: boolean;
+  primary: boolean;
   requestLink: LinkAction;
   navigate: (url: string) => void;
 }) {
@@ -77,9 +78,9 @@ function DownloadButton({
     if (state.status === "ready") navigate(state.url);
   }, [state, navigate]);
   return (
-    <form action={formAction} className="form">
+    <form action={formAction} className="download-form">
       <input type="hidden" name="platform" value={download.platform} />
-      <Button type="submit" variant="primary" disabled={locked}>
+      <Button type="submit" variant={primary ? "primary" : "default"} disabled={locked}>
         <Download size={16} aria-hidden="true" />
         Download
       </Button>
@@ -110,54 +111,69 @@ function Tile({
 }) {
   const { download, family } = tile;
   const titleId = `download-${tile.key}`;
-  const title = (
-    <>
-      {download?.label ?? FAMILY_LABEL[family]}
-      {tile.detected && <Badge>Your system</Badge>}
-    </>
-  );
-  if (!download) {
-    return (
-      <Card
-        titleId={titleId}
-        title={title}
-        description={`No ${FAMILY_LABEL[family]} installer has been published yet.`}
-      />
-    );
-  }
+  const name = download?.label ?? FAMILY_LABEL[family];
+  // One row per installer: what it is and what it runs on, the release, the checksum, and the
+  // button. The visitor's own system comes first and carries the solid button.
   return (
-    <Card
-      titleId={titleId}
-      title={title}
-      important={tile.detected}
-      description={download.min_os ? `Runs on ${download.min_os}.` : undefined}
-      actions={
-        <DownloadButton
-          download={download}
-          locked={locked}
-          requestLink={requestLink}
-          navigate={navigate}
-        />
-      }
+    <article
+      className={["download-row", tile.detected ? "download-row--yours" : ""]
+        .filter(Boolean)
+        .join(" ")}
+      aria-labelledby={titleId}
     >
-      <KeyValue>
-        <KeyValueRow label="Version">{download.version}</KeyValueRow>
-        {download.released_at && (
-          <KeyValueRow label="Released">
-            <Timestamp value={download.released_at} mode="absolute" />
-          </KeyValueRow>
+      <div className="download-row__name">
+        <h3 id={titleId}>
+          {name}
+          {tile.detected && <Badge>Your system</Badge>}
+        </h3>
+        {download ? (
+          download.min_os && <p>{`Runs on ${download.min_os}.`}</p>
+        ) : (
+          <p>{`No ${FAMILY_LABEL[family]} installer has been published yet.`}</p>
         )}
-        <KeyValueRow label="Size">{formatInstallerSize(download.byte_count)}</KeyValueRow>
-        <KeyValueRow label="File" mono>
-          {download.file_name}
-        </KeyValueRow>
-        <KeyValueRow label="Code-signed">{download.code_signed ? "Yes" : "Not yet"}</KeyValueRow>
-        <KeyValueRow label="SHA-256" mono>
-          {download.sha256} {download.sha256 && <CopyChecksum value={download.sha256} />}
-        </KeyValueRow>
-      </KeyValue>
-      <p className="quiet">{download.install_note}</p>
-    </Card>
+      </div>
+      {download && (
+        <>
+          <dl className="download-row__facts">
+            <div>
+              <dt>Version</dt>
+              <dd>{download.version}</dd>
+            </div>
+            {download.released_at && (
+              <div>
+                <dt>Released</dt>
+                <dd>
+                  <Timestamp value={download.released_at} mode="date" />
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Size</dt>
+              <dd>{formatInstallerSize(download.byte_count)}</dd>
+            </div>
+            <div>
+              <dt>Code-signed</dt>
+              <dd>{download.code_signed ? "Yes" : "Not yet"}</dd>
+            </div>
+          </dl>
+          <div className="download-row__sha">
+            <span className="download-row__label">SHA-256</span>
+            <code className="mono">{download.sha256}</code>
+            {download.sha256 && <CopyChecksum value={download.sha256} />}
+          </div>
+          <div className="download-row__action">
+            <DownloadButton
+              download={download}
+              locked={locked}
+              primary={tile.detected}
+              requestLink={requestLink}
+              navigate={navigate}
+            />
+            <p className="download-row__file mono">{download.file_name}</p>
+          </div>
+        </>
+      )}
+    </article>
   );
 }
 
@@ -165,24 +181,26 @@ function Steps({ tiles }: { tiles: DownloadTile[] }) {
   const shown = tiles.filter((tile) => tile.download);
   if (shown.length === 0) return null;
   return (
-    <Section id="download-install" title="Installing">
-      <div className="card-grid">
+    <Section
+      id="download-install"
+      title="Installing"
+      description="Three steps on each system. The app signs in with this account."
+    >
+      <div className="install-grid">
         {shown.map((tile) => {
           const download = tile.download as DesktopDownload;
           const unsigned = tile.family !== "linux" && download.code_signed !== true;
           return (
-            <Card
+            <article
               key={tile.key}
-              title={`Install on ${download.label}`}
-              titleId={`install-${tile.key}`}
+              className="install-card"
+              aria-labelledby={`install-${tile.key}`}
             >
-              <ol className="list-rows">
-                {installSteps(tile.family, download).map((step, index) => (
-                  <li key={step} className="list-row">
-                    <span className="list-row__main">
-                      <span className="list-row__title">Step {index + 1}</span>
-                      <span className="list-row__desc">{step}</span>
-                    </span>
+              <h3 id={`install-${tile.key}`}>{`Install on ${download.label}`}</h3>
+              <ol className="steps">
+                {installSteps(tile.family, download).map((step) => (
+                  <li key={step}>
+                    <span>{step}</span>
                   </li>
                 ))}
               </ol>
@@ -195,7 +213,7 @@ function Steps({ tiles }: { tiles: DownloadTile[] }) {
                   <code>{checksumCommand(tile.family, download.file_name)}</code> prints.
                 </p>
               )}
-            </Card>
+            </article>
           );
         })}
       </div>
@@ -267,8 +285,12 @@ export function AccountDownload({ view, detected, requestLink, navigate = goTo }
             </p>
           </Callout>
         )}
-        <Section id="download-platforms" title="Desktop app">
-          <div className="card-grid">
+        <Section
+          id="download-platforms"
+          title="Desktop app"
+          description="Your system first. Each installer is checked against its SHA-256 before a link is made, and the link lasts ten minutes."
+        >
+          <div className="download-list">
             {tiles.map((tile) => (
               <Tile
                 key={tile.key}

@@ -127,6 +127,8 @@ export type AdminDashboardAccess =
        * read, or the Account API predates it; the page then says the numbers were not read.
        */
       overview?: AccountApiAdminOverview | null | undefined;
+      /** Whether this caller may see the key numbers at all (`overview:read`). */
+      overviewAllowed?: boolean | undefined;
       /** Applications awaiting review; `null` when the count could not be read. */
       pendingApplications: number | null;
       degraded: AdminDashboardDegradation[];
@@ -692,6 +694,13 @@ export function canWriteCoupons(me: AccountApiMe): boolean {
   return me.capabilities.includes(COUPONS_WRITE_CAPABILITY);
 }
 
+/** The company's revenue, AI spend and market data on the Overview: Owner and Admin. */
+export const OVERVIEW_READ_CAPABILITY = "overview:read";
+
+export function canReadOverview(me: AccountApiMe): boolean {
+  return me.capabilities.includes(OVERVIEW_READ_CAPABILITY);
+}
+
 export function canReadDataRights(me: AccountApiMe): boolean {
   return me.capabilities.includes(DATA_RIGHTS_READ_CAPABILITY);
 }
@@ -867,10 +876,15 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
   ]);
   // The key numbers in one read the service aggregates in SQL; the worklists are small,
   // filtered pages beside it, never a scan of every account.
-  const overviewRead = fetchAccountApiAdminOverview(accessToken).then(
-    (value) => ({ ok: true as const, value }),
-    (error: unknown) => ({ ok: false as const, error }),
-  );
+  // The company's revenue and spend are the Owner's and Admins' (`overview:read`); for anyone
+  // else the page shows the queues without them, and nothing is asked.
+  const mayReadOverview = canReadOverview(me);
+  const overviewRead = mayReadOverview
+    ? fetchAccountApiAdminOverview(accessToken).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+    : Promise.resolve({ ok: false as const, error: null });
   const queue = readPendingQueue(accessToken, DASHBOARD_WORKLIST_ROWS);
   const firstAccounts = (filters: AccountApiSubscriptionFilters) =>
     fetchAccountApiAdminSubscriptions(accessToken, { filters, limit: DASHBOARD_WORKLIST_ROWS })
@@ -899,7 +913,7 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
   const degraded: AdminDashboardDegradation[] = [];
   if (metricsResult.status === "rejected") degraded.push("metrics");
   if (roleReportResult.status === "rejected") degraded.push("role-report");
-  if (!overview) degraded.push("overview");
+  if (mayReadOverview && !overview) degraded.push("overview");
 
   return {
     status: "authorized",
@@ -908,6 +922,7 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
     metrics: metricsResult.status === "fulfilled" ? metricsResult.value : null,
     roleReport: roleReportResult.status === "fulfilled" ? roleReportResult.value : null,
     overview,
+    overviewAllowed: mayReadOverview,
     // The service's own count over every account when it has it; the queue's otherwise.
     pendingApplications: overview ? overview.approvals.pending : pending.count,
     degraded,

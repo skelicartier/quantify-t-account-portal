@@ -23,7 +23,7 @@ const me: AccountApiMe = {
     mismatch: "in-sync",
     break_glass: false,
   },
-  capabilities: ["account:read-self", "account:read-any", "support:read"],
+  capabilities: ["account:read-self", "account:read-any", "support:read", "overview:read"],
   environment: "staging",
 };
 
@@ -204,6 +204,39 @@ describe("the admin Overview's worklists", () => {
       limit: 6,
     });
     expect(fetchAccountApiAdminSubscriptions).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks nothing and shows no key numbers to staff without overview:read", async () => {
+    const harness = await load();
+    vi.resetModules();
+    vi.doMock("@/lib/admin/account-api", async () => {
+      const actual =
+        await vi.importActual<typeof import("@/lib/admin/account-api")>("@/lib/admin/account-api");
+      return {
+        ...actual,
+        fetchAccountApiMe: vi.fn(async () => ({
+          ...me,
+          role: { ...me.role, effective: "support" as const, database: "support" as const },
+          capabilities: ["account:read-self", "account:read-any", "support:read"],
+        })),
+        fetchAccountApiAdminMetrics: vi.fn(async () => ({ ok: true })),
+        fetchAccountApiRoleReport: vi.fn(async () => null),
+        fetchAccountApiAdminUsers: harness.fetchAccountApiAdminUsers,
+        fetchAccountApiAdminSubscriptions: harness.fetchAccountApiAdminSubscriptions,
+        fetchAccountApiAdminSupport: vi.fn(async () => {
+          throw new Error("not needed");
+        }),
+        fetchAccountApiAdminOverview: harness.fetchAccountApiAdminOverview,
+      };
+    });
+    const access = await import("@/lib/admin/access");
+    await expect(access.getAdminDashboardAccess()).resolves.toMatchObject({
+      status: "authorized",
+      overview: null,
+      overviewAllowed: false,
+      degraded: [],
+    });
+    expect(harness.fetchAccountApiAdminOverview).not.toHaveBeenCalled();
   });
 
   it("says the key numbers were not read on an Account API without admin/overview", async () => {

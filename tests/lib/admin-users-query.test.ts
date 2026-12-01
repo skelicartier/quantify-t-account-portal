@@ -80,7 +80,9 @@ describe("the directory's query", () => {
       sort: "last_active",
       direction: "desc",
     });
-    expect(parseUserView({ role: "support_manager", plan: "free" })).toEqual({});
+    expect(parseUserView({ role: "support_manager", plan: "free" })).toEqual({
+      role: "support_manager",
+    });
   });
 });
 
