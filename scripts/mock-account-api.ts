@@ -20,9 +20,11 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { OFFERS, billingState } from "../tests/fixtures/billing";
 import { ADDON_OFFERS, adminCatalogue, publicPricing } from "../tests/fixtures/catalogue";
+import { DataSourcesStore, parseSignupIntent, type DataSourcesMode } from "./mock-release2";
 
 /**
  * Payments as production has them until the founder's Razorpay account is approved: off, so
@@ -68,6 +70,8 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "coupons:read",
     "coupons:write",
     "plans:write",
+    "data-rights:read",
+    "data-rights:write",
   ],
   admin: [
     "account:read-self",
@@ -89,6 +93,8 @@ const CAPABILITIES: Record<Persona, string[]> = {
     "staff:write",
     // Reads discount codes and who used them; only an Owner creates or changes one.
     "coupons:read",
+    // Reads the data policy; only the Owner changes it.
+    "data-rights:read",
   ],
   // An agent, not a manager: their own queue plus the unassigned pile, and no reading of
   // somebody else's. The narrow case is the one worth having a persona for.
@@ -591,6 +597,60 @@ if (process.env.MOCK_TRIAL === "on") {
   );
 }
 
+const TRIAL_ON = process.env.MOCK_TRIAL === "on";
+/** `signup_approval` (backend release 2): `manual`, the default, or `automatic`. */
+const SIGNUP_APPROVAL = process.env.MOCK_SIGNUP_APPROVAL === "automatic" ? "automatic" : "manual";
+const SITE_URL = process.env.MOCK_SITE_URL ?? "http://localhost:3000";
+/** Accounts made by a sign-up whose address is not yet confirmed. */
+const unconfirmed = new Set<string>();
+/** Confirmation token to account id. */
+const confirmations = new Map<string, string>();
+const outbox: Array<{ email: string; link: string; sent_at: string }> = [];
+
+/**
+ * What a payment changed, per account: the plan's subscription and each add-on's. An account
+ * not here reads the shared fixture, as before.
+ */
+type MockBilling = ReturnType<typeof billingState>;
+const billingByUser = new Map<string, MockBilling>();
+/** Checkouts started and not yet confirmed: Razorpay's subscription id to what it pays for. */
+const pendingCheckouts = new Map<
+  string,
+  {
+    userId: string;
+    plan: string;
+    addon: string | null;
+    interval: string;
+    currency: string;
+    amount: number;
+  }
+>();
+
+function billingFor(userId: string): MockBilling {
+  return billingByUser.get(userId) ?? billingState({ enabled: PAYMENTS_ON });
+}
+
+/** What the account has, in one word: the Owner's all access, a paid plan, its trial, or none. */
+function accessOf(userId: string, persona: Persona, tier: string): string {
+  if (persona === "owner") return "owner";
+  if (liveTrialEnd(userId)) return "trial";
+  return canonicalPlan(tier) === "free" ? "none" : "paid";
+}
+
+const dataSources = new DataSourcesStore(
+  (["on", "off", "nearly-full"].includes(String(process.env.MOCK_MARKET_DATA))
+    ? process.env.MOCK_MARKET_DATA
+    : "on") as DataSourcesMode,
+);
+
+/** The data policy as the backend's own routes produced it (tests/fixtures). */
+const DATA_RIGHTS_RAW = JSON.parse(
+  readFileSync(new URL("../tests/fixtures/data-rights-response.json", import.meta.url), "utf8"),
+) as {
+  owner_document: Record<string, unknown> & { sources: Array<Record<string, unknown>> };
+  update?: Record<string, unknown>;
+};
+
 const TRIAL_PLAN: PlanKey = "desk";
 /** The trial's own Deep Research cap, applied before overrides so it can still be raised. */
 const TRIAL_DEEP_RESEARCH_CAP = 8;
@@ -746,10 +806,11 @@ function fail(
 
 // ---- desktop installers ------------------------------------------------------------
 
-function mockDownloadAccess(persona: Persona, tier: string): string {
+function mockDownloadAccess(persona: Persona, tier: string, onTrial = false): string {
   const forced = String(process.env.MOCK_DOWNLOAD_ACCESS ?? "").trim();
   if (["trial", "paid", "none", "owner"].includes(forced)) return forced;
   if (persona === "owner") return "owner";
+  if (onTrial) return "trial";
   return tier === "free" ? "none" : "paid";
 }
 
@@ -2370,8 +2431,16 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://127.0.0.1:${PORT}`);
   const route = url.pathname.replace(/^\/api\/v1\/?/u, "").replace(/\/+$/u, "");
   const method = request.method ?? "GET";
-  const body = method === "POST" ? await readBody(request) : "";
+  const body = method === "POST" || method === "PUT" ? await readBody(request) : "";
   const json = body ? (JSON.parse(body) as Record<string, unknown>) : {};
+
+  // The mock's own window onto the email it would have sent: the confirmation links, newest
+  // last. Not a service route; the journey test and a browser walk read the link here.
+  if (url.pathname === "/__mock/outbox") {
+    const to = url.searchParams.get("email")?.toLowerCase() ?? "";
+    send(response, 200, { ok: true, messages: outbox.filter((item) => !to || item.email === to) });
+    return;
+  }
 
   if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/v1/")) {
     const releaseRoute = url.pathname.replace(/^\/api\/?/u, "").replace(/\/+$/u, "");
@@ -2410,6 +2479,9 @@ const server = createServer(async (request, response) => {
         "invalid_credentials",
         "Unable to sign in with those credentials.",
       );
+    }
+    if (unconfirmed.has(p.id)) {
+      return fail(response, 403, "email_not_confirmed", "Confirm your email address first.");
     }
     // Proved: somebody who mistyped four times and then got it right is not one slip from a
     // lockout for the rest of the window.
@@ -2489,11 +2561,44 @@ const server = createServer(async (request, response) => {
         },
       );
     }
+    // `signup_intent.parse`: checked before anything is created or sent.
+    const intent = parseSignupIntent(json.plan_intent);
+    if (!intent.ok) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        intent.problems,
+      );
+    }
     // A new account is an application: pending until somebody decides, and its token says so.
     const token = `mock-user-${randomUUID()}`;
+    const newId = randomUUID();
+    PEOPLE.push({
+      id: newId,
+      email,
+      first: String(json.first_name ?? ""),
+      last: String(json.last_name ?? ""),
+      role: "user" as Persona,
+      tier: "free",
+      active: true,
+      access: "pending" as MockAccess,
+    });
+    roles[newId] = "user";
+    unconfirmed.add(newId);
+    // The confirmation email's link, as `auth_routes` builds it: the token, then the plan the
+    // sign-up chose (`signup_intent.link_query`). Read back from GET /__mock/outbox.
+    const confirmToken = randomBytes(24).toString("base64url");
+    confirmations.set(confirmToken, newId);
+    outbox.push({
+      email,
+      link: `${SITE_URL}/auth/confirm?token=${confirmToken}${intent.query ? `&${intent.query}` : ""}`,
+      sent_at: iso(0),
+    });
     return ok(response, {
       user: {
-        id: randomUUID(),
+        id: newId,
         email,
         first_name: String(json.first_name ?? ""),
         last_name: String(json.last_name ?? ""),
@@ -2505,6 +2610,22 @@ const server = createServer(async (request, response) => {
       },
       session: { access_token: token, refresh_token: `refresh-${token}`, expires_in: 3600 },
     });
+  }
+  if (route === "auth/confirm-email" && method === "POST") {
+    const userIdToConfirm = confirmations.get(String(json.token ?? ""));
+    if (!userIdToConfirm) {
+      return fail(response, 400, "invalid_token", "That confirmation link is invalid or expired.");
+    }
+    confirmations.delete(String(json.token ?? ""));
+    unconfirmed.delete(userIdToConfirm);
+    // `signup_approval = automatic` (backend release 2): the system approves the account when its
+    // address is confirmed, and the trial starts then. `manual` leaves it for staff.
+    if (SIGNUP_APPROVAL === "automatic") {
+      const confirmedPerson = person(userIdToConfirm);
+      confirmedPerson.access = "approved";
+      if (TRIAL_ON) trialEnds.set(userIdToConfirm, inDays(7));
+    }
+    return ok(response, { confirmed: true });
   }
   if (route === "auth/handoff/begin") {
     // The desktop app starts a browser sign-in: a challenge in, an id and a code out.
@@ -2726,6 +2847,303 @@ const server = createServer(async (request, response) => {
     });
   }
 
+  // ---- release 2: passkeys, billing the purchase journey needs, data rights, data sources ----
+  if (route === "me/passkeys" && method === "GET") {
+    // A service with passkeys switched off: nothing enrolled, nothing owed, so every page and
+    // write behaves as it does where the Owner has not turned passkeys on.
+    return ok(response, {
+      passkeys: [],
+      assurance: {
+        mode: "off",
+        staff: persona !== "user",
+        enrolled: false,
+        passkeys: 0,
+        required: false,
+        verified: false,
+        fresh: false,
+        verified_at: null,
+        verified_until: null,
+        fresh_until: null,
+        session_bound: false,
+      },
+      limits: { max_passkeys: 10, session_minutes: 720, fresh_minutes: 15 },
+    });
+  }
+  if (route === "me/billing/invoices" && method === "GET") {
+    return ok(response, { available: true, invoices: [] });
+  }
+  if (
+    (route === "me/billing/checkout" && method === "POST") ||
+    (route === "me/billing/addons/checkout" && method === "POST")
+  ) {
+    if (!PAYMENTS_ON) {
+      return fail(response, 409, "billing_disabled", "Purchases are not open yet.");
+    }
+    const addonKey = route === "me/billing/addons/checkout" ? String(json.addon ?? "") : null;
+    const interval = String(json.interval ?? "");
+    const currency = String(json.currency ?? "");
+    if (!["monthly", "yearly"].includes(interval) || !["INR", "USD"].includes(currency)) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          interval: "monthly or yearly",
+          currency: "INR or USD",
+        },
+      );
+    }
+    const pricing = publicPricing();
+    const plan = addonKey ? billingFor(me.id).plan : String(json.plan ?? "");
+    const listing = addonKey
+      ? pricing.addons.find((entry) => entry.key === addonKey)
+      : pricing.plans.find((entry) => entry.key === plan);
+    const price =
+      listing?.prices?.[currency as "INR" | "USD"]?.[interval === "monthly" ? "month" : "year"];
+    if (!listing || !price) {
+      return fail(response, 404, "not_found", "That is not on sale.", {
+        [addonKey ? "addon" : "plan"]: addonKey ?? plan,
+      });
+    }
+    if (addonKey && canonicalPlan(billingFor(me.id).plan) === "free") {
+      return fail(response, 409, "addon_needs_plan", "An add-on goes on top of a plan.");
+    }
+    const subscriptionId = `sub_Mock${randomBytes(8).toString("hex")}`;
+    pendingCheckouts.set(subscriptionId, {
+      userId: me.id,
+      plan: addonKey ? plan : plan,
+      addon: addonKey,
+      interval,
+      currency,
+      amount: price.total,
+    });
+    return ok(response, {
+      checkout: {
+        key_id: "rzp_test_MockKey0001",
+        subscription_id: subscriptionId,
+        name: "Quantify Terminal",
+        description: `${listing.name}, ${interval}`,
+        prefill: { email: me.email, name: `${me.first} ${me.last}`.trim() },
+        plan: addonKey ? plan : plan,
+        interval,
+        currency,
+        amount: price.total,
+        starts_at: null,
+        replaces_current: false,
+        mode: "test",
+        coupon: null,
+        addon: addonKey,
+        listed: {
+          currency,
+          price: price.amount,
+          gst: price.gst,
+          gst_percent: currency === "INR" ? 18 : 0,
+          total: price.total,
+        },
+      },
+    });
+  }
+  if (route === "me/billing/confirm" && method === "POST") {
+    const subscriptionId = String(json.razorpay_subscription_id ?? "");
+    const pending = pendingCheckouts.get(subscriptionId);
+    if (!pending || pending.userId !== me.id) {
+      return fail(response, 404, "not_found", "No such checkout.");
+    }
+    if (!String(json.razorpay_payment_id ?? "").startsWith("pay_")) {
+      return fail(response, 400, "signature_invalid", "The payment could not be verified.");
+    }
+    pendingCheckouts.delete(subscriptionId);
+    const current = billingFor(me.id);
+    const now = iso(0);
+    const periodEnd = inDays(pending.interval === "yearly" ? 365 : 30);
+    const row = {
+      id: randomUUID(),
+      razorpay_subscription_id: subscriptionId,
+      plan: pending.addon ? current.plan : pending.plan,
+      interval: pending.interval,
+      currency: pending.currency,
+      amount: pending.amount,
+      status: "active",
+      standing: "active",
+      starts_at: null,
+      current_start: now,
+      current_end: periodEnd,
+      paid_through: periodEnd,
+      next_charge_at: periodEnd,
+      cancel_at_period_end: false,
+      cancel_requested_at: null,
+      grace_ends_at: null,
+      ended_at: null,
+      created_at: now,
+      coupon_code: null,
+      addon: pending.addon,
+    };
+    let next: MockBilling;
+    if (pending.addon) {
+      const name =
+        publicPricing().addons.find((entry) => entry.key === pending.addon)?.name ?? pending.addon;
+      next = {
+        ...current,
+        addons: [
+          ...(current.addons ?? []).filter((entry) => entry.key !== pending.addon),
+          { key: pending.addon, name, standing: "active", gives: true, subscription: row },
+        ],
+      };
+    } else {
+      next = {
+        ...current,
+        plan: pending.plan,
+        standing: "active",
+        subscription: row,
+        payment_method: { method: "card", network: "Visa", last4: "1111" },
+      };
+      // A paid plan takes over from the trial, as the service's entitlements read it.
+      me.tier = pending.plan;
+      trialEnds.delete(me.id);
+    }
+    billingByUser.set(me.id, next);
+    return ok(response, { billing: next });
+  }
+  const adminUserBilling = route.match(/^admin\/users\/([0-9a-f-]{36})\/billing$/u);
+  if (adminUserBilling && method === "GET") {
+    const target = PEOPLE.find((candidate) => candidate.id === adminUserBilling[1]);
+    if (!target) return fail(response, 404, "not_found", "No such account.");
+    return ok(response, {
+      user_id: target.id,
+      billing: billingFor(target.id),
+      subscriptions: [],
+      events: [],
+      webhook_configured: false,
+      generated_at: iso(0),
+    });
+  }
+  const adminUserProfile = route.match(/^admin\/users\/([0-9a-f-]{36})\/profile$/u);
+  if (adminUserProfile && method === "GET") {
+    const target = PEOPLE.find((candidate) => candidate.id === adminUserProfile[1]);
+    if (!target) return fail(response, 404, "not_found", "No such account.");
+    return ok(response, {
+      user_id: target.id,
+      profile: {
+        first_name: target.first,
+        last_name: target.last,
+        display_name: `${target.first} ${target.last}`.trim(),
+        phone: "+1 415 555 0100",
+        country: "United States",
+        company: "",
+        email: target.email,
+        email_confirmed: !unconfirmed.has(target.id),
+        profile_version: 4,
+      },
+    });
+  }
+  if (route === "admin/data-rights" && method === "GET") {
+    if (!CAPABILITIES[persona].includes("data-rights:read")) {
+      return fail(response, 403, "forbidden", "Not permitted.");
+    }
+    return ok(response, {
+      ...DATA_RIGHTS_RAW.owner_document,
+      can_edit: CAPABILITIES[persona].includes("data-rights:write"),
+      generated_at: iso(0),
+    });
+  }
+  const dataRightWrite = route.match(/^admin\/data-rights\/([a-z0-9_]{1,40})$/u);
+  if (dataRightWrite && method === "PUT") {
+    if (!CAPABILITIES[persona].includes("data-rights:write")) {
+      return fail(response, 403, "forbidden", "Not permitted.");
+    }
+    const source = DATA_RIGHTS_RAW.owner_document.sources.find(
+      (entry) => entry.id === dataRightWrite[1],
+    );
+    if (!source) return fail(response, 404, "not_found", "No such source.");
+    if (DATA_RIGHTS_RAW.update) return ok(response, DATA_RIGHTS_RAW.update);
+    return fail(response, 503, "upstream_unavailable", "A dependency is unavailable.");
+  }
+  if (route === "admin/data-sources" && method === "GET") {
+    if (!CAPABILITIES[persona].includes("secrets:read")) {
+      return fail(response, 403, "forbidden", "Not permitted.");
+    }
+    return ok(
+      response,
+      dataSources.overview((id) => person(id).email),
+    );
+  }
+  const dataSourcesPack = route.match(/^admin\/data-sources\/packs\/([^/]+)$/u);
+  if (
+    (route === "admin/data-sources/settings" && method === "PUT") ||
+    (dataSourcesPack && method === "PUT")
+  ) {
+    if (!CAPABILITIES[persona].includes("plans:write")) {
+      return fail(response, 403, "forbidden", "Not permitted.");
+    }
+    if (!String(request.headers["idempotency-key"] ?? "")) {
+      return fail(response, 400, "malformed_request", "An idempotency key is required.", {
+        idempotency_key: "required",
+      });
+    }
+    const expected = json.expected_revision;
+    if (typeof expected !== "number" || !Number.isInteger(expected) || expected < 0) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          expected_revision: "expected a whole number, 0 before the first edit",
+        },
+      );
+    }
+    if (expected !== dataSources.revision) {
+      return fail(response, 409, "revision_conflict", "Somebody changed this first.", {
+        revision: dataSources.revision,
+      });
+    }
+    let details: Record<string, unknown>;
+    if (dataSourcesPack) {
+      const packId = dataSourcesPack[1]!;
+      if (json.pack === null) {
+        if (!dataSources.packs[packId]) return fail(response, 404, "not_found", "No such pack.");
+        delete dataSources.packs[packId];
+        details = { pack: packId, action: "removed" };
+      } else {
+        const checked = dataSources.checkPack(packId, json.pack);
+        if (!("ok" in checked)) {
+          return fail(
+            response,
+            400,
+            "malformed_request",
+            "The request body or parameters are malformed.",
+            {
+              [checked.field]: checked.message,
+            },
+          );
+        }
+        dataSources.packs[packId] = checked.pack;
+        details = { pack: packId, bought_upstream: checked.pack.bought_upstream };
+      }
+    } else {
+      const checked = dataSources.checkSettings(json.settings);
+      if (!("ok" in checked)) {
+        return fail(
+          response,
+          400,
+          "malformed_request",
+          "The request body or parameters are malformed.",
+          {
+            [checked.field]: checked.message,
+          },
+        );
+      }
+      dataSources.settings = { ...dataSources.settings, ...checked.sections };
+      details = { changed: Object.keys(checked.sections).join(",") };
+    }
+    dataSources.commit(me.id);
+    return ok(response, {
+      ...dataSources.overview((id) => person(id).email),
+      event: { id: randomUUID(), event_type: "data_sources.changed", ...details },
+    });
+  }
+
   // ---- self ---------------------------------------------------------------------
   if (route === "me") {
     return ok(response, {
@@ -2740,19 +3158,15 @@ const server = createServer(async (request, response) => {
     const document = entitlementDocument(me.id, me.tier);
     // What the account has, in one word (30 Nov 2026): the Owner's all access, a plan, its
     // trial, or nothing.
-    const access =
-      persona === "owner"
-        ? "owner"
-        : document.trial_ends_at
-          ? "trial"
-          : canonicalPlan(me.tier) === "free"
-            ? "none"
-            : "paid";
-    return ok(response, { ...document, access, addons: [], data_packs: {} });
+    const access = accessOf(me.id, persona, me.tier);
+    const addons = (billingFor(me.id).addons ?? [])
+      .filter((entry) => entry.gives)
+      .map((entry) => ({ key: entry.key, paid_through: entry.subscription.paid_through }));
+    return ok(response, { ...document, access, addons, data_packs: {} });
   }
   if (route === "me/billing" && method === "GET") {
     return ok(response, {
-      billing: billingState({ enabled: PAYMENTS_ON }),
+      billing: billingFor(me.id),
       offers: PAYMENTS_ON
         ? [
             ...OFFERS,
@@ -2776,7 +3190,7 @@ const server = createServer(async (request, response) => {
   // published (see mockDesktopPlatforms); MOCK_DOWNLOAD_ACCESS overrides who may download
   // (trial, paid, none, owner). By default the Owner may, a free account may not, a paid one may.
   if (route === "me/downloads" && method === "GET") {
-    const access = mockDownloadAccess(persona, me.tier);
+    const access = mockDownloadAccess(persona, me.tier, liveTrialEnd(me.id) !== null);
     return ok(response, {
       access,
       allowed: access !== "none",
@@ -2787,7 +3201,7 @@ const server = createServer(async (request, response) => {
   }
   const downloadLink = route.match(/^me\/downloads\/([a-z0-9_]+)$/u);
   if (downloadLink && method === "POST") {
-    const access = mockDownloadAccess(persona, me.tier);
+    const access = mockDownloadAccess(persona, me.tier, liveTrialEnd(me.id) !== null);
     if (access === "none") {
       return fail(response, 403, "download_locked", "Choose a plan to download the desktop app.", {
         access,
