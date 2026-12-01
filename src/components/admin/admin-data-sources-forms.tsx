@@ -351,12 +351,7 @@ export function OfferingTable({
   editable?: boolean;
 }) {
   return (
-    <div
-      className="table-frame"
-      tabIndex={0}
-      role="region"
-      aria-label="What each plan receives"
-    >
+    <div className="table-frame" tabIndex={0} role="region" aria-label="What each plan receives">
       <table className="data-table ds-offering" style={{ minWidth: 760 }}>
         <caption className="sr-only">What each plan receives, and the packs that add more</caption>
         <thead>
