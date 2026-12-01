@@ -483,7 +483,7 @@ export function BillingPlans({
         </Callout>
       )}
 
-      <p className="page-note">
+      <p className="panel-note">
         {changing && renewal ? (
           <>
             A change of plan starts when the current paid period ends, on{" "}

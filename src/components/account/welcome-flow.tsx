@@ -756,7 +756,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                   Back
                 </Button>
               </div>
-              <p className="page-note">
+              <p className="panel-note">
                 For a team of five or more, {pricing.enterprise.name} is priced with you:{" "}
                 <a href={`mailto:${pricing.enterprise.contact_email}`}>
                   {pricing.enterprise.contact_email}

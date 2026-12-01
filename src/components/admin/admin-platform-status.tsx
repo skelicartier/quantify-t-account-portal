@@ -219,35 +219,39 @@ export function AdminCredentials({ access, now }: StatusProps<AdminCredentialSta
         <AdminGate access={access} section="Platform credentials">
           {status && (
             <>
-              {/* Scoped deliberately. These seven really are set where the service is
-                  deployed; the provider keys the product spends are not, and used to be
-                  covered by the same sentence. */}
-              <Callout title="Status only">
-                These are the account service&rsquo;s own settings. They are changed where the
-                service is deployed, never from this console, and their values never leave it. The
-                provider keys the product spends are managed here instead.{" "}
-                <ButtonLink href="/admin/secrets" variant="ghost">
-                  Open provider keys
-                </ButtonLink>
-              </Callout>
-              <DataTable
-                columns={CREDENTIAL_COLUMNS}
-                caption="Platform credential status"
-                minWidth={560}
+              {/* Scoped deliberately: these settings are set where the service is deployed;
+                  the provider keys the product spends are managed on Provider keys. */}
+              <Section
+                id="admin-credentials-table"
+                eyebrow="Service"
+                title="Service settings"
+                description="Whether each one is present, and nothing more."
+                note="Set where the service is deployed, never here, and their values never leave it."
+                actions={
+                  <ButtonLink href="/admin/secrets" variant="default" size="small">
+                    Open provider keys
+                  </ButtonLink>
+                }
               >
-                {status.credentials.map((credential) => (
-                  <tr key={credential.name}>
-                    <td>
-                      <span className="data-table__primary">{formatLabel(credential.name)}</span>
-                    </td>
-                    <td>
-                      <YesNoPill value={credential.configured} yes="Configured" no="Missing" />
-                    </td>
-                    <td>{credential.secret ? "Secret" : "Setting"}</td>
-                    <td>Rotated at source</td>
-                  </tr>
-                ))}
-              </DataTable>
+                <DataTable
+                  columns={CREDENTIAL_COLUMNS}
+                  caption="Platform credential status"
+                  minWidth={560}
+                >
+                  {status.credentials.map((credential) => (
+                    <tr key={credential.name}>
+                      <td>
+                        <span className="data-table__primary">{formatLabel(credential.name)}</span>
+                      </td>
+                      <td>
+                        <YesNoPill value={credential.configured} yes="Configured" no="Missing" />
+                      </td>
+                      <td>{credential.secret ? "Secret" : "Setting"}</td>
+                      <td>Rotated at source</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </Section>
             </>
           )}
         </AdminGate>

@@ -407,12 +407,12 @@ export function AccountSubscription({
             about money, pointing somewhere that changes nothing. What it has to say is one
             line, and one line is what it gets. */}
         {selfServe ? (
-          <p className="page-note">
+          <p className="panel-note">
             Paid plans are billed through Razorpay and change the moment a payment is confirmed.
             Allowances beyond a plan are set by the Quantify Terminal team.
           </p>
         ) : (
-          <p className="page-note">
+          <p className="panel-note">
             Plans and allowances are set by the Quantify Terminal team. Ask your account manager and
             the change applies to every device the moment it is made.
           </p>

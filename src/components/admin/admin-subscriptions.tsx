@@ -232,6 +232,7 @@ export function AdminSubscriptions({ access, now }: AdminSubscriptionsProps) {
               <section className="section" aria-labelledby="admin-subscriptions-table-heading">
                 <div className="section__header">
                   <div>
+                    <span className="panel-tag" data-tag="Directory" aria-hidden="true" />
                     <h2 id="admin-subscriptions-table-heading">Accounts</h2>
                     {list && (
                       <p className="section__desc">

@@ -309,12 +309,9 @@ export function AdminSecrets({ access, now }: AdminSecretsProps) {
                     title="There is no credential document in the store this service reads"
                     role="status"
                   >
-                    Not an empty one — none at all. On a new deployment that is expected, and
-                    setting a credential below creates it. If credentials were set from the desktop
-                    admin panel and are working in the product, this service is reading a different
-                    storage account than the one they were written to: check the account
-                    service&rsquo;s storage connection setting before replacing anything, because a
-                    credential set here would go to the same place this read came from.
+                    None at all: expected on a new deployment, and setting one below creates it. If
+                    keys set from the desktop work in the product, this service reads a different
+                    storage account; check its storage connection before replacing anything.
                   </Callout>
                 )}
 

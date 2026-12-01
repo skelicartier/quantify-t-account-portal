@@ -85,6 +85,7 @@ function UsersAnalytics({ metrics }: { metrics: AccountApiAdminMetrics }) {
         <section className="section" aria-labelledby="admin-users-analytics-heading">
           <div className="section__header">
             <div>
+              <span className="panel-tag" data-tag="Trend" aria-hidden="true" />
               <h2 id="admin-users-analytics-heading">Last {series.days} days</h2>
               <p className="section__desc">
                 Daily counts in UTC; the whole window is aggregated in the database.
@@ -211,6 +212,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
             <section className="section" aria-labelledby="admin-users-table-heading">
               <div className="section__header">
                 <div>
+                  <span className="panel-tag" data-tag="Directory" aria-hidden="true" />
                   <h2 id="admin-users-table-heading">Accounts</h2>
                   {typeof total === "number" && (
                     <p className="section__desc">
