@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BillingCancel } from "@/components/account/billing-cancel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { Callout } from "@/components/ui/callout";
 import { LocalTime } from "@/components/ui/local-time";
 import { Spinner } from "@/components/ui/spinner";
@@ -125,15 +127,22 @@ export function BillingAddons({
 
   return (
     <div className="stack">
-      {!selling && (
-        <Callout role="status" tone="attention" compact>
-          {PURCHASES_OPEN_SOON}
-        </Callout>
-      )}
-      {selling && !plan && (
-        <p className="quiet">An add-on goes on top of a plan. Choose a plan first.</p>
-      )}
-      <div className="addon-list">
+      {selling && !plan && <p className="quiet">Choose a plan first; add-ons go on top of it.</p>}
+      <DataTable
+        caption="Add-ons"
+        columns={[
+          { key: "addon", label: "Add-on" },
+          { key: "adds", label: "What it adds" },
+          {
+            key: "price",
+            label: interval === "yearly" ? "Price a year" : "Price a month",
+            align: "end",
+          },
+          { key: "action", label: <span className="sr-only">Action</span>, align: "end" },
+        ]}
+        minWidth={760}
+        scroll={false}
+      >
         {shown.map((addon) => {
           const entry = owned.get(addon.key);
           const cell = listedPrice(addon, interval, currency);
@@ -147,69 +156,78 @@ export function BillingAddons({
             entry.standing !== "cancelling";
           const working = phase.kind === "busy" && phase.addon === addon.key;
           return (
-            <div key={addon.key} className="addon-row">
-              <div>
-                <div className="addon-row__name">{addon.name}</div>
-                <div className="quiet">{addon.description}</div>
-                <div className="quiet">
-                  {cell
-                    ? `${cell.display} a ${interval === "yearly" ? "year" : "month"}${currency === "INR" ? " + GST" : ""}`
-                    : "Price to be announced"}
+            <tr key={addon.key} className="addon-row">
+              <th scope="row">
+                <span className="data-table__primary addon-row__name">{addon.name}</span>
+              </th>
+              <td>{addon.description}</td>
+              <td className="data-table__num">
+                {cell ? (
+                  <>
+                    <span className="num">{cell.display}</span>
+                    {currency === "INR" && <span className="data-table__secondary">+ GST</span>}
+                  </>
+                ) : (
+                  <span className="quiet">To be announced</span>
+                )}
+              </td>
+              <td className="data-table__num">
+                <div className="addon-row__actions">
+                  {entry && (
+                    <StatusPill
+                      value={entry.standing}
+                      label={entry.gives ? standingLabel(entry.standing) : "Paused: no plan"}
+                      tone={entry.gives ? standingTone(entry.standing) : "attention"}
+                    />
+                  )}
+                  {entry && ends && subscription?.cancel_at_period_end && (
+                    <span className="quiet">
+                      Ends <LocalTime value={ends} />
+                    </span>
+                  )}
+                  {!entry && !selling && <Badge>{PURCHASES_OPEN_SOON.replace(/\.$/u, "")}</Badge>}
+                  {!entry && selling && plan && (
+                    <Button
+                      variant="primary"
+                      size="small"
+                      onClick={() => void buy(addon.key)}
+                      disabled={busy || !onSale}
+                      busy={working}
+                    >
+                      {onSale ? "Add" : "Not on sale yet"}
+                    </Button>
+                  )}
+                  {cancellable && (
+                    <BillingCancel
+                      action={cancelAddon}
+                      endsAt={ends}
+                      planName={addon.name}
+                      addon={addon.key}
+                    />
+                  )}
                 </div>
-              </div>
-              <div className="addon-row__actions">
-                {entry && (
-                  <StatusPill
-                    value={entry.standing}
-                    label={entry.gives ? standingLabel(entry.standing) : "Paused: no plan"}
-                    tone={entry.gives ? standingTone(entry.standing) : "attention"}
-                  />
-                )}
-                {entry && ends && subscription?.cancel_at_period_end && (
-                  <span className="quiet">
-                    Ends <LocalTime value={ends} />
-                  </span>
-                )}
-                {!entry && selling && plan && (
-                  <Button
-                    variant="primary"
-                    size="small"
-                    onClick={() => void buy(addon.key)}
-                    disabled={busy || !onSale}
-                    busy={working}
-                  >
-                    {onSale ? "Buy" : "Not on sale yet"}
-                  </Button>
-                )}
-                {cancellable && (
-                  <BillingCancel
-                    action={cancelAddon}
-                    endsAt={ends}
-                    planName={addon.name}
-                    addon={addon.key}
-                  />
-                )}
-              </div>
-            </div>
+              </td>
+            </tr>
           );
         })}
         {onRequest && (
-          <div className="addon-row">
-            <div>
-              <div className="addon-row__name">{onRequest.label}</div>
-              <div className="quiet">
-                Extra markets or real-time exchange feeds beyond the plan&rsquo;s own data.
-              </div>
-            </div>
-            <div className="addon-row__actions">
-              <span className="quiet">
-                {onRequest.status}:{" "}
+          <tr className="addon-row">
+            <th scope="row">
+              <span className="data-table__primary addon-row__name">{onRequest.label}</span>
+            </th>
+            <td>Extra markets or live exchange feeds, beyond the plan&rsquo;s own data.</td>
+            <td className="data-table__num">
+              <span className="quiet">On request</span>
+            </td>
+            <td className="data-table__num">
+              <div className="addon-row__actions">
+                <Badge>On request</Badge>
                 <a href={`mailto:${onRequest.contactEmail}`}>{onRequest.contactEmail}</a>
-              </span>
-            </div>
-          </div>
+              </div>
+            </td>
+          </tr>
         )}
-      </div>
+      </DataTable>
       {phase.kind === "busy" && phase.stage === "confirming" && (
         <div className="billing-confirming" role="status" aria-live="polite">
           <Spinner size="block" />

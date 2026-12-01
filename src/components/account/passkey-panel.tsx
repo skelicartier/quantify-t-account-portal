@@ -167,11 +167,7 @@ export function PasskeyPanel({ passkeys, state, maxPasskeys, now }: PasskeyPanel
       </DataTable>
 
       {notice && (
-        <Callout
-          tone={notice.tone}
-          role={notice.tone === "success" ? "status" : "alert"}
-          compact
-        >
+        <Callout tone={notice.tone} role={notice.tone === "success" ? "status" : "alert"} compact>
           {notice.text}
         </Callout>
       )}

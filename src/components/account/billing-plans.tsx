@@ -4,11 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { BillingCoupon } from "@/components/account/billing-coupon";
+import { PlanBox, planBoxLimits, planFeatures } from "@/components/account/plan-box";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Card } from "@/components/ui/card";
-import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
 import { LocalTime } from "@/components/ui/local-time";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -49,15 +48,7 @@ import type {
   AccountApiBillingState,
   AccountApiPublicPricing,
 } from "@/lib/admin/account-api";
-import {
-  featureLabel,
-  featureUnit,
-  formatAllowance,
-  planDefault,
-  planDescription,
-  planLabel,
-  type FeatureKey,
-} from "@/lib/admin/plan-catalogue";
+import { planDescription, planLabel } from "@/lib/admin/plan-catalogue";
 
 type BillingPlansProps = {
   offers: readonly AccountApiBillingOffer[];
@@ -118,20 +109,6 @@ function couponMissNote(
 }
 
 /** The allowances a plan card lists: what differs most between Pro and Desk. */
-const CARD_FEATURES: readonly FeatureKey[] = [
-  "ai_chat",
-  "deep_research",
-  "watchlists",
-  "history_years",
-];
-
-function allowance(plan: PaidPlan, feature: FeatureKey): string {
-  const value = planDefault(plan, feature);
-  if (value.kind === "boolean") return value.enabled ? "Included" : "Not included";
-  const unit = featureUnit(feature);
-  return `${formatAllowance(value.limit)}${unit && value.limit !== null ? ` ${unit}` : ""}`;
-}
-
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -385,7 +362,7 @@ export function BillingPlans({
         </div>
       )}
 
-      <div className="card-grid card-grid--2">
+      <div className="plan-grid">
         {PAID_PLANS.map((plan) => {
           const offer = findOffer(offers, plan, interval, currency);
           const action = planAction(plan, interval, currency, billing);
@@ -404,15 +381,48 @@ export function BillingPlans({
           const listing = pricing ? publicPlan(pricing, plan) : undefined;
           const listed = listing ? listedPrice(listing, interval, currency) : null;
           return (
-            <Card
+            <PlanBox
               key={plan}
-              titleId={titleId}
-              title={listing?.name ?? planLabel(plan)}
-              description={listing?.tagline ?? planDescription(plan)}
-              important={billing.subscription?.plan === plan && Boolean(changing)}
-              actions={
-                action && (
+              id={titleId}
+              name={listing?.name ?? planLabel(plan)}
+              tags={[
+                ...(listing?.badge ? [listing.badge] : []),
+                ...(billing.subscription?.plan === plan &&
+                ["active", "cancelling", "past_due", "changing"].includes(billing.standing)
+                  ? ["Current"]
+                  : []),
+              ]}
+              current={billing.subscription?.plan === plan && Boolean(changing)}
+              price={
+                offer?.available && offer.amount !== null && quote && couponApplied
+                  ? formatMoney(quote.discountedAmount, quote.currency)
+                  : offer?.available && listed
+                    ? listed.display
+                    : offer?.available && offer.amount !== null
+                      ? formatMoney(offer.amount, offer.currency)
+                      : "Price unavailable"
+              }
+              per={
+                offer?.available && offer.amount !== null && quote && couponApplied ? (
+                  <>
+                    a {intervalWord(interval)}{" "}
+                    <s className="quiet num">{formatMoney(quote.amount, quote.currency)}</s>
+                  </>
+                ) : offer?.available && listed ? (
+                  // The price before GST, as the website shows it; the total is what Razorpay
+                  // charges, said beside it so nobody meets a larger number in checkout.
+                  `a ${intervalWord(interval)}${currency === "INR" ? ` + GST (${listed.total_display} in all)` : ""}`
+                ) : offer?.available && offer.amount !== null ? (
+                  `a ${intervalWord(interval)}`
+                ) : undefined
+              }
+              tagline={listing?.tagline ?? planDescription(plan)}
+              features={planFeatures(listing)}
+              limits={planBoxLimits(plan, listing)}
+              action={
+                action ? (
                   <Button
+                    block
                     variant={action.disabled ? "default" : "primary"}
                     onClick={() => void subscribe(plan)}
                     disabled={action.disabled || locked || !offer?.available}
@@ -421,49 +431,14 @@ export function BillingPlans({
                   >
                     {action.label}
                   </Button>
-                )
+                ) : null
               }
             >
-              <p className="billing-plans__price">
-                {offer?.available && offer.amount !== null && quote && couponApplied ? (
-                  <>
-                    <span className="num">
-                      {formatMoney(quote.discountedAmount, quote.currency)}
-                    </span>{" "}
-                    <span className="quiet">a {intervalWord(interval)}</span>{" "}
-                    <s className="quiet num">{formatMoney(quote.amount, quote.currency)}</s>
-                  </>
-                ) : offer?.available && listed ? (
-                  // The price before GST, as the website shows it; the total is what Razorpay
-                  // charges, said beside it so nobody meets a larger number in checkout.
-                  <>
-                    <span className="num">{listed.display}</span>{" "}
-                    <span className="quiet">
-                      a {intervalWord(interval)}
-                      {currency === "INR" ? ` + GST (${listed.total_display} in all)` : ""}
-                    </span>
-                  </>
-                ) : offer?.available && offer.amount !== null ? (
-                  <>
-                    <span className="num">{formatMoney(offer.amount, offer.currency)}</span>{" "}
-                    <span className="quiet">a {intervalWord(interval)}</span>
-                  </>
-                ) : (
-                  <span className="quiet">Price unavailable</span>
-                )}
-              </p>
               {quote && couponApplied && (
                 <p className="quiet">{couponQuoteLine(couponApplied.code, quote)}</p>
               )}
               {missed && <p className="quiet">{missed}</p>}
-              <KeyValue>
-                {CARD_FEATURES.map((feature) => (
-                  <KeyValueRow key={feature} label={featureLabel(feature)}>
-                    {allowance(plan, feature)}
-                  </KeyValueRow>
-                ))}
-              </KeyValue>
-            </Card>
+            </PlanBox>
           );
         })}
       </div>

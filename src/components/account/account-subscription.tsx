@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Card, Section } from "@/components/ui/card";
+import { Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
@@ -105,6 +105,8 @@ function AllowanceText({
       <StatusPill value={enabled ? "on" : "off"} label={enabled ? "Included" : "Not included"} />
     );
   }
+  // A zero allowance means the account has no plan that gives it: said so, never "0".
+  if (limit === 0) return <span className="quiet">Not in a plan</span>;
   const unit = featureUnit(feature);
   return (
     <span className="num">
@@ -170,98 +172,102 @@ export function AccountSubscription({
       />
 
       <div className="page-content">
-        {entitlements.trial_ends_at && (
-          <Callout role="status" tone="attention" title={`You are on a ${planLabel(plan)} trial`}>
-            Your trial ends <LocalTime value={entitlements.trial_ends_at} />.{" "}
-            {endsInNothing
-              ? "After that the desktop app stays locked until a plan is bought"
-              : `After that this account returns to ${revertsTo ? `the ${planLabel(revertsTo)} plan` : "its own plan"}`}
-            ; nothing you have saved is removed.
-          </Callout>
-        )}
-        {noPlan && (
-          <Callout role="status" tone="attention" title="No plan">
-            This account has no plan, so the desktop app is locked but for its Account tab. Choose a
-            plan under Plans and add-ons, pay for it, and the app opens.
-          </Callout>
-        )}
-
-        <div className="overview">
-          <Card
-            important
-            eyebrow={onTrial ? "Current plan · trial" : "Current plan"}
-            title={
-              entitlements.all_access
+        <Section
+          id="account-subscription-plan-panel"
+          eyebrow="Your plan"
+          title={
+            <span id="account-subscription-plan">
+              {entitlements.all_access
                 ? "Owner: all access"
                 : onTrial
                   ? `${planLabel(plan)} (trial)`
-                  : planLabel(plan)
-            }
-            titleId="account-subscription-plan"
-            description={
-              entitlements.all_access
-                ? "As the Owner, this account has every feature with no limit, whatever plan it stores."
+                  : planLabel(plan)}
+            </span>
+          }
+          description={
+            entitlements.all_access
+              ? "Every feature with no limit, whatever plan it stores."
+              : noPlan
+                ? "No plan: the desktop app is locked but for its Account tab until a plan is bought."
                 : planDescription(plan)
-            }
-          >
+          }
+          actions={
+            <Badge>
+              {entitlements.all_access
+                ? "Owner"
+                : onTrial
+                  ? "Trial"
+                  : noPlan
+                    ? "No plan"
+                    : "Current"}
+            </Badge>
+          }
+        >
+          {entitlements.trial_ends_at && (
+            <Callout role="status" tone="attention" compact title={`Trial ends`}>
+              <LocalTime value={entitlements.trial_ends_at} />.{" "}
+              {endsInNothing
+                ? "Then the app locks until a plan is bought."
+                : `Then this account returns to ${revertsTo ? planLabel(revertsTo) : "its own plan"}.`}{" "}
+              Nothing saved is removed.
+            </Callout>
+          )}
+          <div className="overview">
             <KeyValue columns={2}>
               <KeyValueRow label="Plan">
                 <Badge>{planLabel(plan)}</Badge>
-                {revertsTo && (
-                  <span className="data-table__secondary">
-                    {endsInNothing
-                      ? "Locked when the trial ends, until a plan is bought"
-                      : `Reverts to ${planLabel(revertsTo)} when the trial ends`}
-                  </span>
-                )}
               </KeyValueRow>
               <KeyValueRow label="Chat model">
-                {modelLabel(entitlements.chat_model) || "Not published"}
+                {noPlan ? "Not in a plan" : modelLabel(entitlements.chat_model) || "Not published"}
               </KeyValueRow>
-              {entitlements.research_model && (
+              {entitlements.research_model && !noPlan && (
                 <KeyValueRow label="Research model">
                   {modelLabel(entitlements.research_model)}
                 </KeyValueRow>
               )}
               {entitlements.ai_daily_budget_usd !== undefined && (
                 <KeyValueRow label="AI spend a day">
-                  {`Up to ${formatUsd(entitlements.ai_daily_budget_usd)}`}
+                  {entitlements.ai_daily_budget_usd > 0
+                    ? `Up to ${formatUsd(entitlements.ai_daily_budget_usd)}`
+                    : "Not in a plan"}
                 </KeyValueRow>
               )}
-              {/* `entitlement_version` is a synchronisation counter. It answers a question
-                  nobody holding a subscription asks, and it sat in the same list as the plan
-                  and the chat model as though it were comparable. */}
               <KeyValueRow label="Checked">
                 <Timestamp value={entitlements.generated_at} now={now} />
               </KeyValueRow>
             </KeyValue>
-          </Card>
 
-          {/* Only the two metered features appear here. "Pulse — never metered" and a count
-              of plan changes were tiles that existed to fill a 2x2 grid: neither is a number
-              that moves, and putting them beside a live allowance implied they were. */}
-          <StatGrid columns={2} label="Metered allowances">
-            {QUOTA_FEATURES.map((feature) => {
-              const entry = features[feature];
-              const limit = entry?.limit ?? null;
-              const spent = spentOf(entry);
-              const standing = allowanceStanding(spent, limit);
-              return (
-                <Stat
-                  key={feature}
-                  label={`${featureLabel(feature)} left`}
-                  value={
-                    limit === null
-                      ? "Unlimited"
-                      : formatNumber(entry?.remaining ?? Math.max(0, limit - spent))
-                  }
-                  hint={`${formatNumber(spent)} of ${formatAllowance(limit)} used this month`}
-                  tone={standing === "over" ? "danger" : "default"}
-                />
-              );
-            })}
-          </StatGrid>
-        </div>
+            {/* Only the two metered features appear here. */}
+            <StatGrid columns={2} label="Metered allowances">
+              {QUOTA_FEATURES.map((feature) => {
+                const entry = features[feature];
+                const limit = entry?.limit ?? null;
+                const spent = spentOf(entry);
+                const standing = allowanceStanding(spent, limit);
+                return (
+                  <Stat
+                    key={feature}
+                    label={`${featureLabel(feature)} left`}
+                    value={
+                      limit === null
+                        ? "Unlimited"
+                        : limit === 0
+                          ? "Not in a plan"
+                          : formatNumber(entry?.remaining ?? Math.max(0, limit - spent))
+                    }
+                    text={limit === 0}
+                    hint={
+                      limit === 0
+                        ? undefined
+                        : `${formatNumber(spent)} of ${formatAllowance(limit)} used this month`
+                    }
+                    tone={standing === "over" && limit !== 0 ? "danger" : "default"}
+                  />
+                );
+              })}
+            </StatGrid>
+          </div>
+        </Section>
 
         {billing}
 

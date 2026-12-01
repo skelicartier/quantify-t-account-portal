@@ -79,6 +79,11 @@
     --fs-h1: 22px;
     --fs-figure: 27px;
     --fs-title: 29px;
+    /* A panel's title, a card's title, a plan's name and its price. */
+    --fs-panel-title: 20px;
+    --fs-card-title: 18px;
+    --fs-plan-name: 22px;
+    --fs-plan-price: 30px;
     --label-tracking: 0.12em;
     --sidebar: var(--rail-width);
     --topbar: var(--bar);
@@ -6588,5 +6593,399 @@
     padding: 14px 24px 16px;
     border-top-color: var(--line-soft);
     border-left-color: var(--line-soft);
+  }
+}
+
+/* =====================================================================================
+   Structure (3 Dec 2026): nothing floats on the page. Every section is a panel in HQ's own
+   style: hairline border, square corners, the panel surface, a header row with its tag, a
+   title clearly bigger than the body and its action at the right; its content inside.
+   ===================================================================================== */
+@layer ui {
+  .page-content {
+    gap: 28px;
+    margin-top: 28px;
+  }
+
+  .section {
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .section__header {
+    align-items: center;
+    margin: 0;
+    padding: 18px 24px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section__header h2 {
+    font-size: var(--fs-panel-title);
+    line-height: 1.2;
+  }
+
+  .section__desc {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .section__body {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+    padding: 20px 24px 24px;
+  }
+
+  /* A panel inside a panel's body sits on the page's own surface, so the two read apart. */
+  .section .section {
+    background: var(--bg);
+  }
+
+  /* The tag: a few mono capitals in an outlined box, above the title. */
+  .panel-tag {
+    display: block;
+    width: fit-content;
+    margin-bottom: 10px;
+  }
+
+  .panel-tag::before {
+    content: attr(data-tag);
+    display: inline-block;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  /* A card is a box too: the panel surface inside a hairline, padded, its button at the foot. */
+  .card {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 22px 22px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .section .card {
+    background: var(--bg);
+  }
+
+  .card__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-card-title);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .card__desc {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .card__actions {
+    margin-top: auto;
+    padding-top: 20px;
+  }
+
+  .card-grid {
+    gap: 20px;
+  }
+
+  .card--interactive {
+    border-color: var(--line);
+  }
+
+  @media (max-width: 720px) {
+    .section__header {
+      padding: 16px 16px 14px;
+    }
+
+    .section__body {
+      padding: 16px;
+    }
+
+    .card {
+      padding: 16px;
+    }
+  }
+}
+
+@layer pages {
+  /* Plans: two boxes side by side, equal height, each with its button at the foot. */
+  .plan-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .plan-box {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 22px 24px 24px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .plan-box--current {
+    border-color: var(--accent);
+  }
+
+  .plan-box__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 26px;
+  }
+
+  .plan-box__name {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--fs-plan-name);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .plan-box__price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0;
+  }
+
+  .plan-box__amount {
+    color: var(--text);
+    font-family: var(--font-heading);
+    font-size: var(--fs-plan-price);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .plan-box__per,
+  .plan-box__alt {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .plan-box__line {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-body);
+  }
+
+  .plan-box__features {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+
+  .plan-box__features li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: var(--fs-body);
+  }
+
+  .plan-box__features li::before {
+    content: "+";
+    display: inline-block;
+    width: 18px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+  }
+
+  .plan-box__limits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .plan-box__limits > div {
+    display: grid;
+    gap: 4px;
+    padding: 12px 12px 12px 0;
+  }
+
+  .plan-box__limits dt {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .plan-box__limits dd {
+    margin: 0;
+    font-size: var(--fs-body);
+  }
+
+  .plan-box__action {
+    margin-top: auto;
+    padding-top: 6px;
+  }
+
+  /* Add-ons as a table: the action column holds the button, the tag or the address. */
+  .addon-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+  }
+
+  @media (max-width: 900px) {
+    .plan-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .plan-box__limits {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@layer pages {
+  /* The welcome steps as panels, their titles big; each plan a box like the Subscription
+     page's: tags, name, price, line, features, limits. */
+  .welcome-panel {
+    padding: 22px 24px 24px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .welcome-panel__head {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .welcome-panel__head h2 {
+    font-family: var(--font-heading);
+    font-size: var(--fs-panel-title);
+  }
+
+  .welcome-plan {
+    gap: 12px;
+    padding: 20px 22px 22px 52px;
+    background: var(--bg);
+  }
+
+  .welcome-plan__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 24px;
+  }
+
+  .welcome-plan__badge {
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .welcome-plan__name {
+    font-family: var(--font-heading);
+    font-size: var(--fs-plan-name);
+    font-weight: 600;
+  }
+
+  .welcome-plan__line {
+    font-size: var(--fs-body);
+  }
+
+  .welcome-plan__price {
+    font-family: var(--font-heading);
+    font-size: var(--fs-plan-price);
+    font-weight: 700;
+  }
+
+  .welcome-plan__price .quiet {
+    font-family: var(--font-body);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+
+  .welcome-plan__features {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+
+  .welcome-plan__features li {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: var(--fs-body);
+  }
+
+  .welcome-plan__limits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .welcome-plan__limits > span {
+    display: grid;
+    gap: 4px;
+    padding: 10px 10px 10px 0;
+    font-size: var(--fs-body);
+  }
+
+  .welcome-plan__limit-label {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .welcome-addons {
+    padding: 18px 20px 20px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .welcome-addons__legend {
+    padding: 0 6px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+}
+
+@layer pages {
+  /* The add-ons are table rows now; the old list row's grid must not apply to them. */
+  tr.addon-row {
+    display: table-row;
+    padding: 0;
+    border: 0;
   }
 }

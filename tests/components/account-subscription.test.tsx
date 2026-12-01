@@ -278,9 +278,10 @@ describe("AccountSubscription", () => {
     );
 
     const trial = screen.getByRole("status");
-    expect(trial).toHaveTextContent("You are on a Terminal Pro trial");
+    expect(trial).toHaveTextContent("Trial ends");
+    expect(screen.getByRole("heading", { level: 2, name: "Terminal Pro (trial)" })).toBeVisible();
     // There is no free plan to return to: the app locks until a plan is bought.
-    expect(trial).toHaveTextContent("the desktop app stays locked until a plan is bought");
+    expect(trial).toHaveTextContent("Then the app locks until a plan is bought.");
     expect(within(trial).getByRole("time")).toHaveAttribute("datetime", "2026-09-26T00:00:00.000Z");
 
     // The allowances belong to the plan the trial grants, so the stored tier must not be

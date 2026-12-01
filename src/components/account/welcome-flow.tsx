@@ -1,5 +1,6 @@
 "use client";
 
+import { planBoxLimits, planFeatures } from "@/components/account/plan-box";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -617,11 +618,11 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                         checked={plan === key}
                         onChange={() => setPlan(key)}
                       />
-                      <span className="welcome-plan__name">
-                        {entry.name}
+                      <span className="welcome-plan__tags">
                         {entry.badge && <span className="welcome-plan__badge">{entry.badge}</span>}
                         {current === key && <span className="welcome-plan__badge">Your plan</span>}
                       </span>
+                      <span className="welcome-plan__name">{entry.name}</span>
                       <span className="welcome-plan__line quiet">{entry.tagline}</span>
                       <span className="welcome-plan__price">
                         {cell ? (
@@ -638,10 +639,20 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                         )}
                       </span>
                       <ul className="welcome-plan__features">
-                        {entry.features.map((feature) => (
+                        {planFeatures(entry).map((feature) => (
                           <li key={feature}>{feature}</li>
                         ))}
                       </ul>
+                      {(key === "pro" || key === "desk") && (
+                        <span className="welcome-plan__limits">
+                          {planBoxLimits(key, entry).map((limit) => (
+                            <span key={limit.label}>
+                              <span className="welcome-plan__limit-label">{limit.label}</span>
+                              <span>{limit.value}</span>
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </label>
                   );
                 })}

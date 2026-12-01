@@ -1,6 +1,9 @@
 import { BillingAddons } from "@/components/account/billing-addons";
 import { BillingCancel } from "@/components/account/billing-cancel";
 import { BillingPlans } from "@/components/account/billing-plans";
+import { PlanBox, planBoxLimits, planFeatures } from "@/components/account/plan-box";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card, Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -185,7 +188,7 @@ export function AccountBilling({
         id="account-subscription-addons"
         eyebrow="Add-ons"
         title="Add-ons"
-        description="Bought on top of your plan, billed with it. They end when the plan ends."
+        description="Add-ons need a plan, are billed with it and end with it."
       >
         <BillingAddons
           pricing={pricing}
@@ -383,41 +386,51 @@ function subscription_plan(state: AccountApiBillingState): string | null {
     : null;
 }
 
-/** The plans while payments are switched off: what they are and cost, and that buying opens soon. */
-function PurchasesOpenSoon({ pricing }: { pricing: AccountApiPublicPricing }) {
+/** The plans while payments are switched off: two boxes with everything but a working button. */
+function PurchasesOpenSoon({
+  pricing,
+  current,
+}: {
+  pricing: AccountApiPublicPricing;
+  current?: string | null | undefined;
+}) {
   return (
-    <Section id="account-subscription-plans" eyebrow="Plans" title="Plans">
-      <div className="stack">
-        <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
-          Choose your plan now; you will be able to pay for it here shortly. Nothing is charged
-          until then.
-        </Callout>
-        <div className="card-grid card-grid--2">
-          {pricing.plans.map((plan) => {
-            const month = plan.prices.INR.month;
-            const dollars = plan.prices.USD.month;
-            return (
-              <Card
-                key={plan.key}
-                titleId={`soon-plan-${plan.slug}`}
-                title={plan.name}
-                description={plan.tagline}
-              >
-                <p className="billing-plans__price">
-                  {month ? (
-                    <>
-                      <span className="num">{month.display}</span>{" "}
-                      <span className="quiet">a month + GST</span>
-                      {dollars && <span className="quiet"> · {dollars.display} a month</span>}
-                    </>
-                  ) : (
-                    <span className="quiet">Price to be announced</span>
-                  )}
-                </p>
-              </Card>
-            );
-          })}
-        </div>
+    <Section
+      id="account-subscription-plans"
+      eyebrow="Plans"
+      title="Choose a plan"
+      description="Prices before GST. Nothing is charged until purchases open."
+      actions={<Badge>{PURCHASES_OPEN_SOON.replace(/\.$/u, "")}</Badge>}
+    >
+      <div className="plan-grid">
+        {pricing.plans.map((plan) => {
+          const month = plan.prices.INR.month;
+          const dollars = plan.prices.USD.month;
+          const paid = plan.key === "pro" || plan.key === "desk" ? plan.key : null;
+          return (
+            <PlanBox
+              key={plan.key}
+              id={`soon-plan-${plan.slug}`}
+              name={plan.name}
+              tags={[
+                ...(plan.badge ? [plan.badge] : []),
+                ...(current && current === plan.key ? ["Current"] : []),
+              ]}
+              current={Boolean(current && current === plan.key)}
+              price={month ? month.display : "To be announced"}
+              per={month ? "a month + GST" : undefined}
+              alternative={dollars ? `${dollars.display} a month outside India` : undefined}
+              tagline={plan.tagline}
+              features={planFeatures(plan)}
+              limits={paid ? planBoxLimits(paid, plan) : []}
+              action={
+                <Button block disabled>
+                  {PURCHASES_OPEN_SOON}
+                </Button>
+              }
+            />
+          );
+        })}
       </div>
     </Section>
   );

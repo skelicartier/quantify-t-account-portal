@@ -3,7 +3,7 @@ import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 
 type CardProps = {
-  /** Kept for callers; not drawn — the console has no dash-labels over titles. */
+  /** The panel's tag: a few mono capitals that say what the panel is (PLAN, BILLING). */
   eyebrow?: ReactNode;
   title?: ReactNode;
   titleAs?: "h2" | "h3" | undefined;
@@ -34,7 +34,13 @@ function cardClass({
     .join(" ");
 }
 
+/** The tag drawn in a panel's header from its eyebrow; plain text only, else nothing. */
+function tagOf(eyebrow: ReactNode): string | undefined {
+  return typeof eyebrow === "string" && eyebrow.trim() ? eyebrow.trim() : undefined;
+}
+
 export function Card({
+  eyebrow,
   title,
   titleAs: TitleTag = "h3",
   titleId,
@@ -51,6 +57,11 @@ export function Card({
       className={cardClass({ important, danger, soft, className })}
       aria-labelledby={titleId}
     >
+      {/* The tag is drawn from an attribute, so it labels the panel without repeating its words
+          in the text a reader or a search of the page finds. */}
+      {tagOf(eyebrow) && (
+        <span className="panel-tag" data-tag={tagOf(eyebrow)} aria-hidden="true" />
+      )}
       {title && (
         <TitleTag className="card__title" id={titleId}>
           {title}
@@ -85,7 +96,7 @@ export function LinkCard({ href, title, description }: LinkCardProps) {
 type SectionProps = {
   id: string;
   title: ReactNode;
-  /** Kept for callers; not drawn — the console has no dash-labels over titles. */
+  /** The panel's tag: a few mono capitals that say what the panel is (PLANS, ADD-ONS). */
   eyebrow?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -94,8 +105,21 @@ type SectionProps = {
 };
 
 /** A titled region: the `<h2>` and everything it introduces share one `<section>`. */
-export function Section({ id, title, description, actions, className, children }: SectionProps) {
+/**
+ * A titled panel, HQ's: a header row with its tag, a title clearly bigger than the body, one
+ * short line of purpose and its action at the right; then its content in the panel.
+ */
+export function Section({
+  id,
+  title,
+  eyebrow,
+  description,
+  actions,
+  className,
+  children,
+}: SectionProps) {
   const headingId = `${id}-heading`;
+  const tag = tagOf(eyebrow);
   return (
     <section
       id={id}
@@ -104,12 +128,13 @@ export function Section({ id, title, description, actions, className, children }
     >
       <div className="section__header">
         <div>
+          {tag && <span className="panel-tag" data-tag={tag} aria-hidden="true" />}
           <h2 id={headingId}>{title}</h2>
           {description && <p className="section__desc">{description}</p>}
         </div>
         {actions && <div className="section__actions">{actions}</div>}
       </div>
-      {children}
+      <div className="section__body">{children}</div>
     </section>
   );
 }

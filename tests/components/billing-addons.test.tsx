@@ -75,10 +75,11 @@ it("buys an add-on through Checkout in the plan's own period and currency", asyn
     />,
   );
   const row = screen.getByText("Extra portfolios").closest(".addon-row") as HTMLElement;
-  expect(row).toHaveTextContent("₹999 a month + GST");
+  // A table row: the price in its own column, before GST.
+  expect(row).toHaveTextContent("₹999+ GST");
   // Terminal is not offered the Trading pack, which is Terminal Pro's.
   expect(screen.queryByText("Trading pack")).toBeNull();
-  await user.click(within(row).getByRole("button", { name: "Buy" }));
+  await user.click(within(row).getByRole("button", { name: "Add" }));
   expect(props.startAddonCheckout).toHaveBeenCalledWith({
     addon: "extra_portfolios",
     interval: "monthly",
@@ -132,10 +133,13 @@ it("shows a held add-on with Cancel, one that gives nothing without a plan, and 
   );
   const held = screen.getByText("Extra portfolios").closest(".addon-row") as HTMLElement;
   expect(within(held).getByRole("button", { name: "Cancel add-on" })).toBeVisible();
-  expect(within(held).queryByRole("button", { name: "Buy" })).toBeNull();
+  expect(within(held).queryByRole("button", { name: "Add" })).toBeNull();
   expect(screen.getByText("Paused: no plan")).toBeVisible();
   const packs = screen.getByText("Real-time exchange data").closest(".addon-row") as HTMLElement;
-  expect(packs).toHaveTextContent("Available on request: founders@quantifyterminal.com");
+  expect(packs).toHaveTextContent("On request");
+  expect(
+    within(packs).getByRole("link", { name: "founders@quantifyterminal.com" }),
+  ).toHaveAttribute("href", "mailto:founders@quantifyterminal.com");
   expect(within(packs).queryByRole("button")).toBeNull();
 });
 
@@ -150,6 +154,7 @@ it("says Purchases open soon and sells nothing while payments are off", () => {
       {...actions()}
     />,
   );
-  expect(screen.getByText("Purchases open soon.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
+  // Each add-on carries the state as a tag, and nothing can be added.
+  expect(screen.getAllByText("Purchases open soon").length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
 });
