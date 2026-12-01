@@ -314,13 +314,18 @@ export function AccountDataControls({
           </DataTable>
         </Section>
 
-        <Section id="account-deletion" title="Controlled deletion" eyebrow="Deletion">
+        <Section
+          id="account-deletion"
+          title="Controlled deletion"
+          eyebrow="Deletion"
+          description="Close this account and remove its data."
+        >
           {/* Outside the forms on purpose: once the request exists the page re-renders with
               the cancel form in place of the request form, and the confirmation must stay. */}
           {deleteState.status === "success" && (
             <DeletionConfirmation message={deleteState.message} erasure={deleteState.erasure} />
           )}
-          <Card eyebrow="Deletion" danger>
+          <Card danger>
             {activeDeletion ? (
               <p className="card__desc">
                 {`Status ${activeDeletion.status}, scheduled for deletion after `}
@@ -328,9 +333,9 @@ export function AccountDataControls({
                 {`. ${activeDeletion.can_cancel ? "You can still cancel before then." : "Cancellation is no longer available."}`}
               </p>
             ) : (
-              <p className="card__desc">
-                Deletion is scheduled with a cooling-off period. You can cancel any time before the
-                scheduled date; after that your data is removed and cannot be recovered.
+              <p className="panel-note">
+                Deletion waits out a cooling-off period. Cancel any time before its date; after it,
+                your data is removed and cannot be recovered.
               </p>
             )}
             {activeDeletion && <DeletionHold request={activeDeletion} />}

@@ -194,7 +194,7 @@ export function AdminCouponDetail({
                         active={coupon.active}
                         action={setActiveAction}
                       />
-                      <Card eyebrow="Form" titleId="admin-coupon-edit-card" title="Edit">
+                      <Card titleId="admin-coupon-edit-card" title="Edit">
                         <AdminCouponForm
                           mode="edit"
                           coupon={formCoupon(coupon)}

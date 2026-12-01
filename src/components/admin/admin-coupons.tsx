@@ -196,7 +196,7 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
                   description="Create the offer in the Razorpay Dashboard first, then the code that lets customers use it."
                 >
                   {authorized.canWrite ? (
-                    <Card eyebrow="Form" titleId="admin-coupons-create-card" title="Create a code">
+                    <Card titleId="admin-coupons-create-card" title="Create a code">
                       <AdminCouponForm mode="create" action={createAction} />
                     </Card>
                   ) : (

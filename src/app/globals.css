@@ -7033,3 +7033,30 @@
     max-width: 880px;
   }
 }
+
+@layer pages {
+  /* A notice's severity and what you did with it are tags, as every state is. */
+  .notice__meta > span {
+    display: inline-block;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    line-height: 1.2;
+  }
+  .notice__title {
+    font-size: var(--fs-card-title);
+  }
+}
+
+@layer pages {
+  /* The brief's list and its open item sit inside the Items panel as boxes of their own. */
+  .section .overnight {
+    margin-top: 0;
+  }
+  .section .overnight-pane,
+  .section .overnight-rail {
+    background: var(--bg);
+  }
+  .overnight-pane {
+    overflow-x: auto;
+  }
+}

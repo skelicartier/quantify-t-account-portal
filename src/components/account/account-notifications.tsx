@@ -176,7 +176,9 @@ export function AccountNotifications({ notifications, receiptState, action, now 
           <section className="section" aria-label="Notification history">
             <div className="section__header">
               <div>
+                <span className="panel-tag" data-tag="History" aria-hidden="true" />
                 <h2>Recent activity</h2>
+                <p className="section__desc">What you did with each notice.</p>
               </div>
             </div>
             <DataTable columns={HISTORY_COLUMNS} caption="Past notifications" minWidth={480}>
