@@ -89,12 +89,6 @@ export const ADMIN_LINKS: readonly NavLink[] = [
     capability: "coupons:read",
   },
   { href: "/admin/plans", label: "Plans", icon: Tags },
-  {
-    href: "/admin/data-rights",
-    label: "Data rights",
-    icon: Scale,
-    capability: "data-rights:read",
-  },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, activePrefix: "/admin/support/" },
   { href: "/admin/notifications", label: "Notifications", icon: Bell, group: "Messaging" },
   { href: "/admin/email", label: "Email", icon: Mail },
@@ -106,6 +100,12 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   { href: "/admin/configuration", label: "Configuration", icon: Settings2 },
   { href: "/admin/secrets", label: "Provider keys", icon: KeySquare },
   { href: "/admin/credentials", label: "Platform credentials", icon: KeyRound },
+  {
+    href: "/admin/data-rights",
+    label: "Data rights",
+    icon: Scale,
+    capability: "data-rights:read",
+  },
 ];
 
 export type NavGroup = { label: string; links: readonly NavLink[] };

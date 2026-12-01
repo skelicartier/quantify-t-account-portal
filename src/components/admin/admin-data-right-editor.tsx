@@ -5,12 +5,12 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
+import type { AccountApiAdminDataRights } from "@/lib/admin/account-api";
 import {
   DATA_RIGHTS_USES,
-  type AccountApiAdminDataRights,
   type DataRightsScope,
   type DataRightsUse,
-} from "@/lib/admin/account-api";
+} from "@/lib/admin/data-rights-vocabulary";
 import {
   describeCell,
   INITIAL_ADMIN_DATA_RIGHT_EDIT_STATE,

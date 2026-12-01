@@ -1,5 +1,5 @@
 /**
- * The Data rights link: after Plans, shown to whoever holds `data-rights:read` (Owner and Admin)
+ * The Data rights link: in Platform after Platform credentials, shown to whoever holds `data-rights:read` (Owner and Admin)
  * and to nobody else, and its route behind the admin route policy.
  */
 import { render, screen, within } from "@testing-library/react";
@@ -25,14 +25,15 @@ beforeEach(() => {
 });
 
 describe("the Data rights link", () => {
-  it("is shown to whoever holds data-rights:read, right after Plans", () => {
+  it("is shown to whoever holds data-rights:read, in Platform after Platform credentials", () => {
     render(
       <AdminNavigation capabilities={["account:read-any", "coupons:read", "data-rights:read"]} />,
     );
     const names = within(adminNavigation())
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names.slice(3, 7)).toEqual(["Coupons", "Plans", "Data rights", "Support"]);
+    expect(names.slice(3, 5)).toEqual(["Coupons", "Plans"]);
+    expect(names.slice(-3)).toEqual(["Provider keys", "Platform credentials", "Data rights"]);
     expect(within(adminNavigation()).getByRole("link", { name: "Data rights" })).toHaveAttribute(
       "href",
       "/admin/data-rights",

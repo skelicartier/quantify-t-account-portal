@@ -1,13 +1,12 @@
+import type { AccountApiDataRightsCell, AccountApiDataRightsSource } from "@/lib/admin/account-api";
 import {
   DATA_RIGHTS_SCOPES,
   DATA_RIGHTS_SOURCE_PATTERN,
   DATA_RIGHTS_USES,
-  type AccountApiDataRightsCell,
-  type AccountApiDataRightsSource,
   type DataRightsOverride,
   type DataRightsScope,
   type DataRightsUse,
-} from "@/lib/admin/account-api";
+} from "@/lib/admin/data-rights-vocabulary";
 
 /**
  * The data policy page's vocabulary and its form parsing.

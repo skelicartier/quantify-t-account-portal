@@ -25,6 +25,15 @@ import {
   type AccessDecision,
   type AccessStatusValue,
 } from "@/lib/admin/user-access";
+import {
+  DATA_RIGHTS_OVERRIDES,
+  DATA_RIGHTS_SCOPES,
+  DATA_RIGHTS_SOURCE_PATTERN,
+  DATA_RIGHTS_USES,
+  type DataRightsOverride,
+  type DataRightsScope,
+  type DataRightsUse,
+} from "@/lib/admin/data-rights-vocabulary";
 import { DESKTOP_PLATFORM_IDS, type DesktopPlatformId } from "@/lib/downloads/platforms";
 
 export { ASSIGNABLE_ROLES, type AssignableRole };
@@ -1421,16 +1430,18 @@ export const accountApiAdminPlanUpdateSchema = z.object({
 
 // --------------------------------------------------------------- the Owner's data policy
 
-/** The three uses the policy may change, in the order the service and the desktop name them. */
-export const DATA_RIGHTS_USES = ["display", "export", "ai"] as const;
-export type DataRightsUse = (typeof DATA_RIGHTS_USES)[number];
-/** For the Owner's own account (internal use), or for every account. */
-export const DATA_RIGHTS_SCOPES = ["owner_only", "everyone"] as const;
-export type DataRightsScope = (typeof DATA_RIGHTS_SCOPES)[number];
-export const DATA_RIGHTS_OVERRIDES = ["allow", "deny"] as const;
-export type DataRightsOverride = (typeof DATA_RIGHTS_OVERRIDES)[number];
-/** A source id as the desktop's licence profiles name it. */
-export const DATA_RIGHTS_SOURCE_PATTERN = /^[a-z0-9_]{1,40}$/u;
+// The vocabulary lives in a module a client component may import; it is re-exported here so
+// server code keeps one place to read the service's shapes from.
+
+export {
+  DATA_RIGHTS_OVERRIDES,
+  DATA_RIGHTS_SCOPES,
+  DATA_RIGHTS_SOURCE_PATTERN,
+  DATA_RIGHTS_USES,
+  type DataRightsOverride,
+  type DataRightsScope,
+  type DataRightsUse,
+};
 
 const dataRightsCellSchema = z.object({
   /** What the source's own terms allow for this use. */
