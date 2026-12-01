@@ -6,6 +6,7 @@ import { PasskeyPanel } from "@/components/account/passkey-panel";
 import { PasswordChangeForm } from "@/components/account/password-change-form";
 import { PageHeader } from "@/components/shell/page-header";
 import { Callout } from "@/components/ui/callout";
+import { Section } from "@/components/ui/card";
 import { requireCurrentAccount } from "@/lib/dal/account";
 import { getCurrentPasskeys } from "@/lib/dal/assurance-guard";
 import { requestNow } from "@/lib/request-time";
@@ -45,71 +46,56 @@ export default async function SecurityPage({
           </Callout>
         )}
 
-        <div className="settings-row">
-          <div className="settings-row__intro">
-            <h2 id="security-password-heading">Change password</h2>
-            <p>Updating your password signs out your other sessions on this account.</p>
-          </div>
+        <Section
+          id="security-password"
+          eyebrow="Password"
+          title="Change password"
+          description="Signs out your other sessions on this account."
+        >
           <PasswordChangeForm action={changePassword} />
-        </div>
+        </Section>
 
-        <div className="settings-row">
-          <div className="settings-row__intro">
-            <h2 id="security-email-heading">Change verified email</h2>
-            <p>
-              Your sign-in address only changes after the confirmation links from both the current
-              and the new inbox are used. Your account identity does not change.
-            </p>
-          </div>
+        <Section
+          id="security-email"
+          eyebrow="Email"
+          title="Change verified email"
+          description="Changes only once both the current and the new inbox confirm."
+        >
           <EmailChangeForm currentEmail={account.email} action={changeEmail} />
-        </div>
+        </Section>
 
-        <div className="settings-row">
-          <div className="settings-row__intro">
-            <h2 id="security-passkeys-heading">Passkeys</h2>
-            <p>
-              A passkey lives on your own device and is unlocked by your fingerprint, face or
-              device PIN. It cannot be typed into a look-alike site, and nothing this service
-              stores can sign in with it. Once you have one, the console asks for it in every
-              new session.
-            </p>
-          </div>
+        <Section
+          id="security-passkeys"
+          eyebrow="Passkey"
+          title="Passkeys"
+          description="Opened by your fingerprint, face or device PIN; asked for in every new session."
+        >
           <PasskeyPanel
             passkeys={passkeys?.passkeys ?? []}
             state={passkeys?.state ?? null}
             maxPasskeys={passkeys?.maxPasskeys ?? 10}
             now={now}
           />
-        </div>
+        </Section>
 
-        <div className="settings-row">
-          <div className="settings-row__intro">
-            <h2 id="security-recovery-heading">Recovery guidance</h2>
-          </div>
+        <Section id="security-recovery" eyebrow="Recovery" title="If you lose access">
           <Callout title="Keep these in mind">
             <ul className="stack stack--tight">
+              <li>Add a second passkey on another device, so losing one does not lock you out.</li>
               <li>
-                Add a second passkey on another device (a phone, a security key) so that losing
-                one does not lock you out. Passkeys kept in iCloud Keychain or Google Password
-                Manager also follow you to your other devices.
+                Lost your password: reset it from the sign-in page. A reset does not remove a
+                passkey.
               </li>
               <li>
-                Losing your password alone is recoverable: use the sign-in page&apos;s password
-                reset and confirm from your verified inbox. A reset does not remove a passkey.
+                Lost every device with a passkey: only the workspace Owner can reset your passkeys,
+                after checking it is you. No link in any email can.
               </li>
               <li>
-                Losing every device that holds a passkey needs the workspace Owner to reset your
-                passkeys after checking it is you. Nothing in this console, and no link in any
-                email, can remove one.
-              </li>
-              <li>
-                Password resets and email changes are confirmed by email. Treat any message you did
-                not request as a warning that someone else knows your password, and change it
-                immediately.
+                An email you did not ask for means someone may know your password: change it now.
               </li>
             </ul>
           </Callout>
-        </div>
+        </Section>
       </div>
     </>
   );

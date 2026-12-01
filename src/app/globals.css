@@ -7024,3 +7024,12 @@
     margin-top: 4px;
   }
 }
+
+@layer pages {
+  /* A form inside a panel keeps a readable width. */
+  .section__body > .form-group,
+  .section__body > form,
+  .section__body > .passkey-panel {
+    max-width: 880px;
+  }
+}

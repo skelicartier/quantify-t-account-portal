@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Callout } from "@/components/ui/callout";
+import { Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -50,11 +51,15 @@ const VERDICT: Record<OvernightItem["verdict"], { label: string; tone: PillTone 
   "READ-ACROSS": { label: "Read-across", tone: "neutral" },
 };
 
-const SECTIONS: ReadonlyArray<{ key: keyof OvernightBlindSpots["counts"]; title: string }> = [
-  { key: "unbelieved_variables", title: "Unbelieved variables" },
-  { key: "unthresholded_assumptions", title: "Unthresholded assumptions" },
-  { key: "stale_beliefs", title: "Stale beliefs" },
-  { key: "no_thesis", title: "No thesis recorded" },
+const SECTIONS: ReadonlyArray<{
+  key: keyof OvernightBlindSpots["counts"];
+  tag: string;
+  title: string;
+}> = [
+  { key: "unbelieved_variables", tag: "Variables", title: "Unbelieved variables" },
+  { key: "unthresholded_assumptions", tag: "Assumptions", title: "Unthresholded assumptions" },
+  { key: "stale_beliefs", tag: "Beliefs", title: "Stale beliefs" },
+  { key: "no_thesis", tag: "Thesis", title: "No thesis recorded" },
 ];
 
 function href(params: Record<string, string | undefined>): string {
@@ -528,47 +533,63 @@ function Today({
   const spots = brief.blind_spots;
   return (
     <>
-      <p className="overnight-count">{brief.count_line}</p>
-      <StatGrid columns={4} label="This morning">
-        <Stat label="Documents" value={brief.documents_seen} />
-        <Stat
-          label="Moved"
-          value={brief.documents_moving}
-          tone={brief.documents_moving > 0 ? "danger" : "default"}
-        />
-        <Stat label="Held" value={brief.beliefs_held} />
-        <Stat label="Blind spots" value={spots ? spots.total : "—"} />
-      </StatGrid>
-      {spots && spots.total > 0 && (
-        <p className="overnight-note">
-          {spots.teaser}{" "}
-          <Link className="text-link" href={href({ date: brief.date, tab: "blind-spots" })}>
-            See the blind spots
-          </Link>
-        </p>
-      )}
-      {selected === null ? (
-        <EmptyState title={QUIET} />
-      ) : (
-        <div className="overnight">
-          <Rail brief={brief} selected={selected} />
-          <div className="overnight-pane">
-            {selected.kind === "item" ? (
-              <ItemDetail item={brief.items[selected.index]!} />
-            ) : (
-              <DocumentDetail document={brief.documents[selected.index]!} index={selected.index} />
-            )}
+      <Section
+        id="overnight-summary"
+        eyebrow="Brief"
+        title="This morning"
+        description={brief.count_line}
+      >
+        <StatGrid columns={4} label="This morning">
+          <Stat label="Documents" value={brief.documents_seen} />
+          <Stat
+            label="Moved"
+            value={brief.documents_moving}
+            tone={brief.documents_moving > 0 ? "danger" : "default"}
+          />
+          <Stat label="Held" value={brief.beliefs_held} />
+          <Stat label="Blind spots" value={spots ? spots.total : "—"} />
+        </StatGrid>
+        {spots && spots.total > 0 && (
+          <p className="panel-note">
+            {spots.teaser}{" "}
+            <Link className="text-link" href={href({ date: brief.date, tab: "blind-spots" })}>
+              See the blind spots
+            </Link>
+          </p>
+        )}
+      </Section>
+      <Section
+        id="overnight-items"
+        eyebrow="Items"
+        title="What moved and what held"
+        description="Pick a row to read it in full."
+      >
+        {selected === null ? (
+          <EmptyState title={QUIET} />
+        ) : (
+          <div className="overnight">
+            <Rail brief={brief} selected={selected} />
+            <div className="overnight-pane">
+              {selected.kind === "item" ? (
+                <ItemDetail item={brief.items[selected.index]!} />
+              ) : (
+                <DocumentDetail
+                  document={brief.documents[selected.index]!}
+                  index={selected.index}
+                />
+              )}
+            </div>
           </div>
-        </div>
-      )}
-      {(brief.attributions.length > 0 || brief.notes.length > 0) && (
-        <div className="overnight-foot">
-          {brief.notes.map((note, index) => (
-            <p key={`note-${index}`}>{note}</p>
-          ))}
-          {brief.attributions.length > 0 && <p>Sources: {brief.attributions.join(" · ")}</p>}
-        </div>
-      )}
+        )}
+        {(brief.attributions.length > 0 || brief.notes.length > 0) && (
+          <div className="overnight-foot">
+            {brief.notes.map((note, index) => (
+              <p key={`note-${index}`}>{note}</p>
+            ))}
+            {brief.attributions.length > 0 && <p>Sources: {brief.attributions.join(" · ")}</p>}
+          </div>
+        )}
+      </Section>
     </>
   );
 }
@@ -584,24 +605,31 @@ function BlindSpots({ spots }: { spots: OvernightBlindSpots | null }) {
   }
   return (
     <>
-      <p className="overnight-count">{spots.teaser}</p>
-      <StatGrid columns={4} label="Blind spots">
-        {SECTIONS.map((section) => (
-          <Stat key={section.key} label={section.title} value={spots.counts[section.key]} />
-        ))}
-      </StatGrid>
+      <Section
+        id="overnight-blind-summary"
+        eyebrow="Blind spots"
+        title="What the book does not cover"
+        description={spots.teaser}
+      >
+        <StatGrid columns={4} label="Blind spots">
+          {SECTIONS.map((section) => (
+            <Stat key={section.key} label={section.title} value={spots.counts[section.key]} />
+          ))}
+        </StatGrid>
+        <p className="panel-note">
+          A blind spot closes when you record a belief about it in the terminal.
+        </p>
+      </Section>
       {SECTIONS.map((section) => {
         const rows = spots.rows.filter((row) => row.section === section.key);
         if (rows.length === 0) return null;
         return (
-          <section
+          <Section
             key={section.key}
-            className="overnight-section"
-            aria-labelledby={`blind-${section.key}`}
+            id={`blind-${section.key}`}
+            eyebrow={section.tag}
+            title={section.title}
           >
-            <h2 className="overnight-section__title" id={`blind-${section.key}`}>
-              {section.title}
-            </h2>
             <DataTable
               caption={section.title}
               scroll={false}
@@ -626,7 +654,7 @@ function BlindSpots({ spots }: { spots: OvernightBlindSpots | null }) {
                 </tr>
               ))}
             </DataTable>
-          </section>
+          </Section>
         );
       })}
       {spots.rows_total > spots.rows.length && (
@@ -634,9 +662,6 @@ function BlindSpots({ spots }: { spots: OvernightBlindSpots | null }) {
           Showing {spots.rows.length} of {spots.rows_total}; the terminal lists every one.
         </p>
       )}
-      <p className="overnight-note">
-        A blind spot closes when you record a belief about it in the terminal.
-      </p>
     </>
   );
 }
@@ -651,7 +676,12 @@ function Mornings({
   now: number | undefined;
 }) {
   return (
-    <>
+    <Section
+      id="overnight-mornings"
+      eyebrow="History"
+      title="Mornings kept"
+      description={`The last ${keep} mornings are kept.`}
+    >
       <DataTable
         caption="Earlier mornings"
         scroll={false}
@@ -683,8 +713,7 @@ function Mornings({
           </tr>
         ))}
       </DataTable>
-      <p className="overnight-note">The last {keep} mornings are kept.</p>
-    </>
+    </Section>
   );
 }
 

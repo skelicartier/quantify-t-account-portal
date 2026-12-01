@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Section } from "@/components/ui/card";
 import { Checkbox, Field, Input, Select, Textarea, describedBy } from "@/components/ui/field";
 import {
   INITIAL_PROFILE_ACTION_STATE,
@@ -28,25 +29,29 @@ type ProfileFormProps = {
  * column. Introducing each group separately means every row is only as tall as its own
  * content, and the reader gets a heading where they actually need one.
  */
+/** One part of the profile as a panel: its tag, its title, one line, then its fields. */
 function Group({
+  tag,
   title,
   description,
   headingId,
   children,
 }: {
+  tag: string;
   title: string;
   description: string;
   headingId: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="settings-row" aria-labelledby={headingId}>
-      <div className="settings-row__intro">
-        <h2 id={headingId}>{title}</h2>
-        <p>{description}</p>
-      </div>
+    <Section
+      id={headingId.replace(/-heading$/u, "")}
+      eyebrow={tag}
+      title={title}
+      description={description}
+    >
       <div className="form-group">{children}</div>
-    </section>
+    </Section>
   );
 }
 
@@ -64,8 +69,9 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
         </Callout>
       )}
       <Group
+        tag="Identity"
         title="Who you are"
-        description="Saved to your account and visible in the desktop terminal after its next sync."
+        description="Saved to your account; the desktop terminal shows it after its next sync."
         headingId="profile-details-heading"
       >
         <div className="form-grid">
@@ -137,8 +143,9 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
       </Group>
 
       <Group
+        tag="Work"
         title="What you do"
-        description="All optional. None of it changes what you can do — it changes what the terminal assumes when it has to guess."
+        description="All optional: it only changes what the terminal assumes when it has to guess."
         headingId="profile-about-heading"
       >
         <div className="form-grid">
@@ -243,6 +250,7 @@ export function ProfileForm({ profile, action }: ProfileFormProps) {
       </Group>
 
       <Group
+        tag="Markets"
         title="Markets you care about"
         description="These shape the desktop's tab order, its Pulse universe and what a fresh watchlist starts with."
         headingId="profile-focus-heading"
