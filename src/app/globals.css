@@ -6088,7 +6088,7 @@
     word-break: break-all;
   }
 
-  .download-row__sha .button {
+  .download-row__sha > button {
     justify-self: start;
     margin-top: 4px;
   }
