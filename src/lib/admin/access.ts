@@ -34,6 +34,7 @@ import {
   fetchAccountApiAdminConfiguration,
   fetchAccountApiAdminCredentialStatus,
   fetchAccountApiAdminMetrics,
+  fetchAccountApiAdminReleaseFiles,
   fetchAccountApiAdminReleaseStatus,
   fetchAccountApiAdminPlans,
   fetchAccountApiAdminSubscriptions,
@@ -74,6 +75,7 @@ import {
   type AccountApiAdminMetrics,
   type AccountApiAdminReports,
   type AccountApiAdminPlans,
+  type AccountApiAdminReleaseFiles,
   type AccountApiAdminReleaseStatus,
   type AccountApiAdminSubscriptions,
   type AccountApiSubscriptionFilters,
@@ -432,6 +434,8 @@ export type AdminReleaseStatusAccess =
       canPublish: boolean;
       catalogue: ReleaseCatalogue | null;
       catalogueFailure: ReleaseCatalogueFailure | null;
+      /** The desktop installers on record; null when the Account API could not list them. */
+      installerFiles?: AccountApiAdminReleaseFiles | null;
     }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "forbidden"; me: AccountApiMe }
@@ -1497,7 +1501,7 @@ export const getAdminReleaseStatusAccess = cache(async (): Promise<AdminReleaseS
   // Account API and the catalogue from the deploy function, and a deploy function that is
   // unreachable must not take the page down — an operator arriving during an incident needs
   // to see what the requirements are even when the publishing endpoint is not answering.
-  const [releaseStatus, catalogue] = await Promise.all([
+  const [releaseStatus, catalogue, installerFiles] = await Promise.all([
     fetchAccountApiAdminReleaseStatus(accessToken),
     (async (): Promise<ReleaseCatalogue | ReleaseCatalogueFailure> => {
       if (!canPublish) return "forbidden";
@@ -1508,6 +1512,12 @@ export const getAdminReleaseStatusAccess = cache(async (): Promise<AdminReleaseS
         return "unreachable";
       }
     })(),
+    // The installers fail apart too: an Account API that predates them answers 404, and the
+    // page still shows the releases.
+    fetchAccountApiAdminReleaseFiles(accessToken).catch((error: unknown) => {
+      if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+      return null;
+    }),
   ]);
 
   return {
@@ -1518,6 +1528,7 @@ export const getAdminReleaseStatusAccess = cache(async (): Promise<AdminReleaseS
     canPublish,
     catalogue: typeof catalogue === "string" ? null : catalogue,
     catalogueFailure: typeof catalogue === "string" ? catalogue : null,
+    installerFiles,
   };
 });
 

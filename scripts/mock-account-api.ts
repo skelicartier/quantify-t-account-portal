@@ -744,6 +744,108 @@ function fail(
   });
 }
 
+// ---- desktop installers ------------------------------------------------------------
+
+function mockDownloadAccess(persona: Persona, tier: string): string {
+  const forced = String(process.env.MOCK_DOWNLOAD_ACCESS ?? "").trim();
+  if (["trial", "paid", "none", "owner"].includes(forced)) return forced;
+  if (persona === "owner") return "owner";
+  return tier === "free" ? "none" : "paid";
+}
+
+type MockDesktopPlatform = {
+  platform: string;
+  label: string;
+  family: string;
+  available: boolean;
+  install_note: string;
+  version?: string;
+  released_at?: string;
+  file_name?: string;
+  byte_count?: number;
+  sha256?: string;
+  min_os?: string;
+  code_signed?: boolean;
+};
+
+/**
+ * The six platforms as `me/downloads` lists them (account_api/desktop_downloads.PLATFORMS, with
+ * its install notes). MOCK_DOWNLOADS=empty publishes nothing; MOCK_DOWNLOADS=mac publishes only
+ * the Apple silicon disk image, which is the one installer this Mac can build today; anything
+ * else publishes Windows, Apple silicon, AppImage and .deb, none of them code-signed.
+ */
+function mockDesktopPlatforms(): MockDesktopPlatform[] {
+  const mode = String(process.env.MOCK_DOWNLOADS ?? "").trim();
+  const macNote =
+    "Open the disk image and drag Quantify Terminal into Applications, then open it from Applications.";
+  const platforms: Array<{
+    platform: string;
+    label: string;
+    family: string;
+    install_note: string;
+    file?: [fileName: string, bytes: number, minOs: string];
+  }> = [
+    {
+      platform: "windows",
+      label: "Windows",
+      family: "windows",
+      install_note:
+        "Run the installer. It installs for you alone, in your own user folder, with no administrator prompt.",
+      file: ["Quantify-Terminal-Setup-1.4.0.exe", 187_654_321, "Windows 10 or 11, 64-bit"],
+    },
+    {
+      platform: "mac_arm64",
+      label: "macOS (Apple silicon)",
+      family: "mac",
+      install_note: macNote,
+      file: ["Quantify-Terminal-1.4.0.dmg", 274_529_096, "macOS 14 Sonoma or later"],
+    },
+    { platform: "mac_x64", label: "macOS (Intel)", family: "mac", install_note: macNote },
+    {
+      platform: "linux_appimage",
+      label: "Linux (AppImage)",
+      family: "linux",
+      install_note:
+        "Make the file executable (chmod +x) and run it. Nothing is installed system-wide.",
+      file: [
+        "Quantify-Terminal-1.4.0-x86_64.AppImage",
+        301_220_112,
+        "64-bit Linux with glibc 2.39 (Ubuntu 24.04) or later",
+      ],
+    },
+    {
+      platform: "linux_deb",
+      label: "Linux (.deb)",
+      family: "linux",
+      install_note: "Install it with: sudo apt install ./ followed by the file name.",
+      file: ["quantify-terminal_1.4.0_amd64.deb", 296_004_870, "Ubuntu 24.04 or Debian 13, 64-bit"],
+    },
+    {
+      platform: "linux_rpm",
+      label: "Linux (.rpm)",
+      family: "linux",
+      install_note: "Install it with: sudo dnf install ./ followed by the file name.",
+    },
+  ];
+  return platforms.map(({ file, ...row }) => {
+    const published =
+      file !== undefined && mode !== "empty" && (mode !== "mac" || row.platform === "mac_arm64");
+    if (!published || !file) return { ...row, available: false };
+    const [fileName, bytes, minOs] = file;
+    return {
+      ...row,
+      available: true,
+      version: "1.4.0",
+      released_at: "2026-12-01T09:30:00Z",
+      file_name: fileName,
+      byte_count: bytes,
+      sha256: createHash("sha256").update(fileName).digest("hex"),
+      min_os: minOs,
+      code_signed: false,
+    };
+  });
+}
+
 function ok(response: ServerResponse, payload: Record<string, unknown>, status = 200) {
   send(response, status, { ok: true, correlation_id: correlation(), ...payload });
 }
@@ -2669,6 +2771,54 @@ const server = createServer(async (request, response) => {
   }
   if (route === "admin/plans" && method === "GET" && persona === "owner") {
     return ok(response, adminCatalogue());
+  }
+  // The desktop installers (account_api/desktop_downloads.py). MOCK_DOWNLOADS picks what is
+  // published (see mockDesktopPlatforms); MOCK_DOWNLOAD_ACCESS overrides who may download
+  // (trial, paid, none, owner). By default the Owner may, a free account may not, a paid one may.
+  if (route === "me/downloads" && method === "GET") {
+    const access = mockDownloadAccess(persona, me.tier);
+    return ok(response, {
+      access,
+      allowed: access !== "none",
+      platforms: mockDesktopPlatforms(),
+      link_ttl_seconds: 600,
+      generated_at: iso(0),
+    });
+  }
+  const downloadLink = route.match(/^me\/downloads\/([a-z0-9_]+)$/u);
+  if (downloadLink && method === "POST") {
+    const access = mockDownloadAccess(persona, me.tier);
+    if (access === "none") {
+      return fail(response, 403, "download_locked", "Choose a plan to download the desktop app.", {
+        access,
+      });
+    }
+    const chosen = mockDesktopPlatforms().find(
+      (item) => item.platform === downloadLink[1] && item.available,
+    );
+    if (!chosen) {
+      return fail(
+        response,
+        404,
+        "installer_unavailable",
+        "No installer is available for that system yet.",
+        {
+          platform: downloadLink[1],
+        },
+      );
+    }
+    return ok(response, {
+      platform: chosen.platform,
+      version: chosen.version,
+      file_name: chosen.file_name,
+      byte_count: chosen.byte_count,
+      sha256: chosen.sha256,
+      // Shaped like the real presigned GET (https, the object's key, a ten-minute expiry) so
+      // the console's https check passes; `.test` never resolves, and a browser check
+      // intercepts the request rather than letting it leave the machine.
+      url: `https://mock-bucket.example.test/releases/${chosen.version}/${chosen.platform}/${chosen.file_name}?X-Amz-Expires=600&X-Amz-Signature=mock`,
+      expires_at: iso(600_000),
+    });
   }
   // Spending an allowance, against the same USAGE store the entitlement document reads — so
   // a client that reserves here sees the number move when it asks again, and exhausts the
@@ -4918,6 +5068,29 @@ const server = createServer(async (request, response) => {
     return fail(response, 404, "not_found", `No route for ${method} ${route}.`);
   }
 
+  if (route === "admin/releases/files" && method === "GET") {
+    if (!requires("releases:read-status")) return;
+    const files = mockDesktopPlatforms()
+      .filter((item) => item.available)
+      .map((item) => ({
+        version: item.version,
+        platform: item.platform,
+        file_name: item.file_name,
+        object_key: `releases/${item.version}/${item.platform}/${item.file_name}`,
+        byte_count: item.byte_count,
+        sha256: item.sha256,
+        code_signed: item.code_signed,
+        min_os: item.min_os,
+        attached_at: item.released_at,
+        withdrawn: false,
+      }));
+    return ok(response, {
+      files,
+      current: Object.fromEntries(files.map((file) => [file.platform, file.version])),
+      platforms: [],
+      max_byte_count: 8 * 1024 ** 3,
+    });
+  }
   if (route === "admin/releases") {
     if (!requires("releases:read-status")) return;
     return ok(response, {

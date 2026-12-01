@@ -20,6 +20,7 @@ import {
   type ReleaseActionState,
   type ReleaseHistoryEntry,
 } from "@/lib/releases/release-input";
+import type { ManifestPrefill } from "@/lib/downloads/desktop";
 
 type ReleaseAction = (state: ReleaseActionState, formData: FormData) => Promise<ReleaseActionState>;
 
@@ -28,6 +29,8 @@ type ReleaseManagerProps = {
   publish: ReleaseAction;
   rollback: ReleaseAction;
   setDisabled: ReleaseAction;
+  /** The installer fields for one version, from the files attached to it (`?installers=`). */
+  prefill?: ManifestPrefill | null | undefined;
 };
 
 function Result({ state }: { state: ReleaseActionState }) {
@@ -55,9 +58,11 @@ function Result({ state }: { state: ReleaseActionState }) {
 function PublishForm({
   catalogue,
   publish,
+  prefill,
 }: {
   catalogue: ReleaseCatalogue;
   publish: ReleaseAction;
+  prefill: ManifestPrefill | null;
 }) {
   const [state, formAction, pending] = useActionState(publish, INITIAL_RELEASE_ACTION_STATE);
   const id = useId();
@@ -78,6 +83,7 @@ function PublishForm({
               inputMode="decimal"
               autoComplete="off"
               placeholder="1.4.0"
+              defaultValue={prefill?.version}
             />
           </Field>
           <Field
@@ -170,6 +176,7 @@ function PublishForm({
                   type="url"
                   inputMode="url"
                   placeholder="https://…"
+                  defaultValue={prefill?.urls[platform.url]}
                 />
               </Field>
               <Field
@@ -184,6 +191,7 @@ function PublishForm({
                   spellCheck={false}
                   className="mono"
                   placeholder="64 hex characters"
+                  defaultValue={prefill?.checksums[platform.checksum]}
                 />
               </Field>
             </div>
@@ -501,6 +509,7 @@ export function AdminReleaseManager({
   publish,
   rollback,
   setDisabled,
+  prefill = null,
 }: ReleaseManagerProps) {
   // A fragment, not another `.board`: the page already provides one, and a nested grid item
   // takes `min-width: auto`, which stops it shrinking below the min-content width of the
@@ -523,7 +532,18 @@ export function AdminReleaseManager({
         titleId="admin-release-publish-heading"
         description="Writes the manifest every installed desktop reads. It is signed by the release service, not here."
       >
-        <PublishForm catalogue={catalogue} publish={publish} />
+        {prefill && (
+          <Callout tone="neutral" role="status" compact>
+            Filled from the installer files attached to {prefill.version}. Check every field before
+            publishing.
+          </Callout>
+        )}
+        <PublishForm
+          key={prefill?.version ?? "blank"}
+          catalogue={catalogue}
+          publish={publish}
+          prefill={prefill}
+        />
       </Card>
       <Card
         eyebrow="History"

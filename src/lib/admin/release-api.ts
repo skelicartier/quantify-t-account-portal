@@ -274,3 +274,62 @@ export function rollbackRefusalReason(manifest: Record<string, unknown>): string
   if (!String(manifest.version ?? "").trim()) return "That release has no version.";
   return "";
 }
+
+const releaseFileResultSchema = z.object({
+  ok: z.literal(true),
+  file: z
+    .object({
+      version: z.string().max(40),
+      platform: z.string().max(40),
+      file_name: z.string().max(160),
+      object_key: z.string().max(400),
+      byte_count: z.number().int().positive(),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+      code_signed: z.boolean(),
+      min_os: z.string().max(80),
+      withdrawn: z.boolean(),
+    })
+    .passthrough(),
+});
+
+export type ReleaseFileResult = z.infer<typeof releaseFileResultSchema>["file"];
+
+/** What `release_files_attach` takes: the file as stated, and where it is now. */
+export type ReleaseFileAttachment = {
+  version: string;
+  platform: string;
+  file_name: string;
+  byte_count: number;
+  sha256: string;
+  code_signed: boolean;
+  min_os: string;
+} & ({ source: "upload"; upload_key: string } | { source: "bucket" });
+
+/**
+ * Check an installer against S3's own SHA-256 and list it for customers' downloads. The
+ * function copies an upload into `releases/` itself; the console only names it.
+ */
+export async function attachReleaseFile(
+  accessToken: string,
+  attachment: ReleaseFileAttachment,
+  options: ReleaseFetchOptions = {},
+): Promise<ReleaseFileResult> {
+  const parsed = releaseFileResultSchema.safeParse(
+    await callReleaseApi("release_files_attach", accessToken, { ...options, body: attachment }),
+  );
+  if (!parsed.success) throw new ReleaseApiUnavailableError();
+  return parsed.data.file;
+}
+
+/** Stop, or start again, offering one version's installer for one platform. */
+export async function withdrawReleaseFile(
+  accessToken: string,
+  body: { version: string; platform: string; withdrawn: boolean },
+  options: ReleaseFetchOptions = {},
+): Promise<ReleaseFileResult> {
+  const parsed = releaseFileResultSchema.safeParse(
+    await callReleaseApi("release_files_withdraw", accessToken, { ...options, body }),
+  );
+  if (!parsed.success) throw new ReleaseApiUnavailableError();
+  return parsed.data.file;
+}
