@@ -214,9 +214,9 @@ const FEATURE_UNITS: Record<FeatureKey, string> = {
 };
 
 const FEATURE_NOTES: Record<FeatureKey, string> = {
-  ai_chat: "Metered. Each message spends one.",
-  deep_research: "Metered. Each report spends one.",
-  pulse_universe: "A ceiling on how many symbols Pulse covers. Pulse itself is never metered.",
+  ai_chat: "Each message counts as one.",
+  deep_research: "Each report counts as one.",
+  pulse_universe: "How many symbols Pulse covers. Using Pulse is not counted.",
   tracked_symbols: "A ceiling on how many symbols may be tracked at once.",
   watchlists: "A ceiling on how many watchlists may exist at once.",
   portfolios: "A ceiling on how many portfolios may exist at once.",
@@ -225,7 +225,7 @@ const FEATURE_NOTES: Record<FeatureKey, string> = {
   point_in_time: "Data as it stood on a past date, without later restatements.",
   export: "Downloading data out of the terminal.",
   intelligence:
-    "Lets a model read an objective or a typed phrase the terminal did not recognise on its own. Off does not mean no intelligence: the command bar and the planner read the common phrasings deterministically on every plan.",
+    "Lets AI read an objective or a phrase the terminal did not recognise. Without it, the command bar still reads the common phrasings.",
   api_access:
     "Programmatic access to the terminal's data. In Enterprise; an add-on on the other plans.",
 };

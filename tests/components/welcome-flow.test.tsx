@@ -123,12 +123,12 @@ it("keeps everything typed when a profile save is refused, and marks only the wr
   renderFlow({ updateProfile });
 
   await user.type(screen.getByLabelText("Firm"), "Northwind Capital");
-  await user.type(screen.getByLabelText("Role"), "Analyst");
+  await user.type(screen.getByLabelText("Occupation"), "Analyst");
   await user.click(screen.getByRole("button", { name: "Save and continue" }));
 
   expect(await screen.findByText("Last name is required.")).toBeInTheDocument();
   expect(screen.getByLabelText("Firm")).toHaveValue("Northwind Capital");
-  expect(screen.getByLabelText("Role")).toHaveValue("Analyst");
+  expect(screen.getByLabelText("Occupation")).toHaveValue("Analyst");
   expect(screen.getByLabelText("First name")).toHaveValue("Uma");
   expect(screen.getByLabelText("Last name")).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByLabelText("Firm")).not.toHaveAttribute("aria-invalid", "true");

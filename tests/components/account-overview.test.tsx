@@ -74,7 +74,9 @@ describe("AccountOverview", () => {
       "href",
       "/account/sessions",
     );
-    expect(screen.getByText("Login Success")).toBeVisible();
+    expect(
+      within(screen.getAllByRole("region", { name: "Recent activity" })[0]!).getByText("Signed in"),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: "All activity" })).toHaveAttribute(
       "href",
       "/account/activity",

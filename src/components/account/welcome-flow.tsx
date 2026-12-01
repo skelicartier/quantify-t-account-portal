@@ -128,7 +128,7 @@ const PROFILE_FIELDS = [
   { name: "firstName", label: "First name", autoComplete: "given-name", optional: false },
   { name: "lastName", label: "Last name", autoComplete: "family-name", optional: false },
   { name: "company", label: "Firm", autoComplete: "organization", optional: true },
-  { name: "occupation", label: "Role", autoComplete: "organization-title", optional: true },
+  { name: "occupation", label: "Occupation", autoComplete: "organization-title", optional: true },
   { name: "country", label: "Country", autoComplete: "country-name", optional: true },
   { name: "phone", label: "Phone", autoComplete: "tel", optional: true },
 ] as const;

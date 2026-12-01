@@ -40,7 +40,7 @@ describe("AccountSessions", () => {
 
     expect(screen.getByRole("heading", { name: "Sessions" })).toBeVisible();
     expect(screen.getByText("Safari on macOS")).toBeVisible();
-    expect(screen.getAllByText("Desktop")).toHaveLength(2);
+    expect(screen.getAllByText("Desktop app")).toHaveLength(2);
     const table = screen.getByRole("table");
     expect(within(table).getByText("Active")).toBeVisible();
     expect(within(table).getByText("Revoked")).toBeVisible();

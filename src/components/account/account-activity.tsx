@@ -6,7 +6,11 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AccountActivityEventDto } from "@/lib/dto/session";
-import { formatLabel } from "@/lib/format";
+import {
+  customerEventLabel,
+  customerSourceLabel,
+  isCustomerVisibleEvent,
+} from "@/lib/account/customer-words";
 
 type AccountActivityProps = {
   events: AccountActivityEventDto[];
@@ -17,10 +21,11 @@ const COLUMNS = [
   { key: "when", label: "When" },
   { key: "event", label: "Event" },
   { key: "outcome", label: "Outcome" },
-  { key: "surface", label: "Surface" },
+  { key: "surface", label: "Where" },
 ] as const;
 
-export function AccountActivity({ events, now }: AccountActivityProps) {
+export function AccountActivity({ events: recorded, now }: AccountActivityProps) {
+  const events = recorded.filter((event) => isCustomerVisibleEvent(event.eventType));
   const lastEvent = events[0]?.occurredAt ?? null;
   const flagged = events.filter(
     (event) => event.outcome === "blocked" || event.outcome === "failure",
@@ -54,7 +59,7 @@ export function AccountActivity({ events, now }: AccountActivityProps) {
             empty={
               <EmptyState
                 title="No security events were recorded for this account."
-                description="Sign-ins, password changes and session events will show up here."
+                description="Sign-ins, password changes and signed-in devices will show up here."
               />
             }
           >
@@ -64,12 +69,12 @@ export function AccountActivity({ events, now }: AccountActivityProps) {
                   <Timestamp value={event.occurredAt} now={now} mode="both" />
                 </td>
                 <td>
-                  <span className="data-table__primary">{formatLabel(event.eventType)}</span>
+                  <span className="data-table__primary">{customerEventLabel(event.eventType)}</span>
                 </td>
                 <td>
                   <StatusPill value={event.outcome} />
                 </td>
-                <td>{formatLabel(event.source)}</td>
+                <td>{customerSourceLabel(event.source)}</td>
               </tr>
             ))}
           </DataTable>

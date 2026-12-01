@@ -136,7 +136,7 @@ describe("AccountSubscription", () => {
     render(<AccountSubscription view={view} now={NOW} />);
 
     expect(screen.getByRole("heading", { name: "Terminal" })).toBeVisible();
-    expect(screen.getByText("Claude Haiku")).toBeVisible();
+    expect(screen.getByText("Fast")).toBeVisible();
 
     const chat = cellsOf(screen.getByRole("row", { name: /AI chat/iu }));
     expect(chat[1]).toHaveTextContent("300 messages a month");
@@ -145,7 +145,7 @@ describe("AccountSubscription", () => {
 
   it("shows the research model when the plan has one, and no row when it has none", () => {
     const { rerender } = render(<AccountSubscription view={view} now={NOW} />);
-    expect(screen.queryByText("Research model")).not.toBeInTheDocument();
+    expect(screen.queryByText("Deep Research AI")).not.toBeInTheDocument();
 
     rerender(
       <AccountSubscription
@@ -153,8 +153,8 @@ describe("AccountSubscription", () => {
         now={NOW}
       />,
     );
-    expect(screen.getByText("Research model")).toBeVisible();
-    expect(screen.getByText("Claude Sonnet")).toBeVisible();
+    expect(screen.getByText("Deep Research AI")).toBeVisible();
+    expect(screen.getByText("Standard")).toBeVisible();
   });
 
   it("says nothing extra about an allowance that is simply the plan's", () => {
@@ -179,8 +179,9 @@ describe("AccountSubscription", () => {
 
     const research = cellsOf(screen.getByRole("row", { name: /Deep Research/iu }));
     expect(research[1]).toHaveTextContent("100 reports a month");
-    expect(research[1]).toHaveTextContent("Granted for your account");
-    expect(research[1]).toHaveTextContent("Northgate pilot, agreed 60 days");
+    expect(research[1]).toHaveTextContent("Set for your account by Quantify Terminal");
+    // The staff's reason is a note for colleagues, never shown to the customer.
+    expect(research[1]).not.toHaveTextContent("Northgate pilot, agreed 60 days");
     // The plan's own figure earns its place here, because this is the case where it differs.
     expect(research[1]).toHaveTextContent("Terminal includes 12 reports a month");
   });
@@ -189,7 +190,7 @@ describe("AccountSubscription", () => {
     render(<AccountSubscription view={view} now={NOW} />);
 
     const research = cellsOf(screen.getByRole("row", { name: /Deep Research/iu }));
-    expect(research[1]).toHaveTextContent("Granted for your account");
+    expect(research[1]).toHaveTextContent("Set for your account by Quantify Terminal");
     expect(research[1]).not.toHaveTextContent("Terminal includes");
   });
 
@@ -222,7 +223,7 @@ describe("AccountSubscription", () => {
     render(<AccountSubscription view={view} now={NOW} />);
 
     const pulse = cellsOf(screen.getByRole("row", { name: /Pulse universe/iu }));
-    expect(pulse[2]).toHaveTextContent("Not metered");
+    expect(pulse[2]).toHaveTextContent("Not counted");
 
     // And it is not a headline figure either. "Pulse — never metered" was a tile in the
     // allowances grid: not a number, and beside two live counters it read as though it were.
@@ -233,7 +234,7 @@ describe("AccountSubscription", () => {
     const { rerender } = render(<AccountSubscription view={view} now={NOW} />);
 
     const history = screen.getByRole("table", { name: "Changes to your plan" });
-    expect(within(history).getByRole("row", { name: /Override changed/iu })).toBeVisible();
+    expect(within(history).getByRole("row", { name: /Allowance changed by Quantify Terminal/iu })).toBeVisible();
 
     rerender(
       <AccountSubscription view={{ ...view, history: [], historyUnavailable: true }} now={NOW} />,

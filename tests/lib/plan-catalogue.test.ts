@@ -100,7 +100,7 @@ describe("plan catalogue", () => {
       expect(planDefault(plan, "intelligence")).toEqual({ kind: "boolean", enabled: true });
     }
     expect(featureLabel("intelligence")).toBe("Model-assisted intelligence");
-    expect(featureNote("intelligence")).toContain("deterministically");
+    expect(featureNote("intelligence")).toContain("the command bar still reads the common phrasings");
   });
 
   it("runs every plan on one provider", () => {

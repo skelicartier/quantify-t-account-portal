@@ -17,7 +17,6 @@ import type { AccountApiEntitlementFeature } from "@/lib/admin/account-api";
 import {
   allowanceStanding,
   canonicalPlan,
-  modelLabel,
   featureLabel,
   featureNote,
   featureUnit,
@@ -32,7 +31,7 @@ import {
 } from "@/lib/admin/plan-catalogue";
 import { DOWNLOAD_PATH, WELCOME_PATH } from "@/lib/account/commerce";
 import { formatUsd } from "@/lib/admin/plans";
-import { subscriptionEventLabel } from "@/lib/admin/subscription";
+import { customerEventLabel, customerModelLabel } from "@/lib/account/customer-words";
 import type { AccountSubscriptionView } from "@/lib/dal/subscription";
 import { formatNumber } from "@/lib/format";
 
@@ -217,12 +216,14 @@ export function AccountSubscription({
               <KeyValueRow label="Plan">
                 <Badge>{planLabel(plan)}</Badge>
               </KeyValueRow>
-              <KeyValueRow label="Chat model">
-                {noPlan ? "Not in a plan" : modelLabel(entitlements.chat_model) || "Not published"}
+              <KeyValueRow label="AI chat">
+                {noPlan
+                  ? "Not in a plan"
+                  : customerModelLabel(entitlements.chat_model) || "Not included"}
               </KeyValueRow>
               {entitlements.research_model && !noPlan && (
-                <KeyValueRow label="Research model">
-                  {modelLabel(entitlements.research_model)}
+                <KeyValueRow label="Deep Research AI">
+                  {customerModelLabel(entitlements.research_model)}
                 </KeyValueRow>
               )}
               {entitlements.ai_daily_budget_usd !== undefined && (
@@ -313,7 +314,8 @@ export function AccountSubscription({
                             which is a different and larger number. */}
                         {granted ? (
                           <span className="data-table__secondary">
-                            {`Granted for your account${entry.reason ? ` · ${entry.reason}` : ""}`}
+                            {/* Never the staff's reason: a note written for colleagues. */}
+                            {"Set for your account by Quantify Terminal"}
                             {differs &&
                               ` · ${planLabel(plan)} includes ${describeIncluded(feature, included)}`}
                           </span>
@@ -326,7 +328,9 @@ export function AccountSubscription({
                         ) : null}
                       </>
                     ) : (
-                      <span className="quiet">Not published</span>
+                      <span className="quiet">
+                        {feature === "api_access" ? "Add-on" : "Not included"}
+                      </span>
                     )}
                   </td>
                   <td>
@@ -349,7 +353,7 @@ export function AccountSubscription({
                         />
                       </>
                     ) : (
-                      <span className="quiet">Not metered</span>
+                      <span className="quiet">Not counted</span>
                     )}
                   </td>
                   <td>
@@ -390,9 +394,7 @@ export function AccountSubscription({
                   <Timestamp value={event.occurredAt} now={now} mode="both" fallback="Unknown" />
                 </td>
                 <td>
-                  <span className="data-table__primary">
-                    {subscriptionEventLabel(event.eventType)}
-                  </span>
+                  <span className="data-table__primary">{customerEventLabel(event.eventType)}</span>
                 </td>
                 <td>
                   <StatusPill value={event.outcome} />

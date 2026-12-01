@@ -87,7 +87,7 @@ export default async function SecurityPage({
                 passkey.
               </li>
               <li>
-                Lost every device with a passkey: only the workspace Owner can reset your passkeys,
+                Lost every device with a passkey: only Quantify Terminal can reset your passkeys,
                 after checking it is you. No link in any email can.
               </li>
               <li>

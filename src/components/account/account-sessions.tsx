@@ -6,7 +6,7 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AccountSessionDto, AccountSessionStatus } from "@/lib/dto/session";
-import { formatLabel } from "@/lib/format";
+import { customerSourceLabel } from "@/lib/account/customer-words";
 
 type AccountSessionsProps = {
   sessions: AccountSessionDto[];
@@ -66,9 +66,11 @@ export function AccountSessions({ sessions, now }: AccountSessionsProps) {
               <tr key={session.id}>
                 <td>
                   <span className="data-table__primary">
-                    {session.deviceName ?? formatLabel(session.source)}
+                    {session.deviceName ?? customerSourceLabel(session.source)}
                   </span>
-                  <span className="data-table__secondary">{formatLabel(session.source)}</span>
+                  <span className="data-table__secondary">
+                    {customerSourceLabel(session.source)}
+                  </span>
                 </td>
                 <td>
                   <StatusPill value={session.status} />

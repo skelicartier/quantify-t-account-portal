@@ -14,7 +14,11 @@ import { planLabel } from "@/lib/admin/plan-catalogue";
 import { roleLabel } from "@/lib/admin/role-labels";
 import type { AccountOverviewDto } from "@/lib/dto/account";
 import type { AccountActivityEventDto, AccountSessionDto } from "@/lib/dto/session";
-import { formatLabel } from "@/lib/format";
+import {
+  customerEventLabel,
+  customerSourceLabel,
+  isCustomerVisibleEvent,
+} from "@/lib/account/customer-words";
 
 type AccountOverviewProps = {
   account: AccountOverviewDto;
@@ -60,7 +64,8 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
   const needs = needsFor(account);
   const ready = account.profileState === "ready";
   const live = sessions?.filter((session) => session.status === "active") ?? null;
-  const recent = events?.slice(0, 6) ?? null;
+  const recent =
+    events?.filter((event) => isCustomerVisibleEvent(event.eventType)).slice(0, 6) ?? null;
   // A failed profile read is not "Free": say nothing rather than the wrong plan.
   const plan = ready ? planLabel(account.subscriptionTier) : "Unavailable";
   return (
@@ -182,9 +187,11 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
                 <tr key={session.id}>
                   <td>
                     <span className="data-table__primary">
-                      {session.deviceName ?? formatLabel(session.source)}
+                      {session.deviceName ?? customerSourceLabel(session.source)}
                     </span>
-                    <span className="data-table__secondary">{formatLabel(session.source)}</span>
+                    <span className="data-table__secondary">
+                      {customerSourceLabel(session.source)}
+                    </span>
                   </td>
                   <td>
                     <Timestamp value={session.lastSeenAt} now={now} />
@@ -202,7 +209,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
           eyebrow="Activity"
           id="recent"
           title="Recent activity"
-          description="Sign-ins, password changes and session events on your account."
+          description="Sign-ins, password changes and devices on your account."
           actions={
             <Link className="btn btn--small" href="/account/activity">
               All activity
@@ -225,7 +232,7 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
               empty={
                 <EmptyState
                   title="Nothing recorded yet."
-                  description="Sign-ins, password changes and session events appear here."
+                  description="Sign-ins, password changes and devices appear here."
                 />
               }
             >
@@ -235,12 +242,14 @@ export function AccountOverview({ account, sessions, events, role, now }: Accoun
                     <Timestamp value={event.occurredAt} now={now} />
                   </td>
                   <td>
-                    <span className="data-table__primary">{formatLabel(event.eventType)}</span>
+                    <span className="data-table__primary">
+                      {customerEventLabel(event.eventType)}
+                    </span>
                   </td>
                   <td>
                     <StatusPill value={event.outcome} />
                   </td>
-                  <td>{formatLabel(event.source)}</td>
+                  <td>{customerSourceLabel(event.source)}</td>
                 </tr>
               ))}
             </DataTable>
