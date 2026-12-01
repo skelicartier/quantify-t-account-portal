@@ -8,26 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { AccountApiAdminUserFilters } from "@/lib/admin/account-api";
 import { roleLabel } from "@/lib/admin/role-labels";
-import { ADMIN_PAGINATION_BOUNDS, type UserDirectoryView } from "@/lib/search-params";
+import {
+  ADMIN_PAGINATION_BOUNDS,
+  USER_VIEW_PLANS,
+  USER_VIEW_ROLES,
+  type UserDirectoryView,
+  type UserViewPlan,
+} from "@/lib/search-params";
 
 /** How long typing must pause before the directory is searched. */
 export const SEARCH_TYPING_DELAY_MS = 350;
 
-const ROLE_OPTIONS = [
-  "owner",
-  "admin",
-  "support_manager",
-  "billing_manager",
-  "auditor",
-  "support",
-  "user",
-] as const;
+const ROLE_OPTIONS = USER_VIEW_ROLES;
 
 const PLAN_OPTIONS = [
-  { value: "free", label: "Free" },
-  { value: "pro", label: "Pro" },
-  { value: "desk", label: "Desk" },
-  { value: "teams", label: "Teams" },
+  { value: "pro", label: "Terminal" },
+  { value: "desk", label: "Terminal Pro" },
+  { value: "teams", label: "Enterprise" },
+  { value: "trial", label: "On a trial" },
+  { value: "none", label: "No plan" },
 ] as const;
 
 export function usersHref(
@@ -50,7 +49,7 @@ export function usersHref(
 type UsersDirectoryProps = {
   filters: AccountApiAdminUserFilters;
   limit: number;
-  /** The role and plan filters and the order, which the console applies to the page. */
+  /** The role and plan filters and the order, which the service applies to every account. */
   view?: UserDirectoryView | undefined;
   /** The server-rendered directory table; dimmed while a new search is in flight. */
   children: ReactNode;
@@ -103,11 +102,8 @@ export function UsersDirectory({ filters, limit, view = {}, children }: UsersDir
         limit,
         {
           ...(nextView.role ? { role: nextView.role } : {}),
-          ...(nextView.plan === "free" ||
-          nextView.plan === "pro" ||
-          nextView.plan === "desk" ||
-          nextView.plan === "teams"
-            ? { plan: nextView.plan }
+          ...((USER_VIEW_PLANS as readonly string[]).includes(nextView.plan)
+            ? { plan: nextView.plan as UserViewPlan }
             : {}),
           ...(sort ? { sort, direction } : {}),
         },

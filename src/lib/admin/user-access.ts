@@ -65,3 +65,14 @@ export function applicationsLabel(count: number): string {
     ? "1 application is awaiting review"
     : `${count} applications are awaiting review`;
 }
+
+/**
+ * When the account was last active: the service's own record (backend release 2: the newest of
+ * sign-in, token refresh and its entitlement read), or its last sign-in on an older service.
+ */
+export function lastActiveOf(user: {
+  last_active_at?: string | undefined;
+  last_login_at: string;
+}): string {
+  return user.last_active_at || user.last_login_at;
+}

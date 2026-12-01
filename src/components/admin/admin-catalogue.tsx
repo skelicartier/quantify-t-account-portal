@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, type FormEvent } from "react";
+
+import { useKeptFormAction } from "@/lib/forms/kept-form";
 
 import type { PlanEditAction } from "@/components/admin/admin-plan-editor";
 import { Button } from "@/components/ui/button";
@@ -60,7 +62,10 @@ export function AdminModulesEditor({
   action: PlanEditAction;
 }) {
   const [selected, setSelected] = useState<string>("pro");
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_PLAN_EDIT_STATE,
+  );
   const plan = document.plans.find((entry) => entry.plan === selected) ?? document.plans[0];
   if (!plan) return null;
   const tabs = matrixTabs(document);
@@ -80,7 +85,12 @@ export function AdminModulesEditor({
           ))}
         </Select>
       </Field>
-      <form key={`${plan.plan}-${plan.revision}`} className="role-form" action={formAction}>
+      <form
+        key={`${plan.plan}-${plan.revision}`}
+        className="role-form"
+        action={formAction}
+        onSubmit={onSubmit}
+      >
         <input type="hidden" name="plan" value={plan.plan} />
         <input type="hidden" name="expectedRevision" value={plan.revision} />
         <fieldset className="module-grid">
@@ -163,6 +173,7 @@ function AddonForm({
   revision,
   definition,
   formAction,
+  onSubmit,
   pending,
   state,
   dataPacksLabel,
@@ -173,6 +184,8 @@ function AddonForm({
   revision: number;
   definition: AccountApiCatalogueAddon;
   formAction: (formData: FormData) => void;
+  /** Sends the form by hand, so a refusal leaves what was typed in place. */
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   pending: boolean;
   state: AdminPlanEditState;
   dataPacksLabel: string;
@@ -183,7 +196,7 @@ function AddonForm({
   const fieldError = (field: string) => (invalid(field) ? state.message : undefined);
   const tabs = matrixTabs(document);
   return (
-    <form className="role-form" action={formAction} noValidate>
+    <form className="role-form" action={formAction} onSubmit={onSubmit} noValidate>
       <input type="hidden" name="expectedRevision" value={revision} />
       <input type="hidden" name="kind" value={kind} />
       {isNew && <input type="hidden" name="new" value="on" />}
@@ -486,7 +499,10 @@ export function AdminAddonEditor({
 }) {
   const addons = document.addons ?? [];
   const [selected, setSelected] = useState<string>(addons[0]?.key ?? "new:feature");
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_PLAN_EDIT_STATE,
+  );
   const newKind = NEW_KEYS[selected];
   const entry = addons.find((candidate) => candidate.key === selected);
   const definition = newKind ? blankAddon(newKind) : entry?.definition;
@@ -523,6 +539,7 @@ export function AdminAddonEditor({
         revision={entry?.revision ?? 0}
         definition={definition}
         formAction={formAction}
+        onSubmit={onSubmit}
         pending={pending}
         state={
           state.plan === undefined || state.plan === selected || newKind
@@ -547,7 +564,10 @@ export function AdminListingEditor({
 }) {
   const listings = document.listings ?? [];
   const [selected, setSelected] = useState<string>(listings[0]?.plan ?? "pro");
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_PLAN_EDIT_STATE,
+  );
   const entry = listings.find((candidate) => candidate.plan === selected);
   if (!entry) return null;
   const listing = entry.listing;
@@ -575,6 +595,7 @@ export function AdminListingEditor({
         key={`${entry.plan}-${entry.revision}`}
         className="role-form"
         action={formAction}
+        onSubmit={onSubmit}
         noValidate
       >
         <input type="hidden" name="plan" value={entry.plan} />

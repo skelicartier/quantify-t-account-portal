@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+
+import { useKeptFormAction } from "@/lib/forms/kept-form";
 
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -47,7 +49,10 @@ export function AdminDataRightEditor({
   const [use, setUse] = useState<DataRightsUse>("export");
   const [choice, setChoice] = useState<DataRightChoice>("allow");
   const [scope, setScope] = useState<DataRightsScope>("owner_only");
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_DATA_RIGHT_EDIT_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_DATA_RIGHT_EDIT_STATE,
+  );
 
   const source = document.sources.find((entry) => entry.id === sourceId);
   if (!source) return null;
@@ -61,7 +66,7 @@ export function AdminDataRightEditor({
   const invalid = (field: string) => state.status === "error" && state.field === field;
 
   return (
-    <form className="role-form" action={formAction}>
+    <form className="role-form" action={formAction} onSubmit={onSubmit}>
       {/* The revision this form was drawn from, for this source and use. */}
       <input type="hidden" name="expectedRevision" value={cell.revision} />
       <div className="form-grid">

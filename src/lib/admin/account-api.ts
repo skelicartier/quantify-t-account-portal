@@ -421,6 +421,10 @@ const adminUserSummarySchema = z
         created_at: z.string().max(64),
         last_login_at: z.string().max(64),
         updated_at: z.string().max(64),
+        // The newest of sign-in, token refresh and the account's own entitlement read, written
+        // at most every five minutes (backend release 2), or "" when never. Optional so an
+        // older service still reads; declared because this object is strict.
+        last_active_at: z.string().max(64).optional(),
       })
       .strict(),
     role: adminUserRoleSchema,
@@ -791,6 +795,15 @@ export const accountApiAdminSupportSchema = z
     can_manage: z.boolean(),
     statuses: z.array(supportStatusSchema).max(8),
     priorities: z.array(supportPrioritySchema).max(8),
+    // Counts over the conversations answered (backend release 2): with `account_id`, one
+    // account's. Optional for an older service; declared because this object is strict.
+    counts: z
+      .object({
+        total: z.number().int().nonnegative(),
+        unread: z.number().int().nonnegative(),
+        by_status: z.record(z.string().max(32), z.number().int().nonnegative()),
+      })
+      .optional(),
   })
   .strict();
 
@@ -2286,7 +2299,30 @@ export type AccountApiAdminUserFilters = {
   status?: AdminUserStatusFilter | undefined;
   /** The applications queue: only accounts whose access is in this state. */
   access?: AccessStatusValue | undefined;
+  /** Staff role, or `user` for no staff role (backend release 2, applied in SQL). */
+  role?: AdminUserRoleFilter | undefined;
+  /** The stored plan, or `trial` (no plan, live trial) or `none` (no plan, no trial). */
+  plan?: AdminUserPlanFilter | undefined;
+  sort?: AdminUserSort | undefined;
+  order?: "asc" | "desc" | undefined;
 };
+
+/** `admin/users?role=`, as the service takes it; anything else is refused with a 400. */
+export const ADMIN_USER_ROLE_FILTERS = [
+  "owner",
+  "admin",
+  "support",
+  "billing_manager",
+  "auditor",
+  "user",
+] as const;
+export type AdminUserRoleFilter = (typeof ADMIN_USER_ROLE_FILTERS)[number];
+/** `admin/users?plan=`: Terminal, Terminal Pro, Enterprise, on a trial, or no plan. */
+export const ADMIN_USER_PLAN_FILTERS = ["pro", "desk", "teams", "trial", "none"] as const;
+export type AdminUserPlanFilter = (typeof ADMIN_USER_PLAN_FILTERS)[number];
+/** `admin/users?sort=`. */
+export const ADMIN_USER_SORTS = ["joined", "name", "plan", "last_active"] as const;
+export type AdminUserSort = (typeof ADMIN_USER_SORTS)[number];
 
 type AccountApiAdminUsersOptions = AccountApiFetchOptions &
   AccountApiAdminUserFilters & {
@@ -3575,9 +3611,21 @@ export const GRANTABLE_STAFF_ROLES = [
 
 export async function fetchAccountApiAdminSupport(
   accessToken: string,
-  options: AccountApiFetchOptions = {},
+  options: AccountApiFetchOptions & { accountId?: string | undefined } = {},
 ): Promise<AccountApiAdminSupport> {
-  const payload = await fetchAccountApiJson("admin/support", accessToken, options);
+  const { accountId, ...rest } = options;
+  let query = rest.query;
+  if (accountId !== undefined) {
+    // One account's conversations only (backend release 2): the user page reads its own part of
+    // the queue instead of the whole of it.
+    const parsed = z.guid().safeParse(accountId.trim().toLowerCase());
+    if (!parsed.success) throw new AccountApiUnavailableError();
+    query = { ...(query ?? {}), account_id: parsed.data };
+  }
+  const payload = await fetchAccountApiJson("admin/support", accessToken, {
+    ...rest,
+    ...(query ? { query } : {}),
+  });
   return parseAccountApiPayload(accountApiAdminSupportSchema, payload, "admin/support", "GET");
 }
 
@@ -3805,7 +3853,18 @@ export async function fetchAccountApiAdminUsers(
   accessToken: string,
   options: AccountApiAdminUsersOptions = {},
 ): Promise<AccountApiAdminUsers> {
-  const { limit = 50, offset = 0, q, status, access, ...fetchOptions } = options;
+  const {
+    limit = 50,
+    offset = 0,
+    q,
+    status,
+    access,
+    role,
+    plan,
+    sort,
+    order,
+    ...fetchOptions
+  } = options;
   const query: Record<string, string> = {
     ...(fetchOptions.query ?? {}),
     limit: String(limit),
@@ -3815,6 +3874,10 @@ export async function fetchAccountApiAdminUsers(
   if (text) query.q = text.slice(0, 120);
   if (status) query.status = status;
   if (access) query.access = access;
+  if (role && (ADMIN_USER_ROLE_FILTERS as readonly string[]).includes(role)) query.role = role;
+  if (plan && (ADMIN_USER_PLAN_FILTERS as readonly string[]).includes(plan)) query.plan = plan;
+  if (sort && (ADMIN_USER_SORTS as readonly string[]).includes(sort)) query.sort = sort;
+  if (order === "asc" || order === "desc") query.order = order;
   const payload = await fetchAccountApiJson("admin/users", accessToken, {
     ...fetchOptions,
     query,
@@ -5534,4 +5597,82 @@ export async function updateAccountApiAdminDataSourcesPack(
     method: "PUT",
   });
   return parseAccountApiPayload(accountApiAdminDataSourcesUpdateSchema, payload, route, "PUT");
+}
+
+// --------------------------------------------------------------- the admin Overview
+// `GET admin/overview` (backend release 2): one cheap read for the Overview, aggregated in SQL.
+// Owner and Admin (`account:read-any`). Money is in the currency's smallest unit (paise, cents),
+// before GST, from catalogue list prices of live subscriptions. The schema takes unknown fields.
+
+const overviewCountSchema = z.object({
+  accounts: z.number().int().nonnegative().optional(),
+  subscriptions: z.number().int().nonnegative().optional(),
+});
+
+export const accountApiAdminOverviewSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  generated_at: z.string().max(64).nullable().optional(),
+  accounts: z.object({
+    total: z.number().int().nonnegative(),
+    by_access: z.record(z.string().max(20), z.number().int().nonnegative()),
+    pending_approval: z.number().int().nonnegative(),
+    inactive: z.number().int().nonnegative(),
+  }),
+  subscriptions: z.object({
+    by_plan: z.record(z.string().max(20), overviewCountSchema),
+    by_addon: z.record(z.string().max(40), overviewCountSchema),
+  }),
+  revenue: z.object({
+    mrr: z.record(z.string().max(3), z.number().int().nonnegative()),
+    mrr_display: z.record(z.string().max(3), z.string().max(40)),
+    before_gst: z.boolean(),
+    basis: z.string().max(300),
+    unpriced_subscriptions: z.number().int().nonnegative(),
+  }),
+  trials: z.object({
+    live: z.number().int().nonnegative(),
+    ending_within_7_days: z.number().int().nonnegative(),
+  }),
+  payment_problems: z.object({
+    past_due: z.number().int().nonnegative(),
+    halted_last_30_days: z.number().int().nonnegative(),
+  }),
+  approvals: z.object({
+    pending: z.number().int().nonnegative(),
+    signup_approval: z.string().max(20),
+  }),
+  ai: z.object({
+    recorded: z.boolean(),
+    today_usd: z.number().nonnegative().nullable(),
+    month_usd: z.number().nonnegative().nullable(),
+    month_reserved_usd: z.number().nonnegative().nullable().optional(),
+    monthly_budget_usd: z.number().nonnegative().nullable(),
+    month_percent: z.number().nonnegative().nullable(),
+  }),
+  market_data: z.object({
+    state: z.string().max(20),
+    credits: z.object({
+      this_minute: z.number().int().nonnegative(),
+      budget_per_minute: z.number().int().nonnegative(),
+      today: z.number().int().nonnegative(),
+      daily_limit: z.number().int().positive().nullable(),
+    }),
+    streaming: z.object({
+      state: z.string().max(20),
+      symbols: z.number().int().nonnegative(),
+      budget: z.number().int().nonnegative(),
+      peak_today: z.number().int().nonnegative(),
+    }),
+  }),
+});
+
+export type AccountApiAdminOverview = z.infer<typeof accountApiAdminOverviewSchema>;
+
+export async function fetchAccountApiAdminOverview(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminOverview> {
+  const payload = await fetchAccountApiJson("admin/overview", accessToken, options);
+  return parseAccountApiPayload(accountApiAdminOverviewSchema, payload, "admin/overview", "GET");
 }

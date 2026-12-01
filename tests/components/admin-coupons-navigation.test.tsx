@@ -53,8 +53,8 @@ describe("the Coupons link", () => {
   it("is not shown to staff without coupons:read, and every other link is", () => {
     render(<AdminNavigation capabilities={["account:read-any", "support:read"]} />);
     expect(within(adminNavigation()).queryByRole("link", { name: "Coupons" })).toBeNull();
-    // Coupons and Data rights are the two links that name a capability.
-    expect(within(adminNavigation()).getAllByRole("link")).toHaveLength(ADMIN_LINKS.length - 2);
+    // Coupons, Data rights and Data sources are the three links that name a capability.
+    expect(within(adminNavigation()).getAllByRole("link")).toHaveLength(ADMIN_LINKS.length - 3);
   });
 
   it("is marked current on the list and on a code's own page", () => {
@@ -106,7 +106,7 @@ describe("the Coupons link", () => {
     expect(linksFor(ADMIN_LINKS, ["coupons:read"]).map((link) => link.href)).toContain(
       "/admin/coupons",
     );
-    expect(linksFor(ADMIN_LINKS).length).toBe(ADMIN_LINKS.length - 2);
+    expect(linksFor(ADMIN_LINKS).length).toBe(ADMIN_LINKS.length - 3);
   });
 
   it("is passed the caller's own capabilities by both layouts", () => {

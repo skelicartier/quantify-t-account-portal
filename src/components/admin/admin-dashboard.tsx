@@ -16,9 +16,11 @@ import { ShortId } from "@/components/ui/short-id";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
+import { Meter } from "@/components/ui/meter";
 import type { AdminDashboardAccess, AdminDashboardWorklists } from "@/lib/admin/access";
 import type {
-  AccountApiAdminSubscriptions,
+  AccountApiAdminMetrics,
+  AccountApiAdminOverview,
   AccountApiAdminUsers,
   AccountApiSubscriptionAccount,
 } from "@/lib/admin/account-api";
@@ -49,6 +51,7 @@ const REVIEW_COLUMNS = [
 const DEGRADED_LABELS = {
   metrics: "Account metrics",
   "role-report": "Role report",
+  overview: "The revenue and usage summary",
 } as const;
 
 /** How many rows a worklist shows; the link under it opens the whole list. */
@@ -58,28 +61,6 @@ type UserRow = AccountApiAdminUsers["users"][number];
 
 function personName(person: { display_name?: string; name?: string; email: string }): string {
   return person.display_name || person.name || person.email || "Unnamed account";
-}
-
-/**
- * AI spend across every account, when the subscription overview carried every account on its
- * one page. A page that stops short would total a sample, so then there is no figure at all.
- */
-export function aiSpendTotals(overview: AccountApiAdminSubscriptions | null) {
-  // A service that answers only the old shape (no pagination, no spend flag) has no spend.
-  if (!overview?.pagination || overview.ai_spend_recorded !== true || overview.truncated) {
-    return null;
-  }
-  if (overview.pagination.total > overview.accounts.length) return null;
-  let today = 0;
-  let month = 0;
-  let ceilings = 0;
-  for (const account of overview.accounts) {
-    if (!account.ai_spend) continue;
-    today += account.ai_spend.today_usd;
-    month += account.ai_spend.month_usd;
-    ceilings += account.ai_spend.daily_budget_usd;
-  }
-  return { today, month, ceilings };
 }
 
 function Person({ name, email, href }: { name: string; email: string; href: string }) {
@@ -145,12 +126,7 @@ function PendingWorklist({
 }) {
   return (
     <section className="worklist" aria-labelledby="worklist-pending-heading">
-      <WorklistHead
-        id="worklist-pending-heading"
-        title="Waiting for approval"
-        count={count}
-        flagged={count !== null && count > 0}
-      />
+      <WorklistHead id="worklist-pending-heading" title="Waiting for approval" count={count} />
       {rows === null ? (
         <Unavailable what="The application queue" />
       ) : (
@@ -296,28 +272,222 @@ function NewestWorklist({
   );
 }
 
+const NOT_READ = "Not read";
+
+function sum(values: Iterable<number | undefined>): number {
+  let total = 0;
+  for (const value of values) total += value ?? 0;
+  return total;
+}
+
+/**
+ * The key numbers, from `admin/overview`: the service counts each over every account in SQL,
+ * so none is a sample of a page. Revenue is monthly recurring revenue at catalogue prices,
+ * before GST; AI spend is against the platform's monthly budget; market data is Twelve Data's
+ * credits and streaming symbols against the plan.
+ */
+function KeyNumbers({
+  overview,
+  metrics,
+  pending,
+  support,
+}: {
+  overview: AccountApiAdminOverview | null;
+  /** The account metrics, for the account count when the overview could not be read. */
+  metrics: AccountApiAdminMetrics | null;
+  pending: number | null;
+  support: AdminDashboardWorklists["support"];
+}) {
+  const plans = overview?.subscriptions.by_plan ?? {};
+  const addons = overview?.subscriptions.by_addon ?? {};
+  const planSubscriptions = sum(Object.values(plans).map((entry) => entry.subscriptions));
+  const addonSubscriptions = sum(Object.values(addons).map((entry) => entry.subscriptions));
+  const revenue = overview?.revenue;
+  const inr = revenue?.mrr_display.INR;
+  const usd = revenue?.mrr_display.USD;
+  const hasInr = Boolean(revenue && (revenue.mrr.INR ?? 0) > 0);
+  const hasUsd = Boolean(revenue && (revenue.mrr.USD ?? 0) > 0);
+  const access = overview?.accounts.by_access ?? {};
+  const ai = overview?.ai;
+  const market = overview?.market_data;
+  const connected = market?.state === "connected";
+  return (
+    <StatGrid columns={3} label="Key numbers">
+      <Stat
+        label="Monthly recurring revenue"
+        value={revenue ? (hasInr || !hasUsd ? (inr ?? "₹0") : (usd ?? "$0")) : NOT_READ}
+        text={!revenue}
+        hint={
+          revenue
+            ? [
+                hasInr && hasUsd ? `and ${usd} from dollar plans` : null,
+                revenue.before_gst ? "Before GST, at list prices" : "At list prices",
+                revenue.unpriced_subscriptions > 0
+                  ? `${formatNumber(revenue.unpriced_subscriptions)} without a list price`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : undefined
+        }
+      />
+      <Stat
+        label="Active subscriptions"
+        value={overview ? formatNumber(planSubscriptions) : NOT_READ}
+        text={!overview}
+        hint={
+          overview
+            ? `${formatNumber(plans.pro?.subscriptions ?? 0)} Terminal · ${formatNumber(plans.desk?.subscriptions ?? 0)} Terminal Pro · ${formatNumber(addonSubscriptions)} add-ons`
+            : undefined
+        }
+      />
+      <Stat
+        label="Accounts"
+        value={
+          overview
+            ? formatNumber(overview.accounts.total)
+            : metrics
+              ? formatNumber(metrics.accounts.total)
+              : NOT_READ
+        }
+        text={!overview && !metrics}
+        hint={
+          overview
+            ? `${formatNumber(access.paid ?? 0)} paying · ${formatNumber(access.trial ?? 0)} on a trial · ${formatNumber(access.none ?? 0)} with no plan`
+            : metrics
+              ? `${formatNumber(metrics.accounts.active)} active`
+              : undefined
+        }
+      />
+      <Stat
+        label="Trials ending in 7 days"
+        value={overview ? formatNumber(overview.trials.ending_within_7_days) : NOT_READ}
+        text={!overview}
+        hint={
+          overview
+            ? `${formatNumber(overview.trials.live)} ${overview.trials.live === 1 ? "trial" : "trials"} live`
+            : undefined
+        }
+      />
+      <Stat
+        label={
+          <>
+            {pending !== null && pending > 0 && (
+              <span className="attention-dot" aria-hidden="true" />
+            )}
+            Pending approvals
+          </>
+        }
+        value={pending !== null ? formatNumber(pending) : NOT_READ}
+        text={pending === null}
+        hint={
+          overview
+            ? `Sign-up approval is ${overview.approvals.signup_approval === "automatic" ? "automatic" : "manual"}`
+            : pending
+              ? "Can't use the product until approved"
+              : undefined
+        }
+      />
+      <Stat
+        label="Payment problems"
+        value={overview ? formatNumber(overview.payment_problems.past_due) : NOT_READ}
+        text={!overview}
+        tone={overview && overview.payment_problems.past_due > 0 ? "danger" : "default"}
+        hint={
+          overview
+            ? `Past due now · ${formatNumber(overview.payment_problems.halted_last_30_days)} halted in 30 days`
+            : undefined
+        }
+      />
+      <Stat
+        label="Open support conversations"
+        value={support ? formatNumber(support.open) : NOT_READ}
+        text={!support}
+        hint={
+          support
+            ? `${formatNumber(support.unread)} unread · ${formatNumber(support.waiting)} waiting on customer`
+            : undefined
+        }
+      />
+      <Stat
+        label="AI spend this month"
+        value={
+          !ai
+            ? NOT_READ
+            : ai.recorded && ai.month_usd !== null
+              ? formatUsd(ai.month_usd)
+              : "Not recorded"
+        }
+        text={!ai || !ai.recorded || ai.month_usd === null}
+        hint={
+          ai?.recorded && ai.month_usd !== null ? (
+            <>
+              {`${ai.monthly_budget_usd !== null ? `of ${formatUsd(ai.monthly_budget_usd)} budget · ` : ""}${formatUsd(ai.today_usd ?? 0)} today`}
+              <Meter
+                label="AI spend this month against the platform budget"
+                value={ai.month_usd + (ai.month_reserved_usd ?? 0)}
+                limit={ai.monthly_budget_usd}
+                tone={(ai.month_percent ?? 0) >= 90 ? "danger" : "default"}
+              />
+            </>
+          ) : ai ? (
+            "The AI gateway has not recorded any spend yet"
+          ) : undefined
+        }
+      />
+      <Stat
+        label="Market data credits today"
+        value={
+          !market ? NOT_READ : connected ? formatNumber(market.credits.today) : "Not connected"
+        }
+        text={!market || !connected}
+        hint={
+          market && connected ? (
+            <>
+              {`${formatNumber(market.credits.this_minute)} of ${formatNumber(market.credits.budget_per_minute)} this minute · ${formatNumber(market.streaming.symbols)} of ${formatNumber(market.streaming.budget)} symbols streaming`}
+              <Meter
+                label="Streaming symbols against the budget"
+                value={market.streaming.symbols}
+                limit={market.streaming.budget}
+                tone={
+                  market.streaming.state === "full"
+                    ? "danger"
+                    : market.streaming.state === "nearly_full"
+                      ? "attention"
+                      : "default"
+                }
+              />
+            </>
+          ) : market ? (
+            <Link href="/admin/data-sources">The market-data service is not deployed</Link>
+          ) : undefined
+        }
+      />
+    </StatGrid>
+  );
+}
+
 function Worklists({
   worklists,
   pending,
+  trialsEnding,
+  pastDueCount,
   now,
 }: {
   worklists: AdminDashboardWorklists;
   pending: number | null;
+  trialsEnding: number | null;
+  pastDueCount: number | null;
   now: number | undefined;
 }) {
-  const overview = worklists.subscriptions;
-  const accounts = overview?.accounts ?? null;
-  // The overview's first page holds the accounts the lists are drawn from; the counts beside
-  // the titles are the service's own over every account, and the link opens them all.
-  const trials = accounts
-    ? accounts
-        .filter((account) => account.trial_ending)
+  // Each list is the service's own filtered page; the count beside its title is the service's
+  // over every account, and the link opens them all.
+  const trials = worklists.trials
+    ? [...worklists.trials.accounts]
         .sort((a, b) => Date.parse(a.trial_ends_at ?? "") - Date.parse(b.trial_ends_at ?? ""))
         .slice(0, WORKLIST_ROWS)
     : null;
-  const pastDue = accounts
-    ? accounts.filter((account) => account.billing?.past_due).slice(0, WORKLIST_ROWS)
-    : null;
+  const pastDue = worklists.payments ? worklists.payments.accounts.slice(0, WORKLIST_ROWS) : null;
   return (
     <Section
       id="admin-worklists"
@@ -331,7 +501,7 @@ function Worklists({
           title="Trials ending in 7 days"
           caption="Trials ending in the next 7 days"
           rows={trials}
-          matched={overview?.summary?.trial_ending ?? null}
+          matched={trialsEnding ?? worklists.trials?.pagination?.total ?? null}
           empty="No trial ends in the next 7 days."
           moreHref="/admin/subscriptions?trial_ending=1"
           moreLabel="Every trial ending"
@@ -345,7 +515,7 @@ function Worklists({
           title="Payment problems"
           caption="Accounts whose payment is past due"
           rows={pastDue}
-          matched={overview?.summary?.past_due ?? null}
+          matched={pastDueCount ?? worklists.payments?.pagination?.total ?? null}
           empty="No payment is past due."
           moreHref="/admin/subscriptions?past_due=1"
           moreLabel="Every payment problem"
@@ -367,10 +537,8 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
   const roleReport = authorized?.roleReport ?? null;
   const pending = authorized?.pendingApplications ?? null;
   const worklists = authorized?.worklists ?? null;
-  const overview = worklists?.subscriptions ?? null;
-  const summary = overview?.summary ?? null;
+  const overview = authorized?.overview ?? null;
   const support = worklists?.support ?? null;
-  const spend = aiSpendTotals(overview);
   const flaggedEvents = metrics
     ? (metrics.auth_events_24h.by_outcome.failure ?? 0) +
       (metrics.auth_events_24h.by_outcome.blocked ?? 0)
@@ -419,77 +587,20 @@ export function AdminDashboard({ access, now }: AdminDashboardProps) {
           <Section
             id="admin-key-numbers"
             title="Key numbers"
-            description="Accounts, paying customers and the queues, as the service counts them now."
+            description="Revenue, customers, the queues, AI spend and market data, counted by the service over every account."
           >
-            <StatGrid columns={4} label="Key numbers">
-              <Stat
-                label="Accounts"
-                value={metrics ? formatNumber(metrics.accounts.total) : "Not read"}
-                text={!metrics}
-                hint={metrics ? `${formatNumber(metrics.accounts.active)} active` : undefined}
-              />
-              <Stat
-                label="Active subscriptions"
-                value={summary ? formatNumber(summary.by_source.paid ?? 0) : "Not read"}
-                text={!summary}
-                hint={summary ? "Paid plans in force" : undefined}
-              />
-              <Stat
-                label="Trials ending in 7 days"
-                value={summary ? formatNumber(summary.trial_ending) : "Not read"}
-                text={!summary}
-              />
-              <Stat
-                label={
-                  <>
-                    {pending !== null && pending > 0 && (
-                      <span className="attention-dot" aria-hidden="true" />
-                    )}
-                    Pending approvals
-                  </>
-                }
-                value={pending !== null ? formatNumber(pending) : "Not read"}
-                text={pending === null}
-                hint={pending ? "Can't use the product until approved" : undefined}
-              />
-              <Stat
-                label="Open support conversations"
-                value={support ? formatNumber(support.open) : "Not read"}
-                text={!support}
-                hint={
-                  support
-                    ? `${formatNumber(support.unread)} unread · ${formatNumber(support.waiting)} waiting on customer`
-                    : undefined
-                }
-              />
-              <Stat
-                label="Payment problems"
-                value={summary ? formatNumber(summary.past_due) : "Not read"}
-                text={!summary}
-                tone={summary && summary.past_due > 0 ? "danger" : "default"}
-              />
-              <Stat
-                label="AI spend today"
-                value={spend ? formatUsd(spend.today) : "Not totalled"}
-                text={!spend}
-                hint={
-                  spend
-                    ? `of ${formatUsd(spend.ceilings)} in daily ceilings`
-                    : "The service does not total it yet"
-                }
-              />
-              <Stat
-                label="AI spend this month"
-                value={spend ? formatUsd(spend.month) : "Not totalled"}
-                text={!spend}
-                hint={
-                  spend ? "Every account, this calendar month" : "The service does not total it yet"
-                }
-              />
-            </StatGrid>
+            <KeyNumbers overview={overview} metrics={metrics} pending={pending} support={support} />
           </Section>
 
-          {worklists && <Worklists worklists={worklists} pending={pending} now={now} />}
+          {worklists && (
+            <Worklists
+              worklists={worklists}
+              pending={pending}
+              trialsEnding={overview?.trials.ending_within_7_days ?? null}
+              pastDueCount={overview?.payment_problems.past_due ?? null}
+              now={now}
+            />
+          )}
 
           {metrics && (
             <Section

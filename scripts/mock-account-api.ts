@@ -261,12 +261,25 @@ function summary(p: (typeof PEOPLE)[number]) {
       display_name: `${p.first} ${p.last}`,
       is_active: p.active,
       subscription_tier: p.tier,
-      created_at: iso(60 * 24 * 90),
+      created_at: createdAt(p.id),
       last_login_at: p.active ? iso(37) : "",
       updated_at: iso(60 * 5),
+      // Backend release 2: the newest of sign-in, refresh and the account's entitlement read.
+      last_active_at: p.active ? iso(lastActiveMinutes(p.id)) : "",
     },
     role: roleProjection(p.id),
   };
+}
+
+/** Joined dates that differ, so the directory's order by joined means something. */
+function createdAt(userId: string): string {
+  const index = PEOPLE.findIndex((candidate) => candidate.id === userId);
+  return iso(60 * 24 * (index >= 0 && index < 8 ? 90 - index * 9 : 0));
+}
+
+function lastActiveMinutes(userId: string): number {
+  const index = PEOPLE.findIndex((candidate) => candidate.id === userId);
+  return [3, 41, 180, 12, 60 * 26, 60 * 24 * 9, 60 * 5, 60 * 30][index] ?? 1;
 }
 
 function session(
@@ -693,6 +706,122 @@ function catalogueSold() {
     });
   }
   return found;
+}
+
+/**
+ * `admin/overview` (backend release 2), counted from the mock's own people, payments, trials
+ * and market data, so a payment made in a browser walk moves the revenue on the Overview.
+ */
+function mockOverview() {
+  const active = PEOPLE.filter((candidate) => candidate.active);
+  const byAccess: Record<string, number> = { owner: 0, paid: 0, trial: 0, none: 0 };
+  for (const candidate of active) {
+    const kind = accessOf(candidate.id, roles[candidate.id] ?? "user", candidate.tier);
+    byAccess[kind] = (byAccess[kind] ?? 0) + 1;
+  }
+  const byPlan: Record<string, { accounts: number; subscriptions: number }> = {
+    pro: { accounts: 0, subscriptions: 0 },
+    desk: { accounts: 0, subscriptions: 0 },
+    teams: { accounts: 0, subscriptions: 0 },
+  };
+  const byAddon: Record<string, { accounts: number; subscriptions: number }> = {};
+  const mrr: Record<string, number> = { INR: 0, USD: 0 };
+  // Priya pays for Terminal Pro monthly in rupees in the seeded data.
+  byPlan.desk!.accounts += 1;
+  byPlan.desk!.subscriptions += 1;
+  mrr.INR! += 2_499_900;
+  for (const [, state] of billingByUser) {
+    const plan = state.subscription;
+    if (plan && (plan.standing === "active" || plan.standing === "cancelling")) {
+      const slot = byPlan[plan.plan] ?? (byPlan[plan.plan] = { accounts: 0, subscriptions: 0 });
+      slot.accounts += 1;
+      slot.subscriptions += 1;
+      const price = plan.interval === "yearly" ? plan.amount / 12 : plan.amount;
+      // List price before GST: the checkout's amount carries it for rupees.
+      mrr[plan.currency] =
+        (mrr[plan.currency] ?? 0) + Math.round(plan.currency === "INR" ? price / 1.18 : price);
+    }
+    for (const addon of state.addons ?? []) {
+      if (!addon.gives) continue;
+      const slot = byAddon[addon.key] ?? (byAddon[addon.key] = { accounts: 0, subscriptions: 0 });
+      slot.accounts += 1;
+      slot.subscriptions += 1;
+      const amount = addon.subscription.amount;
+      mrr[addon.subscription.currency] =
+        (mrr[addon.subscription.currency] ?? 0) +
+        Math.round(addon.subscription.currency === "INR" ? amount / 1.18 : amount);
+    }
+  }
+  const display = (currency: string, minor: number) =>
+    new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(minor / 100);
+  const liveTrials = active.filter((candidate) => liveTrialEnd(candidate.id)).length;
+  const sources = dataSources.overview((id) => person(id).email, catalogueSold()) as {
+    key: { checked_at: string | null };
+    credits: {
+      this_minute: number;
+      budget_per_minute: number;
+      today: number;
+      daily_limit: number | null;
+    };
+    streaming: {
+      reported: boolean;
+      state: string;
+      symbols_carried?: number;
+      budget: number;
+      peak_today?: number;
+    };
+  };
+  const connected = sources.key.checked_at !== null || sources.streaming.reported;
+  return {
+    generated_at: iso(0),
+    accounts: {
+      total: active.length,
+      by_access: byAccess,
+      pending_approval: active.filter((candidate) => candidate.access === "pending").length,
+      inactive: PEOPLE.length - active.length,
+    },
+    subscriptions: { by_plan: byPlan, by_addon: byAddon },
+    revenue: {
+      mrr,
+      mrr_display: { INR: display("INR", mrr.INR!), USD: display("USD", mrr.USD!) },
+      before_gst: true,
+      basis: "catalogue list prices of live subscriptions; a yearly one counts a twelfth",
+      unpriced_subscriptions: 0,
+    },
+    trials: { live: liveTrials, ending_within_7_days: liveTrials },
+    payment_problems: { past_due: 1, halted_last_30_days: 0 },
+    approvals: {
+      pending: active.filter((c) => c.access === "pending").length,
+      signup_approval: SIGNUP_APPROVAL,
+    },
+    ai: {
+      recorded: true,
+      today_usd: 1.26,
+      month_usd: 14.47,
+      month_reserved_usd: 0.4,
+      monthly_budget_usd: 150,
+      month_percent: 9.9,
+    },
+    market_data: {
+      state: connected ? "connected" : "not_connected",
+      credits: {
+        this_minute: sources.credits.this_minute,
+        budget_per_minute: sources.credits.budget_per_minute,
+        today: sources.credits.today,
+        daily_limit: sources.credits.daily_limit,
+      },
+      streaming: {
+        state: sources.streaming.state,
+        symbols: sources.streaming.symbols_carried ?? 0,
+        budget: sources.streaming.budget,
+        peak_today: sources.streaming.peak_today ?? 0,
+      },
+    },
+  };
 }
 
 /** The data policy as the backend's own routes produced it (tests/fixtures). */
@@ -3654,6 +3783,10 @@ const server = createServer(async (request, response) => {
     if (!requires("roles:read-report")) return;
     return ok(response, ROLE_REPORT());
   }
+  if (route === "admin/overview" && method === "GET") {
+    if (!requires("account:read-any")) return;
+    return ok(response, mockOverview());
+  }
   if (route === "admin/users") {
     if (!requires("account:read-any")) return;
     const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -3663,11 +3796,68 @@ const server = createServer(async (request, response) => {
     if (status && status !== "active" && status !== "inactive") {
       return fail(response, 400, "malformed_request", "expected active or inactive");
     }
+    // Backend release 2: role, plan, sort and order, applied before the paging, and refused
+    // when they are not values the service takes.
+    const access = url.searchParams.get("access") ?? "";
+    const roleFilter = url.searchParams.get("role") ?? "";
+    const planFilter = url.searchParams.get("plan") ?? "";
+    const sort = url.searchParams.get("sort") ?? "joined";
+    const order = url.searchParams.get("order") ?? "";
+    if (
+      roleFilter &&
+      !["owner", "admin", "support", "billing_manager", "auditor", "user"].includes(roleFilter)
+    ) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          role: "owner, admin, support, billing_manager, auditor or user",
+        },
+      );
+    }
+    if (planFilter && !["pro", "desk", "teams", "trial", "none"].includes(planFilter)) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          plan: "pro, desk, teams, trial or none",
+        },
+      );
+    }
+    const planOf = (candidate: (typeof PEOPLE)[number]) => {
+      const stored = canonicalPlan(candidate.tier);
+      if (stored !== "free") return stored;
+      return liveTrialEnd(candidate.id) ? "trial" : "none";
+    };
     const matching = PEOPLE.filter((p) => {
       if (q && !`${p.email} ${p.first} ${p.last}`.toLowerCase().includes(q)) return false;
       if (status === "active" && !p.active) return false;
       if (status === "inactive" && p.active) return false;
+      if (access && p.access !== access) return false;
+      if (roleFilter && p.role !== roleFilter) return false;
+      if (planFilter && planOf(p) !== planFilter) return false;
       return true;
+    });
+    const rank = ["teams", "desk", "pro", "trial", "none"];
+    const keyOf: Record<string, (p: (typeof PEOPLE)[number]) => string | number> = {
+      joined: (p) => -Date.parse(createdAt(p.id)),
+      name: (p) => `${p.last} ${p.first} ${p.email}`.toLowerCase(),
+      plan: (p) => rank.indexOf(planOf(p)),
+      last_active: (p) => (p.active ? lastActiveMinutes(p.id) : Number.MAX_SAFE_INTEGER),
+    };
+    const read = keyOf[sort] ?? keyOf.joined!;
+    // Each sort's default direction is the service's (newest, A to Z, Enterprise first, most
+    // recent first); `order` names the direction asked for, and the opposite one reverses it.
+    const natural = sort === "name" ? "asc" : "desc";
+    const sign = order && order !== natural ? -1 : 1;
+    matching.sort((left, right) => {
+      const a = read(left);
+      const b = read(right);
+      return a < b ? -sign : a > b ? sign : 0;
     });
     const page = matching.slice(offset, offset + limit).map(summary);
     return ok(response, {
@@ -4364,13 +4554,34 @@ const server = createServer(async (request, response) => {
     // The service narrows the queue before it answers; the mock does the same, or the
     // agent persona renders a page it could never actually see.
     const seesAll = caps.includes("support:read-all");
-    const visible = seesAll
-      ? SUPPORT_CONVERSATIONS
-      : SUPPORT_CONVERSATIONS.filter(
-          (row) => !row.assignee_id || row.assignee_id === PEOPLE[2]!.id,
-        );
+    const accountId = url.searchParams.get("account_id");
+    if (accountId !== null && !/^[0-9a-f-]{36}$/u.test(accountId)) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          account_id: "expected a uuid",
+        },
+      );
+    }
+    const visible = (
+      seesAll
+        ? SUPPORT_CONVERSATIONS
+        : SUPPORT_CONVERSATIONS.filter(
+            (row) => !row.assignee_id || row.assignee_id === PEOPLE[2]!.id,
+          )
+    ).filter((row) => accountId === null || row.account_id === accountId);
+    const byStatus: Record<string, number> = { open: 0, pending: 0, resolved: 0 };
+    for (const row of visible) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
     return ok(response, {
       conversations: visible,
+      counts: {
+        total: visible.length,
+        unread: visible.filter((row) => row.unread).length,
+        by_status: byStatus,
+      },
       unread: visible.filter((row) => row.unread).length,
       sees_all: seesAll,
       can_reply: caps.includes("support:reply"),

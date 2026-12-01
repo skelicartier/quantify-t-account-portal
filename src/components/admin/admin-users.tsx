@@ -25,16 +25,16 @@ import {
   type AccountApiAdminMetrics,
   type AccountApiAdminUserFilters,
 } from "@/lib/admin/account-api";
-import { accessLabel, accessTone, applicationsLabel } from "@/lib/admin/user-access";
-import { canonicalPlan, planLabel } from "@/lib/admin/plan-catalogue";
+import { accessLabel, accessTone, applicationsLabel, lastActiveOf } from "@/lib/admin/user-access";
+import { planLabel } from "@/lib/admin/plan-catalogue";
 import { formatNumber } from "@/lib/format";
-import { buildPageHref, type UserDirectoryView, type UserSortKey } from "@/lib/search-params";
+import { buildPageHref, type UserDirectoryView } from "@/lib/search-params";
 
 type AdminUsersProps = {
   access: AdminUsersAccess;
   /** Approves an application from its row; absent, rows only link to the account. */
   accessAction?: AdminUserAccessAction | undefined;
-  /** The role and plan filters and the column order, applied here to the page answered. */
+  /** The role and plan filters and the column order, as the service applied them. */
   view?: UserDirectoryView | undefined;
   now?: number | undefined;
 };
@@ -49,39 +49,6 @@ const COLUMNS = [
   { key: "joined", label: "Joined", sortable: true },
   { key: "open", label: <span className="sr-only">Open</span> },
 ] as const;
-
-type UserRow = NonNullable<
-  Extract<AdminUsersAccess, { status: "authorized" }>["users"]
->["users"][number];
-
-function instant(value: string): number {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-/** The page's rows narrowed by role and plan, then put in the chosen order. */
-function arrange(rows: readonly UserRow[], view: UserDirectoryView): UserRow[] {
-  const narrowed = rows.filter(
-    ({ user, role }) =>
-      (!view.role || role.effective === view.role) &&
-      (!view.plan || canonicalPlan(user.subscription_tier || "free") === view.plan),
-  );
-  if (!view.sort) return narrowed;
-  const sign = view.direction === "desc" ? -1 : 1;
-  const value: Record<UserSortKey, (row: UserRow) => string | number> = {
-    name: ({ user }) => accountName(user).toLowerCase(),
-    plan: ({ user }) =>
-      ["free", "pro", "desk", "teams"].indexOf(canonicalPlan(user.subscription_tier)),
-    last_active: ({ user }) => instant(user.last_login_at),
-    joined: ({ user }) => instant(user.created_at),
-  };
-  const read = value[view.sort];
-  return [...narrowed].sort((a, b) => {
-    const left = read(a);
-    const right = read(b);
-    return left < right ? -sign : left > right ? sign : 0;
-  });
-}
 
 function accountName(user: { display_name: string; email: string }): string {
   return user.display_name || user.email || "Unnamed account";
@@ -175,7 +142,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
   const total = users?.pagination.total;
   const limit = authorized?.limit ?? 50;
   const narrowed = Boolean(view.role || view.plan);
-  const rows = users ? arrange(users.users, view) : [];
+  const rows = users ? users.users : [];
   const viewParams = {
     role: view.role,
     plan: view.plan,
@@ -248,10 +215,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                   {typeof total === "number" && (
                     <p className="section__desc">
                       {formatNumber(total)} {total === 1 ? "account" : "accounts"}
-                      {filtered ? " match" : ""}
-                      {narrowed && users
-                        ? `; ${formatNumber(rows.length)} of the ${formatNumber(users.users.length)} on this page have that ${view.role && view.plan ? "role and plan" : view.role ? "role" : "plan"}`
-                        : ""}
+                      {filtered || narrowed ? " match" : ""}
                     </p>
                   )}
                 </div>
@@ -275,7 +239,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                 )}
               </div>
 
-              <UsersDirectory filters={filters} limit={narrowed ? 50 : limit} view={view}>
+              <UsersDirectory filters={filters} limit={limit} view={view}>
                 {users && (
                   <DataTable
                     columns={COLUMNS}
@@ -331,7 +295,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                             <RoleBadge role={role.effective} />
                           </td>
                           <td>
-                            <Timestamp value={user.last_login_at} now={now} fallback="Never" />
+                            <Timestamp value={lastActiveOf(user)} now={now} fallback="Never" />
                           </td>
                           <td>
                             <Timestamp value={user.created_at} mode="date" fallback="Unknown" />

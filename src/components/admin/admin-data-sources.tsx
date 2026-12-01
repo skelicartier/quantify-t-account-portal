@@ -519,7 +519,7 @@ export function AdminDataSources({ access, actions, now }: Props) {
               title="The account service does not serve Data sources yet"
             >
               <p>
-                This console is ahead of the Account API it talks to. Deploy the backend release
+                This console is ahead of the account service it talks to. Deploy the backend release
                 that carries the market-data routes, then reload this page.
               </p>
             </Callout>

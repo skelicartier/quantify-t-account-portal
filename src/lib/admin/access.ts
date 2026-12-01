@@ -38,6 +38,7 @@ import {
   fetchAccountApiAdminConfiguration,
   fetchAccountApiAdminCredentialStatus,
   fetchAccountApiAdminMetrics,
+  fetchAccountApiAdminOverview,
   fetchAccountApiAdminReleaseFiles,
   fetchAccountApiAdminReleaseStatus,
   fetchAccountApiAdminPlans,
@@ -73,6 +74,7 @@ import {
   type AccountApiAdminCoupons,
   type AccountApiAdminDataRights,
   type AccountApiAdminDataSources,
+  type AccountApiAdminOverview,
   type AccountApiAdminCredentialStatus,
   type AccountApiAdminNotificationEmailQueue,
   type AccountApiAdminNotifications,
@@ -110,7 +112,7 @@ import { createServerAzureClient } from "@/lib/supabase/server";
 const fetchAccountApiMe = cache(fetchAccountApiMeUncached);
 
 /** Which parts of the dashboard could not be loaded; the page renders around them. */
-export type AdminDashboardDegradation = "metrics" | "role-report";
+export type AdminDashboardDegradation = "metrics" | "role-report" | "overview";
 
 export type AdminDashboardAccess =
   | {
@@ -119,6 +121,12 @@ export type AdminDashboardAccess =
       assurance: AssuranceState;
       metrics: AccountApiAdminMetrics | null;
       roleReport: AccountApiRoleReport | null;
+      /**
+       * The key numbers, from `admin/overview` (backend release 2): counted in SQL over every
+       * account, revenue and AI spend and market data included. `null` when it could not be
+       * read, or the Account API predates it; the page then says the numbers were not read.
+       */
+      overview?: AccountApiAdminOverview | null | undefined;
       /** Applications awaiting review; `null` when the count could not be read. */
       pendingApplications: number | null;
       degraded: AdminDashboardDegradation[];
@@ -136,19 +144,16 @@ export type AdminDashboardWorklists = {
   pending: AccountApiAdminUsers["users"] | null;
   /** The newest accounts. */
   newest: AccountApiAdminUsers["users"] | null;
-  /**
-   * The subscription overview: its summary counts every account the service scanned, and its
-   * first page of accounts carries trials, billing standing and AI spend.
-   */
-  subscriptions: AccountApiAdminSubscriptions | null;
+  /** The first trials ending in the next seven days, as the service filters them. */
+  trials: AccountApiAdminSubscriptions | null;
+  /** The first accounts whose payment is past due, as the service filters them. */
+  payments: AccountApiAdminSubscriptions | null;
   /** The support queue's standing, for a caller who may read it; `null` otherwise or on failure. */
   support: { open: number; waiting: number; unread: number } | null;
 };
 
 /** How many rows each worklist on the Overview shows. */
 export const DASHBOARD_WORKLIST_ROWS = 6;
-/** The subscription overview's page on the Overview: the service's largest, so spend can be totalled. */
-export const DASHBOARD_SUBSCRIPTION_PAGE = 100;
 
 export type AdminEntry = { me: AccountApiMe; canEnterAdmin: boolean };
 
@@ -860,22 +865,41 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
       ? fetchAccountApiRoleReport(accessToken, { includeMatches: false })
       : Promise.resolve(null),
   ]);
+  // The key numbers in one read the service aggregates in SQL; the worklists are small,
+  // filtered pages beside it, never a scan of every account.
+  const overviewRead = fetchAccountApiAdminOverview(accessToken).then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
   const queue = readPendingQueue(accessToken, DASHBOARD_WORKLIST_ROWS);
+  const firstAccounts = (filters: AccountApiSubscriptionFilters) =>
+    fetchAccountApiAdminSubscriptions(accessToken, { filters, limit: DASHBOARD_WORKLIST_ROWS })
+      .then((page) => page as AccountApiAdminSubscriptions | null)
+      .catch(() => null);
   const worklistReads = Promise.all([
     fetchAccountApiAdminUsers(accessToken, { limit: DASHBOARD_WORKLIST_ROWS, offset: 0 })
       .then((page) => page.users)
       .catch(() => null),
-    fetchAccountApiAdminSubscriptions(accessToken, { limit: DASHBOARD_SUBSCRIPTION_PAGE })
-      .then((overview) => overview as AccountApiAdminSubscriptions | null)
-      .catch(() => null),
+    firstAccounts({ trial_ending: true }),
+    firstAccounts({ past_due: true }),
     canReadSupport(me) ? readSupportStanding(accessToken) : Promise.resolve(null),
   ]);
   const [metricsResult, roleReportResult] = await reads;
+  const overviewResult = await overviewRead;
   const pending = await queue;
-  const [newest, subscriptions, support] = await worklistReads;
+  const [newest, trials, payments, support] = await worklistReads;
+  if (
+    !overviewResult.ok &&
+    overviewResult.error instanceof AccountApiRequestError &&
+    overviewResult.error.status === 401
+  ) {
+    throw overviewResult.error;
+  }
+  const overview = overviewResult.ok ? overviewResult.value : null;
   const degraded: AdminDashboardDegradation[] = [];
   if (metricsResult.status === "rejected") degraded.push("metrics");
   if (roleReportResult.status === "rejected") degraded.push("role-report");
+  if (!overview) degraded.push("overview");
 
   return {
     status: "authorized",
@@ -883,9 +907,11 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
     assurance,
     metrics: metricsResult.status === "fulfilled" ? metricsResult.value : null,
     roleReport: roleReportResult.status === "fulfilled" ? roleReportResult.value : null,
-    pendingApplications: pending.count,
+    overview,
+    // The service's own count over every account when it has it; the queue's otherwise.
+    pendingApplications: overview ? overview.approvals.pending : pending.count,
     degraded,
-    worklists: { pending: pending.rows, newest, subscriptions, support },
+    worklists: { pending: pending.rows, newest, trials, payments, support },
   };
 });
 
@@ -921,10 +947,13 @@ async function readSupportStanding(
 ): Promise<{ open: number; waiting: number; unread: number } | null> {
   try {
     const queue = await fetchAccountApiAdminSupport(accessToken);
+    // The service's counts when it sends them (backend release 2); otherwise counted here.
+    const byStatus = queue.counts?.by_status;
     return {
-      open: queue.conversations.filter((item) => item.status === "open").length,
-      waiting: queue.conversations.filter((item) => item.status === "pending").length,
-      unread: queue.unread,
+      open: byStatus?.open ?? queue.conversations.filter((item) => item.status === "open").length,
+      waiting:
+        byStatus?.pending ?? queue.conversations.filter((item) => item.status === "pending").length,
+      unread: queue.counts?.unread ?? queue.unread,
     };
   } catch {
     return null;
@@ -1088,10 +1117,11 @@ export const getAdminUserDetailAccess = cache(
         fetchAccountApiAdminUserProfile(accessToken, userId)
           .then((answer) => answer.profile)
           .catch(() => null),
-        // The queue arrives narrowed to what this caller may read; the record shows the part
-        // of it that belongs to this account.
+        // This account's conversations only, asked of the service (backend release 2), still
+        // narrowed to what this caller may read; filtered here too, so an older service that
+        // ignores the filter still shows only this account's.
         canReadSupport(me)
-          ? fetchAccountApiAdminSupport(accessToken)
+          ? fetchAccountApiAdminSupport(accessToken, { accountId: userId })
               .then((queue) => queue.conversations.filter((item) => item.account_id === userId))
               .catch(() => null)
           : Promise.resolve(undefined),

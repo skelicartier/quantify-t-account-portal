@@ -399,7 +399,7 @@ describe("AdminUsers", () => {
     expect(screen.queryByRole("table", { name: "Accounts" })).not.toBeInTheDocument();
   });
 
-  it("narrows the page by role and plan, orders it by a column, and says it did", () => {
+  it("shows the plan the service filtered by, and counts what matched", () => {
     render(
       <AdminUsers
         access={
@@ -410,22 +410,23 @@ describe("AdminUsers", () => {
             users: withApplicant,
             metrics: null,
             pendingApplications: null,
-            filters: {},
-            limit: 100,
+            filters: { plan: "none" },
+            limit: 25,
             offset: 0,
           } satisfies AdminUsersAccess
         }
-        view={{ plan: "free" }}
+        view={{ plan: "none" }}
       />,
     );
+    // The service filters every account in SQL; the console shows what it answered, as is.
     const table = screen.getByRole("table", { name: "Accounts" });
     expect(within(table).getByText("Priya Nair")).toBeVisible();
-    expect(within(table).queryByText("Owner One")).not.toBeInTheDocument();
-    expect(screen.getByText(/1 of the 2 on this page have that plan/u)).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "Plan" })).toHaveValue("free");
+    expect(within(table).getByText("Owner One")).toBeVisible();
+    expect(screen.queryByText(/on this page have that/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Plan" })).toHaveValue("none");
   });
 
-  it("orders the rows by the chosen column and links each head to the other order", () => {
+  it("keeps the service's order for the chosen column and links each head to the other order", () => {
     render(
       <AdminUsers
         access={
@@ -449,7 +450,8 @@ describe("AdminUsers", () => {
       .getAllByRole("row")
       .slice(1)
       .map((row) => row.querySelector(".data-table__primary")?.textContent);
-    expect(names).toEqual(["Owner One", "Priya Nair"]);
+    // The service sorts in SQL over every account; the console does not re-order its page.
+    expect(names).toEqual(["Priya Nair", "Owner One"]);
     const head = within(table).getByRole("columnheader", { name: /account/i });
     expect(head).toHaveAttribute("aria-sort", "ascending");
     expect(within(head).getByRole("link")).toHaveAttribute(

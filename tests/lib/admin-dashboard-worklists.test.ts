@@ -6,6 +6,8 @@ import type {
 } from "@/lib/admin/account-api";
 import type { AssuranceState } from "@/lib/auth/assurance";
 
+import { overviewDocument } from "../fixtures/overview";
+
 const me: AccountApiMe = {
   ok: true,
   correlation_id: "qt-correlation",
@@ -74,7 +76,9 @@ function usersPage(rows: AccountApiAdminUsers["users"], total: number): AccountA
 const PENDING = "1a2b3c4d-0000-4000-8000-000000000001";
 const NEWEST = "2b3c4d5e-0000-4000-8000-000000000002";
 
-async function load(options: { support?: "fails"; users?: "ignores-filter" } = {}) {
+async function load(
+  options: { support?: "fails"; users?: "ignores-filter"; overview?: "missing" } = {},
+) {
   vi.resetModules();
   const fetchAccountApiAdminUsers = vi.fn(async (_token: string, query: { access?: string }) => {
     if (query.access === "pending") {
@@ -86,6 +90,20 @@ async function load(options: { support?: "fails"; users?: "ignores-filter" } = {
   });
   const subscriptions = { ok: true, accounts: [] } as unknown as AccountApiAdminSubscriptions;
   const fetchAccountApiAdminSubscriptions = vi.fn(async () => subscriptions);
+  const numbers = overviewDocument();
+  const fetchAccountApiAdminOverview = vi.fn(async () => {
+    if (options.overview === "missing") {
+      const { AccountApiRequestError } =
+        await vi.importActual<typeof import("@/lib/admin/account-api")>("@/lib/admin/account-api");
+      throw new AccountApiRequestError({
+        status: 404,
+        code: "not_found",
+        message: "No such route.",
+        correlationId: null,
+      });
+    }
+    return numbers;
+  });
   const support: AccountApiAdminSupport = {
     ok: true,
     correlation_id: "qt-support",
@@ -124,10 +142,18 @@ async function load(options: { support?: "fails"; users?: "ignores-filter" } = {
       fetchAccountApiAdminUsers,
       fetchAccountApiAdminSubscriptions,
       fetchAccountApiAdminSupport,
+      fetchAccountApiAdminOverview,
     };
   });
   const access = await import("@/lib/admin/access");
-  return { access, fetchAccountApiAdminUsers, fetchAccountApiAdminSubscriptions, subscriptions };
+  return {
+    access,
+    fetchAccountApiAdminUsers,
+    fetchAccountApiAdminSubscriptions,
+    fetchAccountApiAdminOverview,
+    subscriptions,
+    numbers,
+  };
 }
 
 afterEach(() => {
@@ -139,16 +165,25 @@ afterEach(() => {
 });
 
 describe("the admin Overview's worklists", () => {
-  it("reads the queue, the newest accounts, the subscription overview and the support desk", async () => {
-    const { access, fetchAccountApiAdminUsers, fetchAccountApiAdminSubscriptions, subscriptions } =
-      await load();
+  it("reads the key numbers from admin/overview and the worklists as small filtered pages", async () => {
+    const {
+      access,
+      fetchAccountApiAdminUsers,
+      fetchAccountApiAdminSubscriptions,
+      subscriptions,
+      numbers,
+    } = await load();
     const result = await access.getAdminDashboardAccess();
     expect(result).toMatchObject({
       status: "authorized",
-      pendingApplications: 3,
+      overview: numbers,
+      // The service's own count over every account, not the queue page's.
+      pendingApplications: 4,
+      degraded: [],
       worklists: {
         support: { open: 2, waiting: 1, unread: 1 },
-        subscriptions,
+        trials: subscriptions,
+        payments: subscriptions,
       },
     });
     if (result.status !== "authorized") throw new Error("expected the page");
@@ -159,15 +194,33 @@ describe("the admin Overview's worklists", () => {
       offset: 0,
       access: "pending",
     });
-    // The service's largest page, so every account's AI spend can be totalled when it fits.
-    expect(fetchAccountApiAdminSubscriptions).toHaveBeenCalledWith("bearer-token", { limit: 100 });
+    // Six rows of each list, filtered by the service; never a scan of every account.
+    expect(fetchAccountApiAdminSubscriptions).toHaveBeenCalledWith("bearer-token", {
+      filters: { trial_ending: true },
+      limit: 6,
+    });
+    expect(fetchAccountApiAdminSubscriptions).toHaveBeenCalledWith("bearer-token", {
+      filters: { past_due: true },
+      limit: 6,
+    });
+    expect(fetchAccountApiAdminSubscriptions).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the key numbers were not read on an Account API without admin/overview", async () => {
+    const { access } = await load({ overview: "missing" });
+    await expect(access.getAdminDashboardAccess()).resolves.toMatchObject({
+      status: "authorized",
+      overview: null,
+      pendingApplications: 3,
+      degraded: ["overview"],
+    });
   });
 
   it("keeps the page when the support desk fails, and never takes the directory for the queue", async () => {
     const { access } = await load({ support: "fails", users: "ignores-filter" });
     await expect(access.getAdminDashboardAccess()).resolves.toMatchObject({
       status: "authorized",
-      pendingApplications: null,
+      pendingApplications: 4,
       degraded: [],
       worklists: { pending: null, support: null },
     });

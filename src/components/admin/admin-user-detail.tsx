@@ -40,7 +40,7 @@ import type {
   AdminTrialState,
   AdminUsageResetState,
 } from "@/lib/admin/subscription";
-import { accessLabel, accessTone } from "@/lib/admin/user-access";
+import { accessLabel, accessTone, lastActiveOf } from "@/lib/admin/user-access";
 import { mayChangeIdentity, mayEditProfile } from "@/lib/admin/user-profile";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
@@ -224,6 +224,10 @@ export function AdminUserDetail({
             />
           ) : application === "pending" ? (
             "Nobody yet"
+          ) : application === "approved" && detail.access?.decided_at ? (
+            // Sign-up approval set to automatic (backend release 2): the system admitted the
+            // account when its address was confirmed, and no person is named.
+            "Approved automatically"
           ) : (
             "Not recorded"
           )}
@@ -296,7 +300,7 @@ export function AdminUserDetail({
               },
               {
                 label: "Last active",
-                value: <Timestamp value={detail.user.last_login_at} now={now} fallback="Never" />,
+                value: <Timestamp value={lastActiveOf(detail.user)} now={now} fallback="Never" />,
               },
             ]}
           />

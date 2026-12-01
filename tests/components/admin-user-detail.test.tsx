@@ -168,6 +168,46 @@ describe("AdminUserDetail", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("says an account was approved automatically, and when it was last active", () => {
+    render(
+      <AdminUserDetail
+        access={
+          {
+            status: "authorized",
+            me,
+            assurance,
+            detail: {
+              ...detail,
+              user: {
+                ...detail.user,
+                user_id: TARGET_ID,
+                access_status: "approved",
+                last_active_at: "2026-12-02T09:55:00Z",
+              },
+              access: {
+                status: "approved",
+                decided_at: "2026-12-02T09:00:00Z",
+                decided_by: null,
+                reason:
+                  "Approved automatically when the email address was confirmed (sign-up approval: automatic).",
+              },
+            },
+            usage: null,
+          } satisfies AdminUserDetailAccess
+        }
+        now={Date.parse("2026-12-02T10:00:00Z")}
+      />,
+    );
+
+    const card = screen.getByRole("article", { name: "Application" });
+    expect(within(card).getByText("Approved automatically")).toBeVisible();
+    // Last active is the service's last_active_at, not the last sign-in.
+    const lastActive = screen
+      .getByText("Last active")
+      .closest(".summary-list__item") as HTMLElement;
+    expect(within(lastActive).getByText("5 minutes ago")).toBeVisible();
+  });
+
   it("shows the application without controls on your own account or without the permission", () => {
     render(
       <AdminUserDetail

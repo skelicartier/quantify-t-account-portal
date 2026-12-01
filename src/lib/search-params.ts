@@ -87,26 +87,30 @@ export const USER_SORTS = ["name", "plan", "last_active", "joined"] as const;
 export type UserSortKey = (typeof USER_SORTS)[number];
 
 /**
- * What the directory narrows and orders on the console side: the role and plan filters and
- * the column order. The service filters by search, status and application only, so these act
- * on the page it answers.
+ * The directory's role and plan filters and its column order. The service applies all three in
+ * SQL with its paging (backend release 2), so they hold over every account, not one page.
+ * The values are the service's own: anything else would be refused with a 400.
  */
+export const USER_VIEW_ROLES = [
+  "owner",
+  "admin",
+  "support",
+  "billing_manager",
+  "auditor",
+  "user",
+] as const;
+/** Terminal, Terminal Pro, Enterprise, on a trial, or no plan. */
+export const USER_VIEW_PLANS = ["pro", "desk", "teams", "trial", "none"] as const;
+export type UserViewPlan = (typeof USER_VIEW_PLANS)[number];
+
 export type UserDirectoryView = {
   role?: string | undefined;
-  plan?: "free" | "pro" | "desk" | "teams" | undefined;
+  plan?: UserViewPlan | undefined;
   sort?: UserSortKey | undefined;
   direction?: "asc" | "desc" | undefined;
 };
 
-const VIEW_ROLES = new Set([
-  "owner",
-  "admin",
-  "support_manager",
-  "billing_manager",
-  "auditor",
-  "support",
-  "user",
-]);
+const VIEW_ROLES = new Set<string>(USER_VIEW_ROLES);
 
 export function parseUserView(params: SearchParams): UserDirectoryView {
   const role = (firstSearchValue(params.role) ?? "").trim().toLowerCase();
@@ -116,7 +120,9 @@ export function parseUserView(params: SearchParams): UserDirectoryView {
   const sort = rawSort.replace(/^-/u, "");
   return {
     ...(VIEW_ROLES.has(role) ? { role } : {}),
-    ...(plan === "free" || plan === "pro" || plan === "desk" || plan === "teams" ? { plan } : {}),
+    ...((USER_VIEW_PLANS as readonly string[]).includes(plan)
+      ? { plan: plan as UserViewPlan }
+      : {}),
     ...((USER_SORTS as readonly string[]).includes(sort)
       ? { sort: sort as UserSortKey, direction }
       : {}),

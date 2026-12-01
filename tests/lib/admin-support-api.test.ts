@@ -180,6 +180,34 @@ describe("support desk client", () => {
     expect(init.method).toBe("GET");
   });
 
+  it("asks for one account's conversations and reads the service's counts", async () => {
+    const fetcher = vi.fn<TestFetcher>(async () =>
+      jsonResponse({
+        ...queue,
+        counts: { total: 1, unread: 0, by_status: { open: 1, pending: 0, resolved: 0 } },
+      }),
+    );
+
+    const answer = await fetchAccountApiAdminSupport("bearer-token", {
+      environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+      fetcher,
+      accountId: "9D3F5B71-4C6E-4A8B-9C0D-1E3F5A7B9C33",
+    });
+
+    const [url] = call(fetcher);
+    expect(url.toString()).toBe(
+      `${ACCOUNT_API_URL}/admin/support?account_id=9d3f5b71-4c6e-4a8b-9c0d-1e3f5a7b9c33`,
+    );
+    expect(answer.counts?.by_status.open).toBe(1);
+    await expect(
+      fetchAccountApiAdminSupport("bearer-token", {
+        environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
+        fetcher,
+        accountId: "../admin",
+      }),
+    ).rejects.toThrow();
+  });
+
   it("reads one conversation by its own id", async () => {
     const fetcher = vi.fn<TestFetcher>(async () => jsonResponse(conversation));
 

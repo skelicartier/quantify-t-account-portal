@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, type FormEvent } from "react";
+
+import { useKeptFormAction } from "@/lib/forms/kept-form";
 
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -164,6 +166,7 @@ function PlanForm({
   isTrial,
   state,
   formAction,
+  onSubmit,
   pending,
 }: {
   plan: AccountApiAdminPlan;
@@ -171,6 +174,8 @@ function PlanForm({
   isTrial: boolean;
   state: AdminPlanEditState;
   formAction: (formData: FormData) => void;
+  /** Sends the form by hand, so a refusal leaves what was typed in place. */
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   pending: boolean;
 }) {
   const [rows, setRows] = useState<Record<string, Row>>(() =>
@@ -182,7 +187,7 @@ function PlanForm({
     setRows((current) => ({ ...current, [key]: { ...current[key]!, ...patch } }));
 
   return (
-    <form className="role-form" action={formAction}>
+    <form className="role-form" action={formAction} onSubmit={onSubmit}>
       <input type="hidden" name="plan" value={plan.plan} />
       {/* The revision this form was drawn from. Someone else's change since then is refused
           by the service rather than overwritten. */}
@@ -302,7 +307,10 @@ export function AdminPlanEditor({
   const [selected, setSelected] = useState<string>(document.plans[0]?.plan ?? "free");
   // Held here, outside the form: a save moves the plan's revision, which draws the form again
   // from what the service now says, and the sentence saying what the save did must survive that.
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_PLAN_EDIT_STATE,
+  );
   const plan =
     selected === TRIAL_KEY
       ? document.trial
@@ -339,6 +347,7 @@ export function AdminPlanEditor({
             : INITIAL_ADMIN_PLAN_EDIT_STATE
         }
         formAction={formAction}
+        onSubmit={onSubmit}
         pending={pending}
       />
     </div>

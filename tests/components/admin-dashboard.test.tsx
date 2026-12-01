@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
+import { overviewDocument } from "../fixtures/overview";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import type {
   AccountApiAdminMetrics,
@@ -293,7 +294,8 @@ describe("AdminDashboard", () => {
       };
     }
 
-    function renderOverview(complete: boolean) {
+    function renderOverview(complete: boolean, numbers = overviewDocument()) {
+      const page = overview(complete);
       render(
         <AdminDashboard
           now={Date.parse("2026-12-01T12:00:00Z")}
@@ -304,12 +306,17 @@ describe("AdminDashboard", () => {
               assurance,
               metrics,
               roleReport,
-              pendingApplications: 3,
+              overview: numbers,
+              pendingApplications: 4,
               degraded: [],
               worklists: {
                 pending: [applicant],
                 newest: [applicant],
-                subscriptions: overview(complete),
+                trials: { ...page, accounts: page.accounts.filter((row) => row.trial_ending) },
+                payments: {
+                  ...page,
+                  accounts: page.accounts.filter((row) => row.billing?.past_due),
+                },
                 support: { open: 5, waiting: 2, unread: 1 },
               },
             } satisfies AdminDashboardAccess
@@ -318,29 +325,103 @@ describe("AdminDashboard", () => {
       );
     }
 
-    it("leads with the key numbers the service counts, and the main action at the top", () => {
+    it("leads with the key numbers the service counts over every account", () => {
       renderOverview(true);
       const numbers = screen.getByRole("list", { name: "Key numbers" });
       const figure = (label: string) =>
         within(numbers).getByText(label).closest(".stat") as HTMLElement;
-      expect(within(figure("Active subscriptions")).getByText("9")).toBeVisible();
-      expect(within(figure("Trials ending in 7 days")).getByText("4")).toBeVisible();
-      expect(within(figure("Pending approvals")).getByText("3")).toBeVisible();
+      expect(within(figure("Monthly recurring revenue")).getByText("₹5,18,000")).toBeVisible();
+      expect(
+        within(figure("Monthly recurring revenue")).getByText(
+          /and \$338 from dollar plans · Before GST/u,
+        ),
+      ).toBeVisible();
+      expect(within(figure("Active subscriptions")).getByText("37")).toBeVisible();
+      expect(
+        within(figure("Active subscriptions")).getByText(
+          "30 Terminal · 7 Terminal Pro · 5 add-ons",
+        ),
+      ).toBeVisible();
+      expect(within(figure("Accounts")).getByText("412")).toBeVisible();
+      expect(within(figure("Trials ending in 7 days")).getByText("6")).toBeVisible();
+      expect(within(figure("Pending approvals")).getByText("4")).toBeVisible();
+      expect(
+        within(figure("Pending approvals")).getByText("Sign-up approval is manual"),
+      ).toBeVisible();
       expect(within(figure("Open support conversations")).getByText("5")).toBeVisible();
       expect(within(figure("Payment problems")).getByText("1")).toBeVisible();
-      // Every account was on the page, so its spend is totalled: two accounts at $0.50 today.
-      expect(within(figure("AI spend today")).getByText("$1.00")).toBeVisible();
-      expect(within(figure("AI spend this month")).getByText("$6.00")).toBeVisible();
+      expect(within(figure("AI spend this month")).getByText("$61.07")).toBeVisible();
+      expect(
+        within(figure("AI spend this month")).getByText(/of \$150\.00 budget · \$3\.42 today/u),
+      ).toBeVisible();
+      expect(within(figure("Market data credits today")).getByText("Not connected")).toBeVisible();
+      expect(
+        within(figure("Market data credits today")).getByRole("link", { name: /not deployed/u }),
+      ).toHaveAttribute("href", "/admin/data-sources");
+      expect(screen.queryByText("Not totalled")).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Review applications" })).toHaveAttribute(
         "href",
         "/admin/users?access=pending",
       );
     });
 
-    it("does not total AI spend from a page that stops short of every account", () => {
-      renderOverview(false);
+    it("shows market data credits and streaming once the service reports", () => {
+      renderOverview(
+        true,
+        overviewDocument({
+          market_data: {
+            state: "connected",
+            credits: {
+              this_minute: 1180,
+              budget_per_minute: 2500,
+              today: 412380,
+              daily_limit: null,
+            },
+            streaming: { state: "ok", symbols: 612, budget: 2500, peak_today: 845 },
+          },
+        }),
+      );
       const numbers = screen.getByRole("list", { name: "Key numbers" });
-      expect(within(numbers).getAllByText("Not totalled")).toHaveLength(2);
+      const figure = within(numbers)
+        .getByText("Market data credits today")
+        .closest(".stat") as HTMLElement;
+      expect(within(figure).getByText("412,380")).toBeVisible();
+      expect(
+        within(figure).getByText(/1,180 of 2,500 this minute · 612 of 2,500 symbols streaming/u),
+      ).toBeVisible();
+    });
+
+    it("says the key numbers were not read when the service does not serve them", () => {
+      render(
+        <AdminDashboard
+          access={
+            {
+              status: "authorized",
+              me,
+              assurance,
+              metrics,
+              roleReport,
+              overview: null,
+              pendingApplications: null,
+              degraded: ["overview"],
+              worklists: {
+                pending: null,
+                newest: null,
+                trials: null,
+                payments: null,
+                support: null,
+              },
+            } satisfies AdminDashboardAccess
+          }
+        />,
+      );
+      const numbers = screen.getByRole("list", { name: "Key numbers" });
+      // Only the account count has another source (the account metrics).
+      expect(within(numbers).getAllByText("Not read")).toHaveLength(8);
+      expect(within(numbers).getByText("42")).toBeVisible();
+      expect(
+        screen.getByText(/The revenue and usage summary is temporarily unavailable/u),
+      ).toBeVisible();
     });
 
     it("lists who is waiting, trials ending, payment problems and the newest sign-ups", () => {
