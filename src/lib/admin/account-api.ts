@@ -116,6 +116,15 @@ export const STAFF_WRITE_CAPABILITY = "staff:write";
  */
 export const COUPONS_READ_CAPABILITY = "coupons:read";
 export const COUPONS_WRITE_CAPABILITY = "coupons:write";
+/**
+ * The Owner's data policy: which uses of a data source (shown on screen, exported, sent to an
+ * AI model) are changed from the source's own terms, for the Owner's account or for every
+ * account. Owner and Admin read it; only the Owner changes it, with a fresh passkey proof, because
+ * one change can take every account beyond what a vendor's terms allow.
+ */
+export const DATA_RIGHTS_READ_CAPABILITY = "data-rights:read";
+export const DATA_RIGHTS_WRITE_CAPABILITY = "data-rights:write";
+export const DATA_RIGHTS_CHANGED_EVENT = "data_rights.changed";
 /** The audit event types a member of the desk acting on a conversation is recorded under. */
 export const SUPPORT_REPLIED_EVENT = "support.replied";
 export const SUPPORT_MANAGED_EVENT = "support.managed";
@@ -1167,6 +1176,98 @@ export const accountApiAdminPlanUpdateSchema = z.object({
   replayed: z.boolean().optional(),
 });
 
+// --------------------------------------------------------------- the Owner's data policy
+
+/** The three uses the policy may change, in the order the service and the desktop name them. */
+export const DATA_RIGHTS_USES = ["display", "export", "ai"] as const;
+export type DataRightsUse = (typeof DATA_RIGHTS_USES)[number];
+/** For the Owner's own account (internal use), or for every account. */
+export const DATA_RIGHTS_SCOPES = ["owner_only", "everyone"] as const;
+export type DataRightsScope = (typeof DATA_RIGHTS_SCOPES)[number];
+export const DATA_RIGHTS_OVERRIDES = ["allow", "deny"] as const;
+export type DataRightsOverride = (typeof DATA_RIGHTS_OVERRIDES)[number];
+/** A source id as the desktop's licence profiles name it. */
+export const DATA_RIGHTS_SOURCE_PATTERN = /^[a-z0-9_]{1,40}$/u;
+
+const dataRightsCellSchema = z.object({
+  /** What the source's own terms allow for this use. */
+  default: z.boolean(),
+  override: z.enum(DATA_RIGHTS_OVERRIDES).nullable(),
+  scope: z.enum(DATA_RIGHTS_SCOPES).nullable(),
+  /** 0 for a use never changed; a change names the revision it read. */
+  revision: z.number().int().nonnegative(),
+  updated_at: z.string().max(64).nullable(),
+  updated_by: z.string().max(64).nullable(),
+  beyond_terms: z.boolean(),
+  warning: z.string().max(1000),
+  /** The warning an allow would carry for each scope: empty where the terms already allow it. */
+  allow_warnings: z
+    .object({ owner_only: z.string().max(1000), everyone: z.string().max(1000) })
+    .optional(),
+});
+
+const dataRightsSourceSchema = z.object({
+  id: z.string().regex(DATA_RIGHTS_SOURCE_PATTERN),
+  provider: z.string().max(200),
+  product: z.string().max(300),
+  terms_verified: z.boolean(),
+  terms_url: z.string().max(400),
+  /** One line: what the source's own terms say. */
+  terms: z.string().max(600),
+  defaults: z.object({ display: z.boolean(), export: z.boolean(), ai: z.boolean() }),
+  policy: z.object({
+    display: dataRightsCellSchema,
+    export: dataRightsCellSchema,
+    ai: dataRightsCellSchema,
+  }),
+});
+
+const dataRightsSideSchema = z.object({
+  override: z.enum(DATA_RIGHTS_OVERRIDES).nullable(),
+  scope: z.enum(DATA_RIGHTS_SCOPES).nullable(),
+});
+
+const dataRightsHistorySchema = z.object({
+  id: z.string().max(64),
+  occurred_at: z.string().max(64).nullable(),
+  actor_user_id: z.string().max(64).nullable(),
+  actor_email: z.string().max(320).nullable(),
+  source_id: z.string().max(40),
+  use: z.string().max(16),
+  before: dataRightsSideSchema,
+  after: dataRightsSideSchema,
+  revision: z.number().int().nonnegative(),
+  beyond_terms: z.boolean(),
+  affected_accounts: z.number().int().nonnegative(),
+  reason: z.string().max(200),
+});
+
+export const accountApiAdminDataRightsSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  generated_at: z.string().max(64).nullable(),
+  /** Whether the service will take a change from this caller (the Owner). */
+  can_edit: z.boolean(),
+  uses: z.array(z.enum(DATA_RIGHTS_USES)).max(3),
+  scopes: z.array(z.enum(DATA_RIGHTS_SCOPES)).max(2),
+  sources: z.array(dataRightsSourceSchema).max(200),
+  history: z.array(dataRightsHistorySchema).max(200),
+  history_available: z.boolean(),
+});
+
+export const accountApiAdminDataRightUpdateSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  source_id: z.string().regex(DATA_RIGHTS_SOURCE_PATTERN),
+  use: z.enum(DATA_RIGHTS_USES),
+  revision: z.number().int().nonnegative(),
+  unchanged: z.boolean(),
+  affected_accounts: z.number().int().nonnegative(),
+  cell: dataRightsCellSchema,
+  event: z.object({ id: z.string().max(64), event_type: z.string().max(64) }).nullable(),
+  replayed: z.boolean().optional(),
+});
+
 const adminUserProfileSchema = z.object({
   first_name: z.string().max(80),
   last_name: z.string().max(80),
@@ -1870,6 +1971,11 @@ export type AccountApiAdminPlan = AccountApiAdminPlans["plans"][number];
 export type AccountApiAdminPlanSetting = AccountApiAdminPlans["settings"][number];
 export type AccountApiPlanValue = z.infer<typeof planValueSchema>;
 export type AccountApiAdminPlanUpdate = z.infer<typeof accountApiAdminPlanUpdateSchema>;
+export type AccountApiAdminDataRights = z.infer<typeof accountApiAdminDataRightsSchema>;
+export type AccountApiDataRightsSource = AccountApiAdminDataRights["sources"][number];
+export type AccountApiDataRightsCell = AccountApiDataRightsSource["policy"]["export"];
+export type AccountApiDataRightsChange = AccountApiAdminDataRights["history"][number];
+export type AccountApiAdminDataRightUpdate = z.infer<typeof accountApiAdminDataRightUpdateSchema>;
 export type AccountApiAdminUsageReset = z.infer<typeof accountApiAdminUsageResetSchema>;
 export type AccountApiAdminUserProfile = z.infer<typeof accountApiAdminUserProfileSchema>;
 export type AccountApiAdminUserProfileUpdate = z.infer<
@@ -3667,6 +3773,49 @@ export async function updateAccountApiAdminPlan(
     method: "PUT",
   });
   return parseAccountApiPayload(accountApiAdminPlanUpdateSchema, payload, route, "PUT");
+}
+
+/** Every data source beside its own terms, the Owner's overrides, and the newest changes. */
+export async function fetchAccountApiAdminDataRights(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminDataRights> {
+  const payload = await fetchAccountApiJson("admin/data-rights", accessToken, options);
+  return parseAccountApiPayload(
+    accountApiAdminDataRightsSchema,
+    payload,
+    "admin/data-rights",
+    "GET",
+  );
+}
+
+export type AccountApiDataRightUpdateBody = {
+  use: DataRightsUse;
+  /** null sets the use back to the source's own terms, and then takes no scope. */
+  override: DataRightsOverride | null;
+  scope: DataRightsScope | null;
+  expected_revision: number;
+  /** The Owner confirmed the warning a change beyond the source's terms carries. */
+  acknowledged?: boolean;
+  reason?: string;
+};
+
+/** Set one use of one source. The Owner's alone; a stale revision is refused. */
+export async function updateAccountApiAdminDataRight(
+  accessToken: string,
+  source: string,
+  body: AccountApiDataRightUpdateBody,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminDataRightUpdate> {
+  const parsedSource = z.string().regex(DATA_RIGHTS_SOURCE_PATTERN).safeParse(source);
+  if (!parsedSource.success) throw new AccountApiUnavailableError();
+  const route = `admin/data-rights/${parsedSource.data}`;
+  const payload = await fetchAccountApiJson(route, accessToken, {
+    ...options,
+    body,
+    method: "PUT",
+  });
+  return parseAccountApiPayload(accountApiAdminDataRightUpdateSchema, payload, route, "PUT");
 }
 
 /** One account's editable profile fields and the version an edit is made against. */

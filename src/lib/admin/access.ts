@@ -21,8 +21,11 @@ import {
   CONFIGURATION_CAPABILITY,
   COUPONS_READ_CAPABILITY,
   COUPONS_WRITE_CAPABILITY,
+  DATA_RIGHTS_READ_CAPABILITY,
+  DATA_RIGHTS_WRITE_CAPABILITY,
   fetchAccountApiAdminCouponRedemptions,
   fetchAccountApiAdminCoupons,
+  fetchAccountApiAdminDataRights,
   CREDENTIAL_STATUS_CAPABILITY,
   SECRETS_READ_CAPABILITY,
   SECRETS_WRITE_CAPABILITY,
@@ -66,6 +69,7 @@ import {
   type AccountApiAdminConfiguration,
   type AccountApiAdminCouponRedemptions,
   type AccountApiAdminCoupons,
+  type AccountApiAdminDataRights,
   type AccountApiAdminCredentialStatus,
   type AccountApiAdminNotificationEmailQueue,
   type AccountApiAdminNotifications,
@@ -458,6 +462,31 @@ export type AdminCouponDetailAccess =
       capability: typeof COUPONS_READ_CAPABILITY;
     };
 
+/**
+ * The Owner's data policy. Owner and Admin read it (`data-rights:read`); `canEdit` is the
+ * capability this session holds and the service's own answer together, so an Admin is never
+ * shown a control the service would refuse. `unavailable` rather than an empty table when it
+ * cannot be read: "no source is changed" is a statement about what leaves the terminal, and it
+ * must not be made because a read failed.
+ */
+export type AdminDataRightsAccess =
+  | {
+      status: "authorized";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      document: AccountApiAdminDataRights;
+      canEdit: boolean;
+    }
+  | { status: "unavailable"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "forbidden"; me: AccountApiMe }
+  | {
+      status: "capability-required";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      capability: typeof DATA_RIGHTS_READ_CAPABILITY;
+    };
+
 /** Which parts of the subscriptions page could not be loaded; the page renders around them. */
 export type AdminSubscriptionsDegradation = "accounts" | "changes";
 
@@ -591,6 +620,14 @@ export function canReadCoupons(me: AccountApiMe): boolean {
 
 export function canWriteCoupons(me: AccountApiMe): boolean {
   return me.capabilities.includes(COUPONS_WRITE_CAPABILITY);
+}
+
+export function canReadDataRights(me: AccountApiMe): boolean {
+  return me.capabilities.includes(DATA_RIGHTS_READ_CAPABILITY);
+}
+
+export function canEditDataRights(me: AccountApiMe): boolean {
+  return me.capabilities.includes(DATA_RIGHTS_WRITE_CAPABILITY);
 }
 
 export function hasSatisfiedPrivilegedAssurance(assurance: AssuranceState): boolean {
@@ -1428,6 +1465,41 @@ export const getAdminReleaseStatusAccess = cache(async (): Promise<AdminReleaseS
     catalogue: typeof catalogue === "string" ? null : catalogue,
     catalogueFailure: typeof catalogue === "string" ? catalogue : null,
   };
+});
+
+export const getAdminDataRightsAccess = cache(async (): Promise<AdminDataRightsAccess> => {
+  const { accessToken, me } = await currentAccountApiIdentity("/admin/data-rights");
+
+  if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
+
+  const assurance = await getCurrentAssurance();
+  if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
+    return { status: "mfa-required", me, assurance };
+  }
+
+  if (!canReadDataRights(me)) {
+    return {
+      status: "capability-required",
+      me,
+      assurance,
+      capability: DATA_RIGHTS_READ_CAPABILITY,
+    };
+  }
+
+  try {
+    const document = await fetchAccountApiAdminDataRights(accessToken);
+    // Both must agree: the capability this session holds and the service's own answer.
+    return {
+      status: "authorized",
+      me,
+      assurance,
+      document,
+      canEdit: canEditDataRights(me) && document.can_edit,
+    };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+    return { status: "unavailable", me, assurance };
+  }
 });
 
 export const getAdminCouponsAccess = cache(async (): Promise<AdminCouponsAccess> => {
