@@ -20,6 +20,9 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/security/action-origin", () => ({
   requireSameOriginServerAction: mocks.requireSameOriginServerAction,
 }));
+vi.mock("@/lib/dal/assurance-guard", () => ({
+  requireMutationAssurance: async () => ({ decision: "satisfied", assurance: {} }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/admin/account-api", async () => ({
   ...(await vi.importActual<typeof import("@/lib/admin/account-api")>("@/lib/admin/account-api")),

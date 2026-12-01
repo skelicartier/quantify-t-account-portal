@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   confirmAccountApiCheckout: vi.fn(),
   cancelAccountApiSubscription: vi.fn(),
   revalidatePath: vi.fn(),
+  requireMutationAssurance: vi.fn(),
+}));
+
+vi.mock("@/lib/dal/assurance-guard", () => ({
+  requireMutationAssurance: mocks.requireMutationAssurance,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -45,6 +50,7 @@ function refusal(code: string, status: number, details: Record<string, unknown> 
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.requireMutationAssurance.mockResolvedValue({ decision: "satisfied", assurance: {} });
   mocks.requireSameOriginServerAction.mockResolvedValue(undefined);
   mocks.createServerAzureClient.mockResolvedValue({ getAccessToken: () => "server-token" });
   mocks.startAccountApiCheckout.mockResolvedValue({
@@ -187,4 +193,37 @@ it("cancels a renewal only after the typed confirmation", async () => {
     idempotencyKey: expect.stringMatching(/^portal-/u),
   });
   expect(mocks.revalidatePath).toHaveBeenCalledWith("/account/subscription");
+});
+
+describe("a session that still owes its passkey", () => {
+  beforeEach(() => {
+    mocks.requireMutationAssurance.mockResolvedValue({
+      decision: "challenge-required",
+      assurance: {},
+    });
+  });
+
+  it("starts no checkout and says to confirm with the passkey", async () => {
+    const started = await startCheckout({ plan: "pro", interval: "monthly", currency: "INR" });
+
+    expect(started).toMatchObject({ status: "error", message: expect.stringMatching(/passkey/u) });
+    expect(mocks.startAccountApiCheckout).not.toHaveBeenCalled();
+  });
+
+  it("cancels no renewal", async () => {
+    const form = new FormData();
+    form.set("confirmation", "cancel");
+    const state = await cancelRenewal(INITIAL_CANCEL_RENEWAL_STATE, form);
+
+    expect(state).toMatchObject({ status: "error", message: expect.stringMatching(/passkey/u) });
+    expect(mocks.cancelAccountApiSubscription).not.toHaveBeenCalled();
+  });
+
+  it("still confirms a payment already made at Razorpay, which signs nothing new", async () => {
+    mocks.confirmAccountApiCheckout.mockResolvedValue(PAID_PRO);
+    await confirmCheckout(PAID);
+
+    expect(mocks.requireMutationAssurance).not.toHaveBeenCalled();
+    expect(mocks.confirmAccountApiCheckout).toHaveBeenCalled();
+  });
 });

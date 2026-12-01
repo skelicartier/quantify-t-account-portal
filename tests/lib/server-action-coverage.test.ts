@@ -52,6 +52,13 @@ const PASSKEY_EXEMPT: Readonly<Record<string, readonly string[]>> = {
   // The brakes: stopping trading and revoking a standing authorisation only take risk away,
   // and must work for a session that cannot reach its passkey right now.
   "src/app/account/brokers/actions.ts": ["engageKillSwitch", "revokeStandingAuthorisation"],
+  // Checking a discount code changes nothing, and confirming a payment already made at
+  // Razorpay only records it: refusing that would leave a paid plan unconfirmed.
+  "src/app/account/subscription/actions.ts": [
+    "checkCoupon",
+    "confirmCheckout",
+    "confirmAddonCheckout",
+  ],
 };
 
 describe("Server Action files", () => {

@@ -6,6 +6,7 @@ import {
   requestAccountApiDownloadLink,
   type DesktopPlatformId,
 } from "@/lib/admin/account-api";
+import { requireMutationAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -43,6 +44,15 @@ export async function requestDesktopDownload(
   const azure = await createServerAzureClient();
   const accessToken = azure.getAccessToken();
   if (!accessToken) return failure("Sign in again to download.");
+  // The Download page sends a session that owes its passkey to the door; the link is asked
+  // the same question, since the action can be posted without the page.
+  const { decision } = await requireMutationAssurance();
+  if (decision === "challenge-required") {
+    return failure("Confirm it is you with your passkey (reload the page), then try again.");
+  }
+  if (decision !== "satisfied") {
+    return failure("The download could not be started. Try again in a moment.");
+  }
   try {
     const link = await requestAccountApiDownloadLink(accessToken, platform as DesktopPlatformId);
     let address: URL;

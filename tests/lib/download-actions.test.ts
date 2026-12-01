@@ -24,7 +24,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createServerAzureClient: mocks.createServerAzureClient,
 }));
-vi.mock("@/lib/dal/assurance-guard", () => ({ getCurrentAssurance: mocks.getCurrentAssurance }));
+vi.mock("@/lib/dal/assurance-guard", async () => {
+  const { assuranceForMutation } =
+    await vi.importActual<typeof import("@/lib/auth/assurance")>("@/lib/auth/assurance");
+  return {
+    getCurrentAssurance: mocks.getCurrentAssurance,
+    requireMutationAssurance: async () => {
+      const assurance = await mocks.getCurrentAssurance();
+      return { decision: assuranceForMutation(assurance), assurance };
+    },
+  };
+});
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/security/action-origin", async () => {
   const actual = await vi.importActual<typeof import("@/lib/security/action-origin")>(
@@ -320,5 +330,20 @@ describe("installer uploads", () => {
       platform: "windows",
       withdrawn: true,
     });
+  });
+});
+
+describe("a customer's download link for a session that still owes its passkey", () => {
+  it("is not asked for, and the page says to confirm with the passkey", async () => {
+    mocks.getCurrentAssurance.mockResolvedValue({
+      ...FRESH,
+      challengeRequired: true,
+      passkey: { ...FRESH.passkey!, staff: false, verified: false, fresh: false },
+    });
+
+    const state = await requestDesktopDownload({ status: "idle" }, platformForm("windows"));
+
+    expect(state).toMatchObject({ status: "error", message: expect.stringMatching(/passkey/u) });
+    expect(mocks.requestAccountApiDownloadLink).not.toHaveBeenCalled();
   });
 });

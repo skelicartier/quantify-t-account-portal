@@ -31,6 +31,7 @@ import {
   confirmAccountApiCheckout,
   startAccountApiCheckout,
 } from "@/lib/admin/account-api";
+import { requireMutationAssurance } from "@/lib/dal/assurance-guard";
 import { requireSameOriginServerAction } from "@/lib/security/action-origin";
 import { createServerAzureClient } from "@/lib/supabase/server";
 
@@ -52,8 +53,29 @@ async function sessionToken(): Promise<string | null> {
   return azure.getAccessToken() || null;
 }
 
+const PASSKEY_OWED = "Confirm it is you with your passkey (reload the page), then try again.";
+
+/** Raised inside an action's try, so its catch says the passkey sentence through `describe`. */
+class PasskeyOwedError extends Error {}
+
+/**
+ * The session's token for a change that starts or ends a plan or an add-on. Like every other
+ * account write, it is refused while the session still owes its passkey. Checking a code and
+ * confirming a payment already made at Razorpay do not ask: the first changes nothing, and
+ * stopping the second would only leave a paid plan unconfirmed.
+ */
+async function mutationToken(): Promise<string | null> {
+  const token = await sessionToken();
+  if (!token) return null;
+  const { decision } = await requireMutationAssurance();
+  if (decision === "challenge-required") throw new PasskeyOwedError();
+  if (decision !== "satisfied") throw new Error("The passkey state could not be read.");
+  return token;
+}
+
 /** The service's refusals in words a customer can act on; nothing of Razorpay's own text. */
 function describe(error: unknown, fallback: string): string {
+  if (error instanceof PasskeyOwedError) return PASSKEY_OWED;
   if (!(error instanceof AccountApiRequestError)) return fallback;
   const reason = typeof error.details.reason === "string" ? error.details.reason : "";
   if (error.code === "payments_unavailable") {
@@ -170,7 +192,7 @@ export async function startCheckout(input: unknown): Promise<CheckoutStart> {
   if (!parsed.success) return { status: "error", message: "Choose a plan to subscribe to." };
   const { plan, interval, currency, coupon } = parsed.data;
   try {
-    const token = await sessionToken();
+    const token = await mutationToken();
     if (!token) return { status: "error", message: "Sign in again to subscribe." };
     const checkout = await startAccountApiCheckout(
       token,
@@ -263,7 +285,7 @@ export async function startAddonCheckout(input: unknown): Promise<CheckoutStart>
   const parsed = addonCheckoutRequestSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: "Choose an add-on to buy." };
   try {
-    const token = await sessionToken();
+    const token = await mutationToken();
     if (!token) return { status: "error", message: "Sign in again to buy." };
     const checkout = await startAccountApiAddonCheckout(token, parsed.data, {
       idempotencyKey: `portal-${randomUUID()}`,
@@ -343,7 +365,7 @@ export async function cancelAddon(
     return { status: "error", message: `Type ${CANCEL_RENEWAL_CONFIRMATION} to confirm.` };
   }
   try {
-    const token = await sessionToken();
+    const token = await mutationToken();
     if (!token) return { status: "error", message: "Sign in again to cancel." };
     await cancelAccountApiAddon(token, parsed.data.addon, {
       idempotencyKey: `portal-${randomUUID()}`,
@@ -372,7 +394,7 @@ export async function cancelRenewal(
     return { status: "error", message: `Type ${CANCEL_RENEWAL_CONFIRMATION} to confirm.` };
   }
   try {
-    const token = await sessionToken();
+    const token = await mutationToken();
     if (!token) return { status: "error", message: "Sign in again to cancel." };
     await cancelAccountApiSubscription(token, { idempotencyKey: `portal-${randomUUID()}` });
     revalidatePath(SUBSCRIPTION_PATH);
