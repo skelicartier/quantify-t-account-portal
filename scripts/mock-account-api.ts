@@ -2759,8 +2759,10 @@ const server = createServer(async (request, response) => {
       file_name: chosen.file_name,
       byte_count: chosen.byte_count,
       sha256: chosen.sha256,
-      // A local address: the mock serves no installer, and a browser sent here gets a 404.
-      url: `http://127.0.0.1:${PORT}/mock-installers/${chosen.file_name}`,
+      // Shaped like the real presigned GET (https, the object's key, a ten-minute expiry) so
+      // the console's https check passes; `.test` never resolves, and a browser check
+      // intercepts the request rather than letting it leave the machine.
+      url: `https://mock-bucket.example.test/releases/${chosen.version}/${chosen.platform}/${chosen.file_name}?X-Amz-Expires=600&X-Amz-Signature=mock`,
       expires_at: iso(600_000),
     });
   }

@@ -25,6 +25,7 @@ import {
   type AccessDecision,
   type AccessStatusValue,
 } from "@/lib/admin/user-access";
+import { DESKTOP_PLATFORM_IDS, type DesktopPlatformId } from "@/lib/downloads/platforms";
 
 export { ASSIGNABLE_ROLES, type AssignableRole };
 // The strict request bodies for discount codes live beside the forms that build them, which
@@ -3276,23 +3277,17 @@ export async function fetchAccountApiAdminReleaseStatus(
 
 // ------------------------------------------------------------------------- desktop downloads
 
+// The platform ids live in a module the browser may import (the release page's upload form
+// lists them); they are re-exported so server code finds them with the client.
+export { DESKTOP_PLATFORM_IDS, type DesktopPlatformId };
+
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/u);
+
 /**
  * The desktop installers, one per platform, as `GET me/downloads` reports them
  * (account_api/desktop_downloads.py). Tolerant of fields added later, like every response
  * here; the ids are fixed because the console lays its tiles out by them.
  */
-export const DESKTOP_PLATFORM_IDS = [
-  "windows",
-  "mac_arm64",
-  "mac_x64",
-  "linux_appimage",
-  "linux_deb",
-  "linux_rpm",
-] as const;
-export type DesktopPlatformId = (typeof DESKTOP_PLATFORM_IDS)[number];
-
-const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/u);
-
 export const desktopDownloadSchema = z.object({
   platform: z.enum(DESKTOP_PLATFORM_IDS),
   label: z.string().min(1).max(80),

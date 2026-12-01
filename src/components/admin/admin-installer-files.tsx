@@ -12,18 +12,14 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { InstallerChange, InstallerUploadStart } from "@/app/admin/releases/actions";
-import {
-  DESKTOP_PLATFORM_IDS,
-  type AccountApiAdminReleaseFiles,
-  type DesktopPlatformId,
-  type ReleaseFile,
-} from "@/lib/admin/account-api";
+import type { AccountApiAdminReleaseFiles, ReleaseFile } from "@/lib/admin/account-api";
 import {
   MIN_OS_DEFAULTS,
   PLATFORM_EXTENSION,
   PLATFORM_LABEL,
   formatInstallerSize,
 } from "@/lib/downloads/desktop";
+import { DESKTOP_PLATFORM_IDS, type DesktopPlatformId } from "@/lib/downloads/platforms";
 
 type AttachInput = {
   version: string;
