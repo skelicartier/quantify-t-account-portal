@@ -21,8 +21,11 @@ export const PLAN_INTENT_PLANS = ["terminal", "terminal-pro"] as const;
 export const PLAN_INTENT_INTERVALS = ["month", "year"] as const;
 export const PLAN_INTENT_CURRENCIES = ["INR", "USD"] as const;
 /**
- * The add-ons the pricing page offers, by the slug its Buy buttons send. The first-run page
- * maps each to the catalogue's own add-on; a slug that is not here is ignored.
+ * The add-ons a Buy link may name, by slug: the pricing page's first list, then every add-on of
+ * the catalogue by the slug the public price list gives it. The same list, in the same order,
+ * as the Account API's own (`account_api/signup_intent.ADDONS`), which refuses a sign-up that
+ * names anything else. The first-run page maps each to the catalogue's own add-on and drops one
+ * that is not on sale; a slug that is not here is ignored.
  */
 export const PLAN_INTENT_ADDONS = [
   "more-ai",
@@ -32,6 +35,10 @@ export const PLAN_INTENT_ADDONS = [
   "extra-research",
   "api-access",
   "extra-modules",
+  "ai-plus",
+  "trading-pack",
+  "derivatives-pack",
+  "global-intel-pack",
 ] as const;
 
 export type PlanIntentPlan = (typeof PLAN_INTENT_PLANS)[number];
@@ -170,6 +177,27 @@ export function planIntentSummaryParts(intent: PlanIntent): string[] {
 
 export function planIntentSummary(intent: PlanIntent): string {
   return planIntentSummaryParts(intent).join(" · ");
+}
+
+/**
+ * The intent as the Account API's sign-up takes it (`plan_intent`), so the confirmation email's
+ * link carries the choice back even when it is opened on another device. Rebuilt from the
+ * allow-lists, like everything else here.
+ */
+export type PlanIntentBody = {
+  plan: PlanIntentPlan;
+  interval?: PlanIntentInterval;
+  currency?: PlanIntentCurrency;
+  addons: PlanIntentAddon[];
+};
+
+export function planIntentBody(intent: PlanIntent): PlanIntentBody {
+  return {
+    plan: intent.plan,
+    ...(intent.interval ? { interval: intent.interval } : {}),
+    ...(intent.currency ? { currency: intent.currency } : {}),
+    addons: [...intent.addons],
+  };
 }
 
 /** The intent as a cookie value (its own query string), or null when there is none. */

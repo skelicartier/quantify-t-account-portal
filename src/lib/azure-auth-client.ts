@@ -6,6 +6,7 @@
  */
 
 import type { SignupConsentMetadata } from "@/lib/auth/consent";
+import type { PlanIntentBody } from "@/lib/auth/plan-intent";
 
 const COOKIE_NAME = "qt-session";
 const REFRESH_COOKIE_NAME = "qt-refresh";
@@ -202,6 +203,7 @@ export class AzureAuthClient {
     firstName?: string,
     lastName?: string,
     consent?: SignupConsentMetadata,
+    planIntent?: PlanIntentBody,
   ): Promise<AuthResponse> {
     return this.request<AuthResponse>("/auth/signup", {
       method: "POST",
@@ -212,6 +214,9 @@ export class AzureAuthClient {
         first_name: firstName,
         last_name: lastName,
         ...(consent ? { consent } : {}),
+        // The plan chosen on the website: the service keeps it with the pending confirmation
+        // and writes it into the confirmation link, so it survives another device.
+        ...(planIntent ? { plan_intent: planIntent } : {}),
       }),
     });
   }

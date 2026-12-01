@@ -13,6 +13,7 @@ import {
   PLAN_INTENT_COOKIE,
   PLAN_INTENT_MAX_AGE_SECONDS,
   parsePlanIntent,
+  planIntentBody,
   planIntentCookieValue,
   type PlanIntent,
 } from "@/lib/auth/plan-intent";
@@ -107,9 +108,10 @@ async function rememberDesktopConnectReturn(nextPath: string): Promise<void> {
 
 /**
  * Lets /auth/confirm carry the plan chosen on the website on to sign-in and the first-run
- * page. The confirmation link is built by the Account API and carries only its token, so
- * the choice travels in a short-lived cookie in this browser, already checked against the
- * allow-lists and rebuilt from them.
+ * page in this browser. The Account API also writes the choice into the confirmation link
+ * (sent as `plan_intent` above), which is what carries it to another device; this
+ * short-lived cookie, already checked against the allow-lists and rebuilt from them, covers a
+ * service that does not yet do that.
  */
 async function rememberPlanIntent(intent: PlanIntent): Promise<void> {
   const value = planIntentCookieValue(intent);
@@ -151,7 +153,7 @@ export async function signup(
     }
 
     const azure = await createServerAzureClient();
-    const result = await azure.signUp(
+    const signupArguments = [
       parsed.data.email,
       parsed.data.password,
       parsed.data.firstName,
@@ -159,7 +161,13 @@ export async function signup(
       // Which terms and privacy versions this page showed. Recorded with the signup, because
       // a record that somebody consented, without what they consented to, is not a record.
       createSignupConsentMetadata(),
-    );
+    ] as const;
+    // The plan chosen on the website goes to the service too, which writes it into the
+    // confirmation link; the cookie below is kept for a link opened in this same browser
+    // against a service that does not carry it yet.
+    const result = intent
+      ? await azure.signUp(...signupArguments, planIntentBody(intent))
+      : await azure.signUp(...signupArguments);
 
     if (result.error) {
       const wait = rateLimitWaitSeconds(result.error);

@@ -277,3 +277,45 @@ describe("signup with a plan chosen on the website", () => {
     expect(result.fieldErrors.passwordConfirmation).toEqual(["Passwords do not match."]);
   });
 });
+
+describe("signup sends the chosen plan to the Account API", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("sends plan_intent rebuilt from the allow-lists, catalogue slugs included", async () => {
+    const signUp = vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null });
+    mocks.createServerAzureClient.mockResolvedValue({ signUp });
+    const formData = signupFormData();
+    formData.set("plan", "terminal-pro");
+    formData.set("interval", "month");
+    formData.set("currency", "INR");
+    formData.set("addons", "global-intel-pack,ai-plus,<script>,trading-pack");
+
+    const result = await signup(INITIAL_SIGNUP_STATE, formData);
+
+    expect(result.status).toBe("accepted");
+    expect(signUp).toHaveBeenCalledTimes(1);
+    const args = signUp.mock.calls[0] as unknown[];
+    expect(args[5]).toEqual({
+      plan: "terminal-pro",
+      interval: "month",
+      currency: "INR",
+      addons: ["ai-plus", "trading-pack", "global-intel-pack"],
+    });
+  });
+
+  it("sends no plan_intent when the link chose no plan", async () => {
+    const signUp = vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null });
+    mocks.createServerAzureClient.mockResolvedValue({ signUp });
+    const formData = signupFormData();
+    formData.set("plan", "enterprise-gold");
+    formData.set("addons", "ai-plus");
+
+    await signup(INITIAL_SIGNUP_STATE, formData);
+
+    expect((signUp.mock.calls[0] as unknown[]).length).toBe(5);
+  });
+});

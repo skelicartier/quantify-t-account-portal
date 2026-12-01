@@ -16,7 +16,8 @@ import { getAzureAuthConfig } from "@/lib/azure-auth-config";
  *   after they sign in;
  * - the plan chosen on the website, as its own allow-listed parameters, so sign-in can lead
  *   to it. It is taken from this link's own query when the link carries one (the Account API
- *   does not yet put it there) and otherwise from the cookie set at sign-up.
+ *   writes the `plan_intent` a sign-up sent into the link) and otherwise from the cookie set
+ *   at sign-up.
  */
 function confirmedRedirect(request: Request, destination: URL): Response {
   const cookieHeader = request.headers.get("cookie");

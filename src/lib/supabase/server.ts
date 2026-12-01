@@ -10,6 +10,7 @@ import { cookies } from "next/headers";
 
 import { AzureAuthClient, AuthUser } from "@/lib/azure-auth-client";
 import type { SignupConsentMetadata } from "@/lib/auth/consent";
+import type { PlanIntentBody } from "@/lib/auth/plan-intent";
 import { getAzureAuthConfig } from "@/lib/azure-auth-config";
 
 type ServerClientOptions = {
@@ -152,10 +153,18 @@ export async function createServerAzureClient({
       firstName = "",
       lastName = "",
       consent?: SignupConsentMetadata,
+      planIntent?: PlanIntentBody,
     ) {
       const client = new AzureAuthClient(config.apiUrl);
       try {
-        const result = await client.signUp(email, password, firstName, lastName, consent);
+        const result = await client.signUp(
+          email,
+          password,
+          firstName,
+          lastName,
+          consent,
+          planIntent,
+        );
         return { data: result, error: null };
       } catch (e) {
         return {

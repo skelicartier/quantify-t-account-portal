@@ -144,7 +144,7 @@ describe("the plan chosen on the website", () => {
     expect(planIntentCookie(null, { secure: false })).toContain("Max-Age=0");
   });
 
-  it("names every add-on the pricing page offers", () => {
+  it("names every add-on the pricing page offers, then the catalogue's slugs", () => {
     expect(PLAN_INTENT_ADDONS).toEqual([
       "more-ai",
       "premium-data",
@@ -153,6 +153,10 @@ describe("the plan chosen on the website", () => {
       "extra-research",
       "api-access",
       "extra-modules",
+      "ai-plus",
+      "trading-pack",
+      "derivatives-pack",
+      "global-intel-pack",
     ]);
   });
 });
