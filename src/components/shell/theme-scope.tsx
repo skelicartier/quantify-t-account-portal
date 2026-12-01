@@ -29,7 +29,8 @@ type ThemeScopeProps = {
 
 /**
  * The `.shell` element with the theme attribute the stylesheet keys on. Only the console
- * lives inside it — the sign-in pages sit outside and stay dark.
+ * lives inside it. The sign-in pages sit outside and follow the same choice through the
+ * `data-theme` the root layout puts on the page.
  */
 export function ThemeScope({ section, theme, action, children }: ThemeScopeProps) {
   const [optimisticTheme, showTheme] = useOptimistic(theme);

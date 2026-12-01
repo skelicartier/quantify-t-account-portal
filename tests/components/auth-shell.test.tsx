@@ -25,6 +25,9 @@ describe("AuthShell", () => {
       "https://www.quantifyterminal.com/privacy",
     );
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+    // One quiet, true line on how the session is protected; no badges, no claims.
+    expect(screen.getByText("Encrypted connection. Passkeys supported.")).toBeVisible();
+    expect(screen.getByText("Use your cloud identity.")).toBeVisible();
     // The wordmark says the brand once; the heading, the form and the foot never repeat it.
     expect(document.body.textContent?.match(/quantify\s*terminal/gi)).toHaveLength(1);
   });

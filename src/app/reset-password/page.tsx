@@ -1,7 +1,7 @@
 import Link from "@/components/ui/link";
 
 import { resetPassword } from "@/app/reset-password/actions";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth/auth-shell";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata = {
@@ -20,13 +20,13 @@ export default async function ResetPasswordPage({
   return (
     <AuthShell
       title="Choose a new password"
-      description="Your recovery link must still be valid to change the password."
+      description="Use at least 12 characters. Every device signed in to this account will be signed out."
     >
       <ResetPasswordForm action={resetPassword} token={token} />
 
-      <p className="auth__switch">
-        Link expired? <Link href="/forgot-password">Request another recovery email</Link>
-      </p>
+      <AuthSwitch>
+        Link expired? <Link href="/forgot-password">Request a new one</Link>
+      </AuthSwitch>
     </AuthShell>
   );
 }

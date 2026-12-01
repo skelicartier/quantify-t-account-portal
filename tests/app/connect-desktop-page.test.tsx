@@ -132,9 +132,7 @@ describe("ConnectDesktopPage", () => {
 
     expect(mocks.getDesktopConnectIdentity).toHaveBeenCalledWith(PATH);
     expect(mocks.fetchAccountApiHandoff).toHaveBeenCalledWith("console-token", HANDOFF);
-    expect(
-      screen.getByRole("heading", { name: "Connect Quantify Terminal on this computer" }),
-    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Connect the desktop app" })).toBeVisible();
     expect(screen.getByText("K7X4-P2M9")).toBeVisible();
     expect(screen.getByText("Aaryan's MacBook Pro")).toBeVisible();
     expect(screen.getByText("owner@example.test")).toBeVisible();
@@ -147,8 +145,8 @@ describe("ConnectDesktopPage", () => {
 
     const signOut = screen.getByRole("button", { name: "Sign out" });
     expect(signOut.closest("form")?.querySelector('input[name="next"]')).toHaveValue(PATH);
-    // A signed-in surface: follows the console theme rather than the always-dark canvas.
-    expect(screen.getByRole("main")).toHaveClass("auth--console");
+    // The same surface as sign-in, which now follows the console theme as well.
+    expect(screen.getByRole("main")).toHaveClass("auth--entry");
   });
 
   it("explains an incomplete link without looking up the session", async () => {

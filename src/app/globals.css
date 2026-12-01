@@ -77,7 +77,7 @@
   }
 
   /* Light console — quantifyterminal.com's "minimal" palette. Only the signed-in shell
-     can switch; the sign-in pages sit outside `.shell` and keep the dark tokens. */
+     can switch; the sign-in pages take the same tokens below, from the theme cookie. */
   .shell[data-theme="light"] {
     color-scheme: light;
     /* Chart series, restated: an alias declared on :root keeps the dark palette here. */
@@ -115,13 +115,15 @@
   }
 
   html:has(.shell[data-theme="light"]),
-  html[data-theme="light"]:has(.auth--console) {
+  html[data-theme="light"]:has(.auth--console),
+  html[data-theme="light"]:has(.auth--entry) {
     color-scheme: light;
     background: #ffffff;
   }
 
-  /* Error and not-found pages follow the console theme; sign-in pages never do. */
-  html[data-theme="light"] .auth--console {
+  /* Error and not-found pages, and the sign-in pages, follow the console theme. */
+  html[data-theme="light"] .auth--console,
+  html[data-theme="light"] .auth--entry {
     color-scheme: light;
     --bg: #ffffff;
     --surface: #ffffff;
@@ -139,8 +141,16 @@
     --accent-ink: #ffffff;
     --accent-ring: rgba(11, 14, 23, 0.1);
     --accent-wash: rgba(11, 14, 23, 0.04);
+    /* The light shell's signal colours too: the dark ones are too pale to read on white
+       (a met password requirement, a confirmed-email notice, a field's error ring). */
+    --success: #15803d;
+    --success-ring: rgba(21, 163, 74, 0.2);
     --danger: #b42318;
+    --danger-ring: rgba(217, 45, 32, 0.18);
     --danger-soft: rgba(217, 45, 32, 0.06);
+    --attention: #b45309;
+    --attention-ring: rgba(180, 83, 9, 0.18);
+    --info: #0369a1;
     color: var(--text);
     background: var(--bg);
   }
@@ -3799,21 +3809,30 @@
     color: var(--text);
   }
 
-  /* Sign-in, sign-up and recovery: the wordmark in the corner, the form in the middle, its
-     fields joined into one panel with the label inside each cell. */
+  /* Sign-in, sign-up, recovery, confirmation, the desktop handoff and the passkey door: the
+     wordmark at the top, one column in the middle, the legal links and a word on security at
+     the foot. The fields are joined into one panel with the label inside each cell. The
+     brand's purple appears only where the person is acting: the focused field, the ticked
+     box and the dot of the spinner. */
   .auth--entry {
+    --auth-focus: #b26dff;
+    --auth-focus-ring: rgba(152, 16, 250, 0.3);
+    --auth-cta: #f7f4ed;
+    --auth-cta-hover: #ffffff;
+    --auth-cta-ink: #030404;
+    --auth-field: var(--panel);
+    --auth-rule: var(--line-strong);
     grid-template-rows: auto 1fr auto;
     justify-items: stretch;
     min-height: 100dvh;
-    padding: 28px 32px;
+    padding: 28px 40px 26px;
   }
 
-  .auth--entry .auth__panel {
-    display: contents;
-  }
-
-  .auth--entry .auth__brand {
-    justify-content: flex-start;
+  .auth__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
   }
 
   .auth--entry .wordmark {
@@ -3821,98 +3840,617 @@
   }
 
   .auth--entry .auth__body {
+    display: grid;
     align-self: center;
     justify-self: center;
     gap: 28px;
-    width: min(100%, 380px);
-    padding-block: 48px;
+    width: min(100%, 400px);
+    padding-block: 56px 64px;
   }
 
   .auth--entry .auth__header {
+    gap: 10px;
     text-align: left;
   }
 
   .auth--entry .auth__title {
-    font-size: 32px;
+    font-family: var(--font-heading);
+    font-size: 34px;
     font-weight: 600;
     letter-spacing: -0.035em;
-    line-height: 1.1;
+    line-height: 1.06;
+    text-wrap: balance;
   }
 
-  .auth--entry .auth-form:has(> .field) {
-    gap: 0;
+  .auth--entry .auth__desc {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+    text-wrap: pretty;
   }
 
-  .auth--entry .auth-form > .field {
+  .auth--entry .auth-form {
+    gap: 16px;
+  }
+
+  .auth-form__step {
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  /* The joined panel. Each cell owns a hairline edge and overlaps the one above by a pixel,
+     so two cells always share a single line. A wrong cell recolours its own edge and sits
+     above its neighbours, so two wrong cells in a row still share one red line instead of
+     drawing two; the focused cell sits above both and adds a soft ring. */
+  .auth-fields {
+    display: grid;
+  }
+
+  .auth-field {
     position: relative;
-    gap: 0;
-    border: 1px solid var(--line-strong);
-    background: var(--panel);
-    transition: border-color var(--t-control) var(--ease);
+    display: grid;
+    padding: 12px 14px 11px;
+    border: 1px solid var(--auth-rule);
+    background: var(--auth-field);
+    transition:
+      border-color var(--t-control) var(--ease),
+      box-shadow var(--t-control) var(--ease);
   }
 
-  .auth--entry .auth-form > .field + .field {
+  .auth-field + .auth-field {
     margin-top: -1px;
   }
 
-  .auth--entry .auth-form > .field:focus-within {
-    z-index: 1;
-    border-color: var(--accent);
-  }
-
-  .auth--entry .auth-form > .field:has([aria-invalid="true"]) {
+  .auth-field[data-invalid] {
     z-index: 1;
     border-color: var(--danger);
   }
 
-  .auth--entry .auth-form .field__label {
-    padding: 11px 14px 0;
+  .auth-field:focus-within {
+    z-index: 2;
+    border-color: var(--auth-focus);
+    box-shadow: 0 0 0 3px var(--auth-focus-ring);
+  }
+
+  .auth-field[data-invalid]:focus-within {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-ring);
+  }
+
+  .auth-field__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 16px;
+  }
+
+  .auth-field__label,
+  .auth-field__note {
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 16px;
+    text-transform: uppercase;
+    transition: color var(--t-control) var(--ease);
+  }
+
+  .auth-field:focus-within .auth-field__label {
+    color: var(--text);
+  }
+
+  .auth-field[data-invalid] .auth-field__label {
+    color: var(--danger);
+  }
+
+  .auth-field__note {
+    letter-spacing: 0.06em;
+  }
+
+  /* "Forgot password?" on the label row, though after the control in the tab order. */
+  .auth-field__assist {
+    position: absolute;
+    top: 12px;
+    right: 14px;
     color: var(--muted);
     font-size: 12px;
-    font-weight: 500;
-  }
-
-  .auth--entry .auth-form .input {
-    min-height: 40px;
-    padding: 2px 14px 8px;
-    border: 0;
-    background: transparent;
-    font-size: 15px;
-    box-shadow: none;
-    outline: none;
-  }
-
-  .auth--entry .auth-form .field__error,
-  .auth--entry .auth-form .field__hint {
-    padding: 0 14px 11px;
-  }
-
-  /* On the password's label row; after the field in the tab order. */
-  .auth--entry .auth-form .field__assist {
-    position: absolute;
-    top: 11px;
-    right: 14px;
+    line-height: 16px;
     text-decoration: none;
   }
 
-  .auth--entry .auth-form .input:-webkit-autofill {
+  .auth-field__assist:hover,
+  .auth-field__assist:focus-visible {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .auth-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    margin: 0;
+    padding: 5px 0 3px;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    /* 16px: below it, Safari on a phone zooms the page when the field is focused. */
+    font: inherit;
+    font-size: 16px;
+    letter-spacing: -0.005em;
+    box-shadow: none;
+    appearance: none;
+  }
+
+  .auth-input::placeholder {
+    color: var(--quiet);
+    opacity: 0.75;
+  }
+
+  .auth-input:-webkit-autofill,
+  .auth-input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--text);
-    box-shadow: inset 0 0 0 100px var(--panel);
+    box-shadow: inset 0 0 0 100px var(--auth-field);
+    caret-color: var(--text);
   }
 
-  .auth--entry .auth-form:has(> .field) > :not(.field, [type="hidden"], :first-child) {
-    margin-top: 18px;
+  .auth-input[readonly] {
+    color: var(--muted);
   }
 
-  .auth--entry .auth-form .btn--primary {
+  .auth-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .auth-reveal {
+    flex: none;
+    align-self: stretch;
+    padding: 2px 0 0 8px;
+    border: 0;
+    background: none;
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .auth-reveal:hover {
+    color: var(--text);
+  }
+
+  .auth-reveal:focus-visible {
+    outline: 1px solid var(--auth-focus);
+    outline-offset: 2px;
+    color: var(--text);
+  }
+
+  .auth-field__hint {
+    margin-top: 8px;
+    color: var(--quiet);
+    font-size: 12px;
+  }
+
+  /* The new-password requirement: a hairline that fills to the minimum, and a count. */
+  .auth-requirement {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .auth-requirement__meter {
+    display: block;
+    flex: none;
+    width: 64px;
+    height: 2px;
+    overflow: hidden;
+    background: var(--line);
+  }
+
+  .auth-requirement__meter > span {
+    display: block;
+    height: 100%;
+    background: var(--muted);
+    transform-origin: left center;
+    transition:
+      transform 180ms var(--ease),
+      background var(--t-control) var(--ease);
+  }
+
+  .auth-requirement[data-state="met"] .auth-requirement__meter > span {
+    background: var(--success);
+  }
+
+  .auth-requirement[data-state="over"] .auth-requirement__meter > span {
+    background: var(--danger);
+  }
+
+  .auth-requirement__text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  .auth-requirement[data-state="met"] .auth-requirement__text {
+    color: var(--success);
+  }
+
+  .auth-requirement[data-state="over"] .auth-requirement__text {
+    color: var(--danger);
+  }
+
+  .auth-field__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 8px;
+    color: var(--danger);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .auth-field__error > svg {
+    flex: none;
+    margin-top: 2px;
+  }
+
+  /* The consent line: a square box in the house's zero radius, ticked in the brand's purple. */
+  .auth-consent {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: start;
+    gap: 2px 12px;
+  }
+
+  .auth-consent input[type="checkbox"] {
+    display: grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    border: 1px solid var(--auth-rule);
+    border-radius: 0;
+    background: var(--auth-field);
+    appearance: none;
+    cursor: pointer;
+    transition:
+      background var(--t-control) var(--ease),
+      border-color var(--t-control) var(--ease);
+  }
+
+  .auth-consent input[type="checkbox"]::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-bottom: 2px solid #ffffff;
+    border-left: 2px solid #ffffff;
+    opacity: 0;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+
+  .auth-consent input[type="checkbox"]:checked {
+    border-color: var(--brand-dot);
+    background: var(--brand-dot);
+  }
+
+  .auth-consent input[type="checkbox"]:checked::after {
+    opacity: 1;
+  }
+
+  .auth-consent input[type="checkbox"]:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 1px var(--auth-focus),
+      0 0 0 4px var(--auth-focus-ring);
+  }
+
+  .auth-consent[data-invalid] input[type="checkbox"] {
+    border-color: var(--danger);
+  }
+
+  .auth-consent__label {
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+    cursor: pointer;
+  }
+
+  .auth-consent__label a,
+  .auth-alert a,
+  .auth-done a,
+  .auth-plan__change {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+  }
+
+  .auth-consent__label a:hover,
+  .auth-alert a:hover,
+  .auth-done a:hover,
+  .auth-plan__change:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .auth-consent .auth-field__status {
+    grid-column: 2;
+  }
+
+  .auth-consent .auth-field__error {
+    margin-top: 4px;
+  }
+
+  /* An error about the whole form: one line above the button. */
+  .auth-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    background: var(--danger-soft);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .auth-alert > svg {
+    flex: none;
+    margin-top: 3px;
+    color: var(--danger);
+  }
+
+  .auth-alert[data-tone="notice"] {
+    border-color: var(--line-strong);
+    background: var(--panel-raised);
+  }
+
+  .auth-alert[data-tone="notice"] > svg {
+    color: var(--muted);
+  }
+
+  /* The single strong action. Ink on paper, the paper of the page inverted. */
+  .auth-submit,
+  .auth--entry .btn--primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 1px solid var(--auth-cta);
+    border-radius: 0;
+    background: var(--auth-cta);
+    color: var(--auth-cta-ink);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background var(--t-control) var(--ease),
+      border-color var(--t-control) var(--ease),
+      opacity var(--t-control) var(--ease);
+  }
+
+  .auth-submit:hover,
+  .auth--entry .btn--primary:hover:not(:disabled) {
+    border-color: var(--auth-cta-hover);
+    background: var(--auth-cta-hover);
+  }
+
+  .auth-submit:focus-visible,
+  .auth-secondary:focus-visible,
+  .auth--entry .btn:focus-visible {
+    outline: 2px solid var(--auth-focus);
+    outline-offset: 3px;
+  }
+
+  .auth-submit[aria-disabled="true"],
+  .auth--entry .btn--primary:disabled {
+    opacity: 0.82;
+    cursor: progress;
+  }
+
+  .auth-submit > .spinner {
+    font-size: 15px;
+  }
+
+  /* A quieter second action beside the primary one. */
+  .auth-secondary,
+  .auth--entry .btn--ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
     min-height: 46px;
+    border: 1px solid var(--auth-rule);
+    background: transparent;
+    color: var(--text);
     font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .auth-secondary:hover,
+  .auth--entry .btn--ghost:hover:not(:disabled) {
+    border-color: var(--muted);
+    background: var(--panel-raised);
+    color: var(--text);
+  }
+
+  .auth-actions {
+    display: grid;
+    gap: 10px;
+  }
+
+  /* The desktop handoff's code, in the panel the fields use, read left to right like them. */
+  .auth-code {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--auth-rule);
+    background: var(--auth-field);
+  }
+
+  /* The request's details continue the code's panel, one hairline cell per line. */
+  .auth-code + .kv {
+    margin-top: -16px;
+    border: 1px solid var(--auth-rule);
+    border-top: 0;
+    background: var(--auth-field);
+  }
+
+  .auth-code + .kv > .kv__row,
+  .auth-code + .kv > .kv__row:first-child {
+    padding: 11px 16px 12px;
+    border-top: 1px solid var(--auth-rule);
+  }
+
+  .auth--entry .auth__code-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-align: left;
+  }
+
+  .auth--entry .auth__code {
+    margin: 0;
+    font-size: 30px;
+    letter-spacing: 0.18em;
+    text-align: left;
+  }
+
+  .auth--entry .auth__fine {
+    text-align: left;
+  }
+
+  /* The plan chosen on the website, above the form: a label like a field's, "Change" on the
+     same row, and the plan on one line under them, marked by the brand's purple edge. */
+  .auth-plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 5px 16px;
+    padding: 11px 14px 12px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--brand-dot);
+    background: var(--panel-raised);
+  }
+
+  .auth-plan__label {
+    grid-row: 1;
+    grid-column: 1;
+    color: var(--quiet);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 16px;
+    text-transform: uppercase;
+  }
+
+  .auth-plan__value {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-width: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .auth-plan__part {
+    white-space: nowrap;
+  }
+
+  .auth-plan__change {
+    grid-row: 1;
+    grid-column: 2;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 16px;
+  }
+
+  /* A finished step: the request went, here is what happens next. */
+  .auth-done {
+    display: grid;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--auth-rule);
+    background: var(--auth-field);
+  }
+
+  .auth-done__title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .auth-done__text {
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+
+  .auth-done__email {
+    color: var(--text);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .auth-done__fine {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--quiet);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .auth-done .auth-submit {
+    margin-top: 4px;
   }
 
   .auth--entry .auth__switch {
     padding-top: 0;
     border-top: 0;
+    color: var(--muted);
+    font-size: 13.5px;
     text-align: left;
+  }
+
+  .auth--entry .auth__switch a,
+  .auth--entry .auth__switch-button {
+    font-weight: 500;
+  }
+
+  .auth--entry .callout {
+    max-width: none;
+  }
+
+  .auth__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    color: var(--quiet);
+    font-size: 12px;
   }
 
   .auth--entry .auth__legal {
@@ -3920,15 +4458,51 @@
     margin: 0;
   }
 
+  .auth__trust {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
   @media (max-width: 600px) {
     .auth--entry {
-      padding: 22px 20px;
+      padding: 20px 16px 22px;
     }
 
     .auth--entry .auth__body {
       align-self: start;
-      padding-block: 56px 32px;
+      gap: 24px;
+      padding-block: 44px 40px;
     }
+
+    .auth--entry .auth__title {
+      font-size: 29px;
+    }
+
+    .auth--entry .auth__desc {
+      font-size: 14.5px;
+    }
+
+    .auth__foot {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+  }
+
+  /* The same surface for somebody who chose the light console. */
+  html[data-theme="light"] .auth--entry {
+    --auth-focus: #9810fa;
+    --auth-focus-ring: rgba(152, 16, 250, 0.16);
+    --auth-cta: #0b0e17;
+    --auth-cta-hover: #000000;
+    --auth-cta-ink: #ffffff;
+    --auth-field: #ffffff;
+    --auth-spinner-dot: #c48bff;
+  }
+
+  .auth-submit > .spinner > span::after {
+    background: var(--auth-spinner-dot, var(--brand-dot));
   }
 
   .turnstile {

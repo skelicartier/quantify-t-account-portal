@@ -1,7 +1,7 @@
 import Link from "@/components/ui/link";
 
 import { requestPasswordRecovery } from "@/app/forgot-password/actions";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthShell, AuthSwitch } from "@/components/auth/auth-shell";
 import { RecoveryRequestForm } from "@/components/auth/recovery-request-form";
 import { turnstileSiteKey as resolveTurnstileSiteKey } from "@/lib/auth/turnstile";
 
@@ -20,13 +20,13 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      description="We'll email a one-time recovery link to your verified address."
+      description="Enter your account email and we'll send a one-time recovery link."
     >
       <RecoveryRequestForm action={requestPasswordRecovery} turnstileSiteKey={turnstileSiteKey} />
 
-      <p className="auth__switch">
-        Remember your password? <Link href="/login">Return to sign in</Link>
-      </p>
+      <AuthSwitch>
+        Remember your password? <Link href="/login">Back to sign in</Link>
+      </AuthSwitch>
     </AuthShell>
   );
 }

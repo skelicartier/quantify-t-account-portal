@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
+import Link from "@/components/ui/link";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { ButtonLink } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
+import { PlanSummary } from "@/components/auth/plan-summary";
 import { desktopConnectNextPath } from "@/lib/auth/desktop-connect";
+import { planIntentFromSearchParams, withPlanIntent } from "@/lib/auth/plan-intent";
 
 export const metadata: Metadata = {
   title: "Email verified",
@@ -12,20 +13,22 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 type ConfirmedPageProps = {
-  searchParams: Promise<{
-    reason?: string | string[];
-    next?: string | string[];
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function Actions({ children }: { children: React.ReactNode }) {
+  return <div className="auth-actions">{children}</div>;
+}
+
 /**
  * Where the confirmation email's button lands. The token was already spent by
  * /auth/confirm, so this page only states the outcome and points at sign-in; a desktop
- * handoff that survived sign-up rides along so the app can be connected right after.
+ * handoff and a plan chosen on the website that survived sign-up ride along, so the app
+ * can be connected, or the plan bought, right after.
  */
 export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps) {
   const parameters = await searchParams;
@@ -33,7 +36,8 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
   const invalid = reason === "invalid-confirm-link";
   const throttled = reason === "too-many-attempts";
   const handoffPath = desktopConnectNextPath(first(parameters.next));
-  const signInHref = handoffPath ? `/login?next=${encodeURIComponent(handoffPath)}` : "/login";
+  const intent = planIntentFromSearchParams(parameters);
+  const signInHref = withPlanIntent("/login", intent, handoffPath ? [["next", handoffPath]] : []);
 
   if (throttled) {
     return (
@@ -41,11 +45,11 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
         title="Too many attempts"
         description="Too many confirmation links have been opened from here recently. Your link has not been used up — wait a few minutes and open it again."
       >
-        <div className="auth-form">
-          <ButtonLink href="/login" variant="ghost" block>
+        <Actions>
+          <Link className="auth-secondary" href="/login">
             Back to sign in
-          </ButtonLink>
-        </div>
+          </Link>
+        </Actions>
       </AuthShell>
     );
   }
@@ -56,11 +60,11 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
         title="Your new email is confirmed"
         description="Your account has moved to this address. Sign in with it from now on; your password has not changed."
       >
-        <div className="auth-form">
-          <ButtonLink href="/login" block>
-            Sign in
-          </ButtonLink>
-        </div>
+        <Actions>
+          <Link className="auth-submit" href="/login">
+            <span>Sign in</span>
+          </Link>
+        </Actions>
       </AuthShell>
     );
   }
@@ -69,13 +73,13 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
     return (
       <AuthShell
         title="This link is invalid or has expired"
-        description="A link to confirm a new address works once and expires after a day, and only while the account still has the address it was sent to replace. Ask the Quantify Terminal team to send a new one."
+        description="A link to confirm a new address works once and expires after a day, and only while the account still has the address it was sent to replace. Ask our team to send a new one."
       >
-        <div className="auth-form">
-          <ButtonLink href="/login" block>
-            Sign in
-          </ButtonLink>
-        </div>
+        <Actions>
+          <Link className="auth-submit" href="/login">
+            <span>Sign in</span>
+          </Link>
+        </Actions>
       </AuthShell>
     );
   }
@@ -86,14 +90,14 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
         title="This link is invalid or has expired"
         description="Confirmation links work once and expire after a day. Sign in to get a new one, or reset your password if you can't get in."
       >
-        <div className="auth-form">
-          <ButtonLink href="/login" block>
-            Sign in
-          </ButtonLink>
-          <ButtonLink href="/forgot-password" variant="ghost" block>
+        <Actions>
+          <Link className="auth-submit" href="/login">
+            <span>Sign in</span>
+          </Link>
+          <Link className="auth-secondary" href="/forgot-password">
             Reset your password
-          </ButtonLink>
-        </div>
+          </Link>
+        </Actions>
       </AuthShell>
     );
   }
@@ -101,19 +105,20 @@ export default async function ConfirmedPage({ searchParams }: ConfirmedPageProps
   return (
     <AuthShell
       title="Your email is verified"
-      description="Your Quantify Terminal account is ready to use."
+      description={
+        handoffPath
+          ? "The desktop app on your computer is waiting. Sign in and approve the request to connect it."
+          : intent
+            ? "Your account is ready. Sign in to finish setting up your plan."
+            : "Your account is ready. Sign in to continue."
+      }
+      context={intent ? <PlanSummary intent={intent} /> : undefined}
     >
-      <div className="auth-form">
-        {handoffPath && (
-          <Callout tone="neutral" role="status" compact>
-            Quantify Terminal on your computer is waiting. Sign in and approve the request to
-            connect it.
-          </Callout>
-        )}
-        <ButtonLink href={signInHref} block>
-          Sign in to the console
-        </ButtonLink>
-      </div>
+      <Actions>
+        <Link className="auth-submit" href={signInHref}>
+          <span>{intent ? "Sign in to continue" : "Sign in to the console"}</span>
+        </Link>
+      </Actions>
     </AuthShell>
   );
 }
