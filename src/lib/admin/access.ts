@@ -26,6 +26,7 @@ import {
   fetchAccountApiAdminCouponRedemptions,
   fetchAccountApiAdminCoupons,
   fetchAccountApiAdminDataRights,
+  fetchAccountApiAdminDataSources,
   CREDENTIAL_STATUS_CAPABILITY,
   SECRETS_READ_CAPABILITY,
   SECRETS_WRITE_CAPABILITY,
@@ -71,6 +72,7 @@ import {
   type AccountApiAdminCouponRedemptions,
   type AccountApiAdminCoupons,
   type AccountApiAdminDataRights,
+  type AccountApiAdminDataSources,
   type AccountApiAdminCredentialStatus,
   type AccountApiAdminNotificationEmailQueue,
   type AccountApiAdminNotifications,
@@ -519,6 +521,35 @@ export type AdminDataRightsAccess =
       me: AccountApiMe;
       assurance: AssuranceState;
       capability: typeof DATA_RIGHTS_READ_CAPABILITY;
+    };
+
+/**
+ * Data sources: the market-data service's state and the Owner's settings. Owner and Admin read
+ * it (`secrets:read`, as the service checks); `canEdit` is the Owner's `plans:write`. When the
+ * page cannot be read it says why: an Account API that does not serve the route yet
+ * (`not-served`) is a deploy to make, not an outage.
+ */
+export type AdminDataSourcesAccess =
+  | {
+      status: "authorized";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      document: AccountApiAdminDataSources;
+      canEdit: boolean;
+    }
+  | {
+      status: "unavailable";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      reason: "not-served" | "unreachable";
+    }
+  | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
+  | { status: "forbidden"; me: AccountApiMe }
+  | {
+      status: "capability-required";
+      me: AccountApiMe;
+      assurance: AssuranceState;
+      capability: typeof SECRETS_READ_CAPABILITY;
     };
 
 /** Which parts of the subscriptions page could not be loaded; the page renders around them. */
@@ -1671,3 +1702,31 @@ export const getAdminCouponDetailAccess = cache(
     }
   },
 );
+
+export const getAdminDataSourcesAccess = cache(async (): Promise<AdminDataSourcesAccess> => {
+  const { accessToken, me } = await currentAccountApiIdentity("/admin/data-sources");
+
+  if (!hasAdminPortalAccess(me)) return { status: "forbidden", me };
+
+  const assurance = await getCurrentAssurance();
+  if (hasPrivilegedRole(me) && !hasSatisfiedPrivilegedAssurance(assurance)) {
+    return { status: "mfa-required", me, assurance };
+  }
+
+  if (!canReadManagedSecrets(me)) {
+    return { status: "capability-required", me, assurance, capability: SECRETS_READ_CAPABILITY };
+  }
+
+  try {
+    const document = await fetchAccountApiAdminDataSources(accessToken);
+    return { status: "authorized", me, assurance, document, canEdit: canEditPlans(me) };
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status === 401) throw error;
+    return {
+      status: "unavailable",
+      me,
+      assurance,
+      reason: isAccountApiNotFound(error) ? "not-served" : "unreachable",
+    };
+  }
+});

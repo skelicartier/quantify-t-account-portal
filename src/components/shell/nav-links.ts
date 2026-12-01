@@ -4,6 +4,7 @@ import {
   CreditCard,
   Database,
   Download,
+  RadioTower,
   FileText,
   Gauge,
   KeyRound,
@@ -105,6 +106,12 @@ export const ADMIN_LINKS: readonly NavLink[] = [
     label: "Data rights",
     icon: Scale,
     capability: "data-rights:read",
+  },
+  {
+    href: "/admin/data-sources",
+    label: "Data sources",
+    icon: RadioTower,
+    capability: "secrets:read",
   },
 ];
 

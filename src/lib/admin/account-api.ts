@@ -5308,3 +5308,230 @@ export async function checkAccountApiCoupon(
   const payload = await postAccountApiJson(route, accessToken, parsed.data, options);
   return parseAccountApiPayload(accountApiCouponCheckSchema, payload, route, "POST");
 }
+
+// --------------------------------------------------------------- Data sources (market data)
+// `account_api/data_sources.py`: the market-data service's state as it last reported it, the
+// Owner's settings and the market data packs. Read by Owner and Admin (`secrets:read`: the key's
+// status is read with the other credentials'), changed by the Owner alone (`plans:write`, with a
+// fresh passkey). The response schemas take unknown fields, as every response here does: the
+// service is new and will grow.
+
+const dataSourcesFreshnessSchema = z.object({
+  state: z.enum(["realtime", "delayed", "eod"]),
+  delay_minutes: z.number().int().positive().max(1440).optional(),
+});
+
+export type DataSourcesFreshness = z.infer<typeof dataSourcesFreshnessSchema>;
+
+const dataSourcesMarketSchema = z.object({
+  market: z.string().min(1).max(8),
+  mics: z.array(z.string().max(8)).max(200),
+  freshness: dataSourcesFreshnessSchema,
+});
+
+const dataSourcesPlanSchema = z.object({
+  name: z.string().max(40),
+  api_credits_per_minute: z.number().int().nonnegative(),
+  stream_symbols: z.number().int().nonnegative(),
+  daily_credit_limit: z.number().int().positive().nullable(),
+  distribution: z.boolean(),
+  markets: z.array(dataSourcesMarketSchema).max(40),
+  other_markets: dataSourcesFreshnessSchema,
+  assets: z.record(z.string().max(20), dataSourcesFreshnessSchema),
+});
+
+export type DataSourcesPlan = z.infer<typeof dataSourcesPlanSchema>;
+
+const dataSourcesIndexSchema = z.object({
+  vendor_symbol: z.string().max(24),
+  name: z.string().max(60),
+  freshness: dataSourcesFreshnessSchema,
+  confirmed: z.boolean(),
+});
+
+export type DataSourcesIndex = z.infer<typeof dataSourcesIndexSchema>;
+
+const dataSourcesPackSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().max(60),
+  description: z.string().max(400),
+  unlocks: z
+    .array(
+      z.object({
+        datasets: z.array(z.string().max(20)).max(20),
+        mics: z.array(z.string().max(8)).max(200),
+        freshness: dataSourcesFreshnessSchema.optional(),
+      }),
+    )
+    .max(20),
+  /**
+   * Whether it is bought from the vendor, as the plans catalogue says on the pack's add-on (the
+   * one record of it since backend release 2), or null when the catalogue could not be read. The
+   * first build kept it on the pack itself, so it may also be a plain boolean.
+   */
+  bought_upstream: z.boolean().nullable().optional(),
+  entitlement: z.string().max(80),
+  updated_at: z.string().max(64).nullable().optional(),
+  /** The add-ons that sell it, from the catalogue. */
+  addons: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(20),
+        offered: z.boolean(),
+        bought_upstream: z.boolean(),
+      }),
+    )
+    .max(20)
+    .optional(),
+  on_sale: z.boolean().optional(),
+});
+
+export type DataSourcesPack = z.infer<typeof dataSourcesPackSchema>;
+
+export const accountApiAdminDataSourcesSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  source: z.string().max(40),
+  key: z.object({
+    /** As the service found it at its last heartbeat; null when it has never reported. */
+    set: z.boolean().nullable(),
+    checked_at: z.string().max(64).nullable(),
+    how_to_set: z.string().max(200),
+  }),
+  credits: z.object({
+    plan_per_minute: z.number().int().nonnegative(),
+    budget_per_minute: z.number().int().nonnegative(),
+    this_minute: z.number().int().nonnegative(),
+    this_minute_percent: z.number().nonnegative(),
+    this_minute_by_class: z.record(z.string().max(40), z.number().int().nonnegative()),
+    exhausted_this_minute: z.boolean(),
+    today: z.number().int().nonnegative(),
+    daily_limit: z.number().int().positive().nullable(),
+  }),
+  streaming: z.object({
+    reported: z.boolean(),
+    reported_at: z.string().max(64).nullable().optional(),
+    feed: z.string().max(40).nullable().optional(),
+    feed_since: z.string().max(64).nullable().optional(),
+    symbols_carried: z.number().int().nonnegative().optional(),
+    symbols_snapshot: z.number().int().nonnegative().optional(),
+    budget: z.number().int().nonnegative(),
+    percent: z.number().nonnegative().optional(),
+    peak_today: z.number().int().nonnegative().optional(),
+    peak_percent: z.number().nonnegative().optional(),
+    nearly_full_percent: z.number().int().nonnegative(),
+    state: z.string().max(20),
+    connections: z.number().int().nonnegative().optional(),
+    accounts_connected: z.number().int().nonnegative().optional(),
+    reconnects_today: z.number().int().nonnegative().optional(),
+    advice: z.string().max(300).optional(),
+  }),
+  requests: z.object({
+    today: z.number().int().nonnegative(),
+    accounts_today: z.number().int().nonnegative(),
+    vendor_calls_today: z.number().int().nonnegative(),
+    cache_hit_rate: z.number().min(0).max(1).nullable(),
+    refused_today: z.record(z.string().max(40), z.number().int().nonnegative()),
+    by_account: z
+      .array(
+        z.object({
+          account_id: z.string().max(64),
+          requests: z.number().int().nonnegative(),
+          email: z.string().max(320).nullable().optional(),
+        }),
+      )
+      .max(200),
+  }),
+  plan: dataSourcesPlanSchema,
+  limits: z.record(z.string().max(40), z.number().int()),
+  offering: z.record(z.string().max(20), z.array(z.string().max(20)).max(8)),
+  symbology: z.object({ indices: z.record(z.string().max(20), dataSourcesIndexSchema) }),
+  datasets: z.array(z.string().max(20)).max(40),
+  plans: z.array(z.string().max(20)).max(8),
+  packs: z.array(dataSourcesPackSchema).max(100),
+  packs_without_definition: z.array(z.string().max(40)).max(100).optional(),
+  revision: z.number().int().nonnegative(),
+  updated_at: z.string().max(64).nullable(),
+  updated_by: z.string().max(64).nullable(),
+  next_plan: z
+    .object({
+      name: z.string().max(40),
+      api_credits_per_minute: z.number().int().nonnegative(),
+      stream_symbols: z.number().int().nonnegative(),
+      distribution: z.boolean(),
+    })
+    .optional(),
+});
+
+export type AccountApiAdminDataSources = z.infer<typeof accountApiAdminDataSourcesSchema>;
+
+const accountApiAdminDataSourcesUpdateSchema = accountApiAdminDataSourcesSchema.extend({
+  event: z
+    .object({ id: z.string().max(64), event_type: z.string().max(64) })
+    .nullable()
+    .optional(),
+  replayed: z.boolean().optional(),
+});
+
+/** The market-data service's state, the Owner's settings and the packs. */
+export async function fetchAccountApiAdminDataSources(
+  accessToken: string,
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiAdminDataSources> {
+  const route = "admin/data-sources";
+  const payload = await fetchAccountApiJson(route, accessToken, options);
+  return parseAccountApiPayload(accountApiAdminDataSourcesSchema, payload, route, "GET");
+}
+
+export type DataSourcesSettingsSections = Partial<{
+  plan: DataSourcesPlan;
+  offering: Record<string, string[]>;
+  symbology: { indices: Record<string, DataSourcesIndex> };
+  limits: Record<string, number>;
+}>;
+
+/** Replace whole sections of the settings. The Owner's alone; a stale revision is refused. */
+export async function updateAccountApiAdminDataSourcesSettings(
+  accessToken: string,
+  body: Readonly<{
+    expected_revision: number;
+    settings: DataSourcesSettingsSections;
+    reason?: string;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminDataSources> {
+  const route = "admin/data-sources/settings";
+  const payload = await fetchAccountApiJson(route, accessToken, {
+    ...options,
+    body,
+    method: "PUT",
+  });
+  return parseAccountApiPayload(accountApiAdminDataSourcesUpdateSchema, payload, route, "PUT");
+}
+
+export const DATA_SOURCES_PACK_ID_PATTERN = /^[a-z][a-z0-9_]{2,31}$/u;
+
+/** Make or change what one market data pack opens (never whether it is bought). */
+export async function updateAccountApiAdminDataSourcesPack(
+  accessToken: string,
+  packId: string,
+  body: Readonly<{
+    expected_revision: number;
+    pack: {
+      name: string;
+      description: string;
+      unlocks: Array<{ datasets: string[]; mics: string[]; freshness?: DataSourcesFreshness }>;
+    };
+    reason?: string;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiAdminDataSources> {
+  if (!DATA_SOURCES_PACK_ID_PATTERN.test(packId)) throw new AccountApiUnavailableError();
+  const route = `admin/data-sources/packs/${packId}`;
+  const payload = await fetchAccountApiJson(route, accessToken, {
+    ...options,
+    body,
+    method: "PUT",
+  });
+  return parseAccountApiPayload(accountApiAdminDataSourcesUpdateSchema, payload, route, "PUT");
+}

@@ -137,7 +137,6 @@ type Pack = {
   name: string;
   description: string;
   unlocks: Array<{ datasets: string[]; mics: string[]; freshness?: Freshness }>;
-  bought_upstream: boolean;
   entitlement: string;
   updated_at?: string;
 };
@@ -167,7 +166,6 @@ export class DataSourcesStore {
         name: "India real-time (NSE)",
         description: "Real-time NSE prices, when bought from Twelve Data.",
         unlocks: [{ datasets: ["quotes", "streaming"], mics: ["XNSE"] }],
-        bought_upstream: false,
         entitlement: "data.pack.nse_realtime",
         updated_at: "2026-12-01T18:00:00Z",
       };
@@ -189,7 +187,20 @@ export class DataSourcesStore {
     };
   }
 
-  overview(emailOf: (id: string) => string | null): Record<string, unknown> {
+  /**
+   * `sold` is the plans catalogue's view of each pack (backend release 2): whether it is marked
+   * bought, the add-ons selling it and whether one is on sale.
+   */
+  overview(
+    emailOf: (id: string) => string | null,
+    sold: Record<
+      string,
+      {
+        bought_upstream: boolean;
+        addons: Array<{ key: string; offered: boolean; bought_upstream: boolean }>;
+      }
+    > = {},
+  ): Record<string, unknown> {
     const settings = this.effective();
     const plan = settings.plan;
     const budget = Math.max(0, plan.api_credits_per_minute - settings.limits.credit_safety_margin!);
@@ -273,7 +284,18 @@ export class DataSourcesStore {
       symbology: settings.symbology,
       datasets: [...DATASETS],
       plans: [...SOURCE_PLANS],
-      packs: Object.values(this.packs),
+      packs: Object.values(this.packs).map((pack) => {
+        const known = sold[pack.id];
+        return {
+          ...pack,
+          bought_upstream: Boolean(known?.bought_upstream),
+          addons: known?.addons ?? [],
+          on_sale: (known?.addons ?? []).some((addon) => addon.offered),
+        };
+      }),
+      packs_without_definition: Object.keys(sold)
+        .filter((id) => !this.packs[id])
+        .sort(),
       revision: this.revision,
       updated_at: this.updatedAt,
       updated_by: this.updatedBy,
@@ -365,9 +387,8 @@ export class DataSourcesStore {
     if (!Array.isArray(body.unlocks) || body.unlocks.length === 0) {
       return { field: "pack.unlocks", message: "expected a list of 1 to 20 entries" };
     }
-    if (typeof body.bought_upstream !== "boolean") {
-      return { field: "pack.bought_upstream", message: "expected true or false" };
-    }
+    // Backend release 2: whether a pack is bought is its add-on's, in the plans catalogue. One
+    // sent here may only repeat the catalogue's; the mock is told what that is by the caller.
     return {
       ok: true,
       pack: {
@@ -375,7 +396,6 @@ export class DataSourcesStore {
         name,
         description: typeof body.description === "string" ? body.description.trim() : "",
         unlocks: clone(body.unlocks) as Pack["unlocks"],
-        bought_upstream: body.bought_upstream,
         entitlement: `data.pack.${id}`,
         updated_at: new Date().toISOString(),
       },

@@ -643,6 +643,58 @@ const dataSources = new DataSourcesStore(
     : "on") as DataSourcesMode,
 );
 
+/**
+ * The plans catalogue the Owner edits, with one market data pack's add-on (not bought, not on
+ * sale) so Data sources and Plans show the same pack from both sides.
+ */
+const catalogueDataPack = {
+  key: "nse_realtime",
+  product: "addon:nse_realtime",
+  revision: 0,
+  is_default: false,
+  purchasable: false,
+  definition: {
+    kind: "data_pack" as const,
+    name: "India real-time (NSE)",
+    description: "Real-time NSE prices.",
+    grants: { "data.pack.nse_realtime": true } as Record<string, number | boolean | string | null>,
+    plans: ["pro", "desk"],
+    prices: { INR: { monthly: 299_900, yearly: null }, USD: { monthly: null, yearly: null } },
+    razorpay_plan_ids: {} as Record<string, string>,
+    offered: false,
+    owner_note: "Waiting for the Twelve Data add-on to be bought.",
+    sort: 80,
+    pack_id: "nse_realtime",
+    bought_upstream: false,
+  },
+};
+const catalogue = adminCatalogue();
+catalogue.addons = [...(catalogue.addons ?? []), catalogueDataPack];
+
+/** The catalogue's view of each market data pack, as `data_sources._catalogue_packs` reads it. */
+function catalogueSold() {
+  const found: Record<
+    string,
+    {
+      bought_upstream: boolean;
+      addons: Array<{ key: string; offered: boolean; bought_upstream: boolean }>;
+    }
+  > = {};
+  for (const entry of catalogue.addons ?? []) {
+    const packId = entry.definition.kind === "data_pack" ? entry.definition.pack_id : undefined;
+    if (!packId) continue;
+    const bought = entry.definition.bought_upstream === true;
+    const slot = (found[packId] ??= { bought_upstream: false, addons: [] });
+    slot.bought_upstream ||= bought;
+    slot.addons.push({
+      key: entry.key,
+      offered: entry.definition.offered,
+      bought_upstream: bought,
+    });
+  }
+  return found;
+}
+
 /** The data policy as the backend's own routes produced it (tests/fixtures). */
 const DATA_RIGHTS_RAW = JSON.parse(
   readFileSync(new URL("../tests/fixtures/data-rights-response.json", import.meta.url), "utf8"),
@@ -3065,7 +3117,7 @@ const server = createServer(async (request, response) => {
     }
     return ok(
       response,
-      dataSources.overview((id) => person(id).email),
+      dataSources.overview((id) => person(id).email, catalogueSold()),
     );
   }
   const dataSourcesPack = route.match(/^admin\/data-sources\/packs\/([^/]+)$/u);
@@ -3118,8 +3170,22 @@ const server = createServer(async (request, response) => {
             },
           );
         }
+        // `bought_upstream` may only repeat the catalogue's (backend release 2).
+        const stated = (json.pack as Record<string, unknown>).bought_upstream;
+        if (
+          typeof stated === "boolean" &&
+          stated !== Boolean(catalogueSold()[packId]?.bought_upstream)
+        ) {
+          return fail(
+            response,
+            400,
+            "malformed_request",
+            "The request body or parameters are malformed.",
+            { "pack.bought_upstream": "set on the pack's add-on in Plans, not here" },
+          );
+        }
         dataSources.packs[packId] = checked.pack;
-        details = { pack: packId, bought_upstream: checked.pack.bought_upstream };
+        details = { pack: packId, action: "changed" };
       }
     } else {
       const checked = dataSources.checkSettings(json.settings);
@@ -3139,7 +3205,7 @@ const server = createServer(async (request, response) => {
     }
     dataSources.commit(me.id);
     return ok(response, {
-      ...dataSources.overview((id) => person(id).email),
+      ...dataSources.overview((id) => person(id).email, catalogueSold()),
       event: { id: randomUUID(), event_type: "data_sources.changed", ...details },
     });
   }
@@ -3184,7 +3250,49 @@ const server = createServer(async (request, response) => {
     });
   }
   if (route === "admin/plans" && method === "GET" && persona === "owner") {
-    return ok(response, adminCatalogue());
+    return ok(response, { ...catalogue, payments_enabled: PAYMENTS_ON });
+  }
+  const addonUpdate = route.match(/^admin\/addons\/([a-z][a-z0-9_]{2,19})\/update$/u);
+  if (addonUpdate && method === "POST") {
+    if (!CAPABILITIES[persona].includes("plans:write")) {
+      return fail(response, 403, "forbidden", "Not permitted.");
+    }
+    const key = addonUpdate[1]!;
+    const entry = (catalogue.addons ?? []).find((item) => item.key === key);
+    const expected = Number(json.expected_revision);
+    if ((entry?.revision ?? 0) !== expected) {
+      return fail(response, 409, "revision_conflict", "Somebody changed this first.", {
+        revision: entry?.revision ?? 0,
+      });
+    }
+    const definition = json.definition as typeof catalogueDataPack.definition;
+    if (definition.kind === "data_pack" && definition.offered && !definition.bought_upstream) {
+      return fail(
+        response,
+        400,
+        "malformed_request",
+        "The request body or parameters are malformed.",
+        {
+          fields: { offered: "a market data pack is offered only once it is bought upstream" },
+        },
+      );
+    }
+    const previous = entry?.revision ?? 0;
+    const updated = {
+      key,
+      product: `addon:${key}`,
+      revision: previous + 1,
+      is_default: false,
+      purchasable: Boolean(definition.offered),
+      definition,
+    };
+    catalogue.addons = [...(catalogue.addons ?? []).filter((item) => item.key !== key), updated];
+    return ok(response, {
+      product: `addon:${key}`,
+      revision: previous + 1,
+      previous_revision: previous,
+      affected_accounts: 0,
+    });
   }
   // The desktop installers (account_api/desktop_downloads.py). MOCK_DOWNLOADS picks what is
   // published (see mockDesktopPlatforms); MOCK_DOWNLOAD_ACCESS overrides who may download
