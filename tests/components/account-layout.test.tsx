@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 import AccountLayout from "@/app/account/layout";
 
@@ -94,7 +94,7 @@ describe("AccountLayout", () => {
 
     const admin = screen.getByRole("navigation", { name: "Administration sections" });
     expect(admin).toBeVisible();
-    expect(within(admin).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/admin");
     expect(screen.getByText("Owner · Desk plan")).toBeVisible();
   });
 

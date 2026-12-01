@@ -155,7 +155,6 @@ export function AdminSupport({ access, now }: AdminSupportProps) {
                   <Stat label="Unassigned" value={formatNumber(unassigned)} />
                 </StatGrid>
                 <DataTable
-                  rowLinks
                   caption="Support conversations"
                   columns={COLUMNS}
                   minWidth={1080}

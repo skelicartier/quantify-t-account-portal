@@ -33,7 +33,7 @@ export function ConsoleShell({
 }: ConsoleShellProps) {
   return (
     <ThemeScope section={section} theme={theme} action={themeAction}>
-      <Rail identity={identity} section={section} signOutAction={signOutAction} />
+      <Rail identity={identity} signOutAction={signOutAction} />
       <div className="shell__body">
         <ContextBar />
         <main className="shell__main" id="main-content" tabIndex={-1}>

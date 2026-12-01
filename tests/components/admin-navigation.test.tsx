@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const LINKS = [
-  { href: "/admin", name: "Overview" },
+  { href: "/admin", name: "Dashboard" },
   { href: "/admin/users", name: "Users" },
   { href: "/admin/subscriptions", name: "Subscriptions" },
   { href: "/admin/plans", name: "Plans" },

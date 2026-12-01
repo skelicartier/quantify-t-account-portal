@@ -82,47 +82,6 @@ export function parseUserFilters(params: SearchParams): UserDirectoryFilters {
   return { ...(q ? { q } : {}), ...(status ? { status } : {}), ...(access ? { access } : {}) };
 }
 
-/** How the directory orders its rows; `-` in front is newest or largest first. */
-export const USER_SORTS = ["name", "plan", "last_active", "joined"] as const;
-export type UserSortKey = (typeof USER_SORTS)[number];
-
-/**
- * What the directory narrows and orders on the console side: the role and plan filters and
- * the column order. The service filters by search, status and application only, so these act
- * on the page it answers.
- */
-export type UserDirectoryView = {
-  role?: string | undefined;
-  plan?: "free" | "pro" | "desk" | "teams" | undefined;
-  sort?: UserSortKey | undefined;
-  direction?: "asc" | "desc" | undefined;
-};
-
-const VIEW_ROLES = new Set([
-  "owner",
-  "admin",
-  "support_manager",
-  "billing_manager",
-  "auditor",
-  "support",
-  "user",
-]);
-
-export function parseUserView(params: SearchParams): UserDirectoryView {
-  const role = (firstSearchValue(params.role) ?? "").trim().toLowerCase();
-  const plan = (firstSearchValue(params.plan) ?? "").trim().toLowerCase();
-  const rawSort = (firstSearchValue(params.sort) ?? "").trim().toLowerCase();
-  const direction = rawSort.startsWith("-") ? "desc" : "asc";
-  const sort = rawSort.replace(/^-/u, "");
-  return {
-    ...(VIEW_ROLES.has(role) ? { role } : {}),
-    ...(plan === "free" || plan === "pro" || plan === "desk" || plan === "teams" ? { plan } : {}),
-    ...((USER_SORTS as readonly string[]).includes(sort)
-      ? { sort: sort as UserSortKey, direction }
-      : {}),
-  };
-}
-
 export type SubscriptionListFilters = {
   q?: string | undefined;
   plan?: "free" | "pro" | "desk" | "teams" | undefined;

@@ -178,7 +178,7 @@ export function AdminUserProfileForms({
     <div className="card-grid card-grid--2">
       <Card
         eyebrow="Edit"
-        title="Names and contact details"
+        title="Profile"
         titleId="admin-user-profile-heading"
         important={canEditProfile}
         description="Names and contact details, as the account sees them on its own profile page."

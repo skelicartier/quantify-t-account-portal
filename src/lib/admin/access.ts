@@ -80,7 +80,6 @@ import {
   type AccountApiAdminUserDetail,
   type AccountApiAdminUserFilters,
   type AccountApiAdminUsers,
-  type AccountApiSupportSummary,
   type AccountApiAdminUserEntitlements,
   type AccountApiAdminUserBilling,
   type AccountApiAdminUserProfile,
@@ -114,33 +113,9 @@ export type AdminDashboardAccess =
       /** Applications awaiting review; `null` when the count could not be read. */
       pendingApplications: number | null;
       degraded: AdminDashboardDegradation[];
-      /**
-       * The worklists on the Overview. Each is read beside the figures and fails on its own
-       * to `null`, which the page says in place; none of them can take the page down.
-       */
-      worklists?: AdminDashboardWorklists | undefined;
     }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "forbidden"; me: AccountApiMe };
-
-export type AdminDashboardWorklists = {
-  /** The first applications waiting for a decision, oldest work first as the service orders it. */
-  pending: AccountApiAdminUsers["users"] | null;
-  /** The newest accounts. */
-  newest: AccountApiAdminUsers["users"] | null;
-  /**
-   * The subscription overview: its summary counts every account the service scanned, and its
-   * first page of accounts carries trials, billing standing and AI spend.
-   */
-  subscriptions: AccountApiAdminSubscriptions | null;
-  /** The support queue's standing, for a caller who may read it; `null` otherwise or on failure. */
-  support: { open: number; waiting: number; unread: number } | null;
-};
-
-/** How many rows each worklist on the Overview shows. */
-export const DASHBOARD_WORKLIST_ROWS = 6;
-/** The subscription overview's page on the Overview: the service's largest, so spend can be totalled. */
-export const DASHBOARD_SUBSCRIPTION_PAGE = 100;
 
 export type AdminEntry = { me: AccountApiMe; canEnterAdmin: boolean };
 
@@ -197,11 +172,6 @@ export type AdminUserDetailAccess =
       profile?: AccountApiAdminUserProfile["profile"] | null;
       /** `null` when billing could not be read (or is not served yet); the section says so. */
       billing?: AccountApiAdminUserBilling | null;
-      /**
-       * This account's support conversations, from the queue as this caller may read it.
-       * `undefined` for a caller without support access; `null` when the queue could not be read.
-       */
-      support?: AccountApiSupportSummary[] | null;
     }
   | { status: "not-found"; me: AccountApiMe; assurance: AssuranceState }
   | { status: "mfa-required"; me: AccountApiMe; assurance: AssuranceState }
@@ -788,19 +758,9 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
       ? fetchAccountApiRoleReport(accessToken, { includeMatches: false })
       : Promise.resolve(null),
   ]);
-  const queue = readPendingQueue(accessToken, DASHBOARD_WORKLIST_ROWS);
-  const worklistReads = Promise.all([
-    fetchAccountApiAdminUsers(accessToken, { limit: DASHBOARD_WORKLIST_ROWS, offset: 0 })
-      .then((page) => page.users)
-      .catch(() => null),
-    fetchAccountApiAdminSubscriptions(accessToken, { limit: DASHBOARD_SUBSCRIPTION_PAGE })
-      .then((overview) => overview as AccountApiAdminSubscriptions | null)
-      .catch(() => null),
-    canReadSupport(me) ? readSupportStanding(accessToken) : Promise.resolve(null),
-  ]);
+  const pendingCount = countPendingApplications(accessToken);
   const [metricsResult, roleReportResult] = await reads;
-  const pending = await queue;
-  const [newest, subscriptions, support] = await worklistReads;
+  const pendingApplications = await pendingCount;
   const degraded: AdminDashboardDegradation[] = [];
   if (metricsResult.status === "rejected") degraded.push("metrics");
   if (roleReportResult.status === "rejected") degraded.push("role-report");
@@ -811,53 +771,10 @@ export const getAdminDashboardAccess = cache(async (): Promise<AdminDashboardAcc
     assurance,
     metrics: metricsResult.status === "fulfilled" ? metricsResult.value : null,
     roleReport: roleReportResult.status === "fulfilled" ? roleReportResult.value : null,
-    pendingApplications: pending.count,
+    pendingApplications,
     degraded,
-    worklists: { pending: pending.rows, newest, subscriptions, support },
   };
 });
-
-/**
- * The first applications waiting for a decision and the service's count of them, from one
- * read. The rows are checked as `countPendingApplications` checks them: a service that ignores
- * the filter answers with the whole directory, and that is neither the queue nor its count.
- */
-async function readPendingQueue(
-  accessToken: string,
-  limit: number,
-): Promise<{ count: number | null; rows: AccountApiAdminUsers["users"] | null }> {
-  try {
-    const page = await fetchAccountApiAdminUsers(accessToken, {
-      limit,
-      offset: 0,
-      access: "pending",
-    });
-    const first = page.users[0];
-    if (!first) return { count: 0, rows: [] };
-    if (page.users.some((row) => accessStatusOf(row.user) !== "pending")) {
-      return { count: null, rows: null };
-    }
-    return { count: page.pagination.total ?? null, rows: page.users };
-  } catch {
-    return { count: null, rows: null };
-  }
-}
-
-/** The support queue as counts: open, waiting on the customer, and unread. Never throws. */
-async function readSupportStanding(
-  accessToken: string,
-): Promise<{ open: number; waiting: number; unread: number } | null> {
-  try {
-    const queue = await fetchAccountApiAdminSupport(accessToken);
-    return {
-      open: queue.conversations.filter((item) => item.status === "open").length,
-      waiting: queue.conversations.filter((item) => item.status === "pending").length,
-      unread: queue.unread,
-    };
-  } catch {
-    return null;
-  }
-}
 
 export const getAdminRoleReportAccess = cache(
   async (includeMatches: boolean): Promise<AdminRoleReportAccess> => {
@@ -1009,20 +926,13 @@ export const getAdminUserDetailAccess = cache(
       // The account itself must render even when the counters are unreadable: a usage
       // outage is not a reason to hide someone's sessions, role and activity. Billing and
       // the resolved allowances the same: each is read beside them and degrades on its own.
-      const [usage, billing, entitlements, profile, support] = await Promise.all([
+      const [usage, billing, entitlements, profile] = await Promise.all([
         fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserEntitlements(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserProfile(accessToken, userId)
           .then((answer) => answer.profile)
           .catch(() => null),
-        // The queue arrives narrowed to what this caller may read; the record shows the part
-        // of it that belongs to this account.
-        canReadSupport(me)
-          ? fetchAccountApiAdminSupport(accessToken)
-              .then((queue) => queue.conversations.filter((item) => item.account_id === userId))
-              .catch(() => null)
-          : Promise.resolve(undefined),
       ]);
       return {
         status: "authorized",
@@ -1033,7 +943,6 @@ export const getAdminUserDetailAccess = cache(
         billing,
         entitlements,
         profile,
-        ...(support !== undefined ? { support } : {}),
       };
     } catch (error) {
       if (isAccountApiNotFound(error)) {

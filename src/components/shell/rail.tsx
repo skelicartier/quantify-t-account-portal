@@ -7,7 +7,7 @@ import { AccountNavigation } from "@/components/account/account-navigation";
 import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { RailIdentity } from "@/components/shell/rail-identity";
-import type { ShellIdentity, ShellSection } from "@/components/shell/shell-types";
+import type { ShellIdentity } from "@/components/shell/shell-types";
 
 const RAIL_KEY = "qt-console-rail";
 const RAIL_EVENT = "qt-console-rail-change";
@@ -45,8 +45,6 @@ function setRailCollapsed(collapsed: boolean) {
 
 type RailProps = {
   identity: ShellIdentity;
-  /** The section being worked in; its links come first, so staff in Administration see it first. */
-  section?: ShellSection | undefined;
   signOutAction: () => Promise<void>;
 };
 
@@ -55,7 +53,7 @@ type RailProps = {
  * then who is signed in as a menu. One rail for the whole console: there is no separate
  * "admin console" to switch into. Collapses to icons and remembers that per device.
  */
-export function Rail({ identity, section = "account", signOutAction }: RailProps) {
+export function Rail({ identity, signOutAction }: RailProps) {
   const collapsed = useRailCollapsed();
 
   useEffect(() => {
@@ -74,27 +72,18 @@ export function Rail({ identity, section = "account", signOutAction }: RailProps
           title={collapsed ? "Expand the rail" : "Collapse the rail"}
         >
           {collapsed ? (
-            <PanelLeftOpen size={17} strokeWidth={1.7} aria-hidden="true" />
+            <PanelLeftOpen size={15} strokeWidth={1.8} aria-hidden="true" />
           ) : (
-            <PanelLeftClose size={17} strokeWidth={1.7} aria-hidden="true" />
+            <PanelLeftClose size={15} strokeWidth={1.8} aria-hidden="true" />
           )}
           <span className="sr-only">{collapsed ? "Expand the rail" : "Collapse the rail"}</span>
         </button>
       </div>
 
       <div className="rail__groups">
-        {section === "admin" && identity.canEnterAdmin ? (
-          <>
-            <AdminNavigation collapsed={collapsed} capabilities={identity.capabilities} />
-            <AccountNavigation collapsed={collapsed} />
-          </>
-        ) : (
-          <>
-            <AccountNavigation collapsed={collapsed} />
-            {identity.canEnterAdmin && (
-              <AdminNavigation collapsed={collapsed} capabilities={identity.capabilities} />
-            )}
-          </>
+        <AccountNavigation collapsed={collapsed} />
+        {identity.canEnterAdmin && (
+          <AdminNavigation collapsed={collapsed} capabilities={identity.capabilities} />
         )}
       </div>
 

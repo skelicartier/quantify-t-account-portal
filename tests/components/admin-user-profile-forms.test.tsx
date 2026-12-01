@@ -37,7 +37,7 @@ describe("AdminUserProfileForms", () => {
       />,
     );
 
-    const panel = screen.getByRole("article", { name: "Names and contact details" });
+    const panel = screen.getByRole("article", { name: "Profile" });
     const company = within(panel).getByRole("textbox", { name: "Company" });
     expect(company).toHaveValue("Northgate");
     await user.clear(company);

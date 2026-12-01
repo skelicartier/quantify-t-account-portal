@@ -12,7 +12,7 @@ import { RoleBadge } from "@/components/ui/badge";
 import { BarChart } from "@/components/ui/bar-chart";
 import { ButtonLink } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { DataTable, type SortDirection } from "@/components/ui/data-table";
+import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -26,62 +26,26 @@ import {
   type AccountApiAdminUserFilters,
 } from "@/lib/admin/account-api";
 import { accessLabel, accessTone, applicationsLabel } from "@/lib/admin/user-access";
-import { canonicalPlan, planLabel } from "@/lib/admin/plan-catalogue";
-import { formatNumber } from "@/lib/format";
-import { buildPageHref, type UserDirectoryView, type UserSortKey } from "@/lib/search-params";
+import { formatLabel, formatNumber } from "@/lib/format";
+import { buildPageHref } from "@/lib/search-params";
 
 type AdminUsersProps = {
   access: AdminUsersAccess;
   /** Approves an application from its row; absent, rows only link to the account. */
   accessAction?: AdminUserAccessAction | undefined;
-  /** The role and plan filters and the column order, applied here to the page answered. */
-  view?: UserDirectoryView | undefined;
   now?: number | undefined;
 };
 
 const COLUMNS = [
-  { key: "name", label: "Account", sortable: true },
-  { key: "plan", label: "Plan", sortable: true },
-  { key: "status", label: "Status" },
+  { key: "name", label: "Account" },
   { key: "application", label: "Application" },
+  { key: "status", label: "Status" },
   { key: "role", label: "Role" },
-  { key: "last_active", label: "Last active", sortable: true },
-  { key: "joined", label: "Joined", sortable: true },
+  { key: "plan", label: "Plan" },
+  { key: "last-login", label: "Last sign-in" },
+  { key: "joined", label: "Joined" },
   { key: "open", label: <span className="sr-only">Open</span> },
 ] as const;
-
-type UserRow = NonNullable<
-  Extract<AdminUsersAccess, { status: "authorized" }>["users"]
->["users"][number];
-
-function instant(value: string): number {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-/** The page's rows narrowed by role and plan, then put in the chosen order. */
-function arrange(rows: readonly UserRow[], view: UserDirectoryView): UserRow[] {
-  const narrowed = rows.filter(
-    ({ user, role }) =>
-      (!view.role || role.effective === view.role) &&
-      (!view.plan || canonicalPlan(user.subscription_tier || "free") === view.plan),
-  );
-  if (!view.sort) return narrowed;
-  const sign = view.direction === "desc" ? -1 : 1;
-  const value: Record<UserSortKey, (row: UserRow) => string | number> = {
-    name: ({ user }) => accountName(user).toLowerCase(),
-    plan: ({ user }) =>
-      ["free", "pro", "desk", "teams"].indexOf(canonicalPlan(user.subscription_tier)),
-    last_active: ({ user }) => instant(user.last_login_at),
-    joined: ({ user }) => instant(user.created_at),
-  };
-  const read = value[view.sort];
-  return [...narrowed].sort((a, b) => {
-    const left = read(a);
-    const right = read(b);
-    return left < right ? -sign : left > right ? sign : 0;
-  });
-}
 
 function accountName(user: { display_name: string; email: string }): string {
   return user.display_name || user.email || "Unnamed account";
@@ -96,24 +60,19 @@ function exportHref(filters: AccountApiAdminUserFilters): string {
   return query ? `/admin/users/export?${query}` : "/admin/users/export";
 }
 
-function UsersTotals({ metrics }: { metrics: AccountApiAdminMetrics }) {
-  return (
-    <StatGrid columns={6} label="Account totals">
-      <Stat label="Total accounts" value={formatNumber(metrics.accounts.total)} />
-      <Stat label="Active" value={formatNumber(metrics.accounts.active)} />
-      <Stat label="New in 24h" value={formatNumber(metrics.accounts.created_24h)} />
-      <Stat label="New this week" value={formatNumber(metrics.accounts.created_7d ?? 0)} />
-      <Stat label="New in 30 days" value={formatNumber(metrics.accounts.created_30d ?? 0)} />
-      <Stat label="Signed in 24h" value={formatNumber(metrics.accounts.logged_in_24h)} />
-    </StatGrid>
-  );
-}
-
 function UsersAnalytics({ metrics }: { metrics: AccountApiAdminMetrics }) {
   const series = metrics.series;
   const hasSeries = series !== undefined && series.signups.length > 0;
   return (
     <>
+      <StatGrid columns={6} label="Account totals">
+        <Stat label="Total accounts" value={formatNumber(metrics.accounts.total)} />
+        <Stat label="Active" value={formatNumber(metrics.accounts.active)} />
+        <Stat label="New in 24h" value={formatNumber(metrics.accounts.created_24h)} />
+        <Stat label="New this week" value={formatNumber(metrics.accounts.created_7d ?? 0)} />
+        <Stat label="New in 30 days" value={formatNumber(metrics.accounts.created_30d ?? 0)} />
+        <Stat label="Signed in 24h" value={formatNumber(metrics.accounts.logged_in_24h)} />
+      </StatGrid>
       {hasSeries && (
         <section className="section" aria-labelledby="admin-users-analytics-heading">
           <div className="section__header">
@@ -163,7 +122,7 @@ function UsersAnalytics({ metrics }: { metrics: AccountApiAdminMetrics }) {
   );
 }
 
-export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersProps) {
+export function AdminUsers({ access, accessAction, now }: AdminUsersProps) {
   const authorized = access.status === "authorized" ? access : null;
   const users = authorized?.users ?? null;
   const metrics = authorized?.metrics ?? null;
@@ -174,22 +133,6 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
     Boolean(accessAction) && access.me.capabilities.includes(USER_ACTIVATION_CAPABILITY);
   const total = users?.pagination.total;
   const limit = authorized?.limit ?? 50;
-  const narrowed = Boolean(view.role || view.plan);
-  const rows = users ? arrange(users.users, view) : [];
-  const viewParams = {
-    role: view.role,
-    plan: view.plan,
-    sort: view.sort ? `${view.direction === "desc" ? "-" : ""}${view.sort}` : undefined,
-  };
-  const sortHref = (key: string, direction: SortDirection) =>
-    buildPageHref("/admin/users", users?.pagination.offset ?? 0, limit, {
-      q: filters.q,
-      status: filters.status,
-      access: filters.access,
-      role: view.role,
-      plan: view.plan,
-      sort: `${direction === "desc" ? "-" : ""}${key}`,
-    });
 
   return (
     <>
@@ -197,7 +140,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
         eyebrow="Administration"
         title="Users"
         titleId="admin-users-heading"
-        description="Everyone with a Quantify Terminal account: find a person, see their plan and standing, and open their record."
+        description="Everyone with a Quantify Terminal account."
         meta={
           users ? <Timestamp value={users.generated_at} now={now} prefix="Updated" /> : undefined
         }
@@ -226,7 +169,7 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
             </Callout>
           )}
 
-          {metrics && <UsersTotals metrics={metrics} />}
+          {metrics && <UsersAnalytics metrics={metrics} />}
 
           {authorized && !users && (
             <Callout tone="danger" role="status" title="The directory couldn't be loaded">
@@ -249,9 +192,6 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                     <p className="section__desc">
                       {formatNumber(total)} {total === 1 ? "account" : "accounts"}
                       {filtered ? " match" : ""}
-                      {narrowed && users
-                        ? `; ${formatNumber(rows.length)} of the ${formatNumber(users.users.length)} on this page have that ${view.role && view.plan ? "role and plan" : view.role ? "role" : "plan"}`
-                        : ""}
                     </p>
                   )}
                 </div>
@@ -267,7 +207,6 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                         q: filters.q,
                         status: filters.status,
                         access: filters.access,
-                        ...viewParams,
                       })
                     }
                     noun="accounts"
@@ -275,34 +214,26 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                 )}
               </div>
 
-              <UsersDirectory filters={filters} limit={narrowed ? 50 : limit} view={view}>
+              <UsersDirectory filters={filters} limit={limit}>
                 {users && (
                   <DataTable
                     columns={COLUMNS}
                     caption="Accounts"
-                    isEmpty={rows.length === 0}
-                    sort={{
-                      key: view.sort ?? "joined",
-                      direction: view.sort ? (view.direction ?? "asc") : "desc",
-                      href: sortHref,
-                    }}
-                    rowLinks
+                    isEmpty={users.users.length === 0}
                     empty={
                       <EmptyState
-                        title={
-                          filtered || narrowed ? "No accounts match." : "No accounts on this page."
-                        }
+                        title={filtered ? "No accounts match." : "No accounts on this page."}
                         description={
                           filters.access === "pending" && !filters.q && !filters.status
                             ? "No applications are awaiting review."
-                            : filtered || narrowed
+                            : filtered
                               ? "Try a shorter search or clear the filters."
                               : "Try the previous page or reset the limit."
                         }
                       />
                     }
                   >
-                    {rows.map(({ user, role }) => {
+                    {users.users.map(({ user, role }) => {
                       const application = accessStatusOf(user);
                       const approvable =
                         canDecide &&
@@ -316,10 +247,6 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                               {user.display_name ? user.email || "No email" : "No name on file"}
                             </span>
                           </td>
-                          <td>{planLabel(user.subscription_tier || "free")}</td>
-                          <td>
-                            <StatusPill value={user.is_active ? "active" : "inactive"} />
-                          </td>
                           <td>
                             <StatusPill
                               value={application}
@@ -328,8 +255,12 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
                             />
                           </td>
                           <td>
+                            <StatusPill value={user.is_active ? "active" : "inactive"} />
+                          </td>
+                          <td>
                             <RoleBadge role={role.effective} />
                           </td>
+                          <td>{formatLabel(user.subscription_tier || "free")}</td>
                           <td>
                             <Timestamp value={user.last_login_at} now={now} fallback="Never" />
                           </td>
@@ -356,8 +287,6 @@ export function AdminUsers({ access, accessAction, view = {}, now }: AdminUsersP
               </UsersDirectory>
             </section>
           )}
-
-          {metrics && <UsersAnalytics metrics={metrics} />}
         </AdminGate>
       </div>
     </>

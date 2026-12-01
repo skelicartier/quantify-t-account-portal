@@ -35,13 +35,13 @@ type AdminSubscriptionsProps = {
 type Authorized = Extract<AdminSubscriptionsAccess, { status: "authorized" }>;
 
 const COLUMNS = [
-  { key: "account", label: "Account", width: "240px" },
-  { key: "plan", label: "Plan", width: "190px" },
+  { key: "account", label: "Account" },
+  { key: "plan", label: "Plan" },
   { key: "billing", label: "Billing" },
   { key: "trial", label: "Trial" },
   { key: "chat", label: "AI chat this month" },
   { key: "research", label: "Deep Research this month" },
-  { key: "spend", label: "AI spend", width: "170px" },
+  { key: "spend", label: "AI spend" },
   { key: "overrides", label: "Overrides", align: "end" as const },
   { key: "open", label: <span className="sr-only">Open</span> },
 ];
@@ -256,10 +256,9 @@ export function AdminSubscriptions({ access, now }: AdminSubscriptionsProps) {
                 <SubscriptionsDirectory filters={filters} limit={limit}>
                   {list ? (
                     <DataTable
-                      rowLinks
                       columns={COLUMNS}
                       caption="Accounts and their subscriptions"
-                      minWidth={1320}
+                      minWidth={1180}
                       isEmpty={accounts.length === 0}
                       empty={
                         <EmptyState

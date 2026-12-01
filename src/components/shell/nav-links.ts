@@ -32,12 +32,6 @@ export type NavLink = {
   href: string;
   label: string;
   icon: LucideIcon;
-  /**
-   * The group the link opens under in the side navigation ("Customers"). A link without one
-   * joins the group of the link before it, so a new link added beside its neighbours lands in
-   * their group.
-   */
-  group?: string;
   /** Marks the link current for nested routes (e.g. a user detail page under Users). */
   activePrefix?: string;
   /**
@@ -54,29 +48,23 @@ export type NavLink = {
 };
 
 export const ACCOUNT_LINKS: readonly NavLink[] = [
-  { href: "/account", label: "Overview", icon: LayoutDashboard, group: "Your account" },
+  { href: "/account", label: "Overview", icon: LayoutDashboard },
+  { href: "/account/overnight", label: "Overnight", icon: Sunrise },
   { href: "/account/profile", label: "Profile", icon: UserRound },
   { href: "/account/subscription", label: "Subscription", icon: CreditCard, fullLoad: true },
-  { href: "/account/security", label: "Security", icon: ShieldCheck },
-  { href: "/account/sessions", label: "Sessions", icon: MonitorSmartphone },
-  { href: "/account/overnight", label: "Overnight", icon: Sunrise, group: "Workspace" },
+  { href: "/account/preferences", label: "Preferences", icon: SlidersHorizontal },
   { href: "/account/portfolios", label: "Portfolios", icon: Wallet },
   { href: "/account/brokers", label: "Brokers", icon: Landmark },
-  { href: "/account/preferences", label: "Preferences", icon: SlidersHorizontal },
-  { href: "/account/activity", label: "Activity", icon: Activity, group: "Records" },
+  { href: "/account/security", label: "Security", icon: ShieldCheck },
+  { href: "/account/sessions", label: "Sessions", icon: MonitorSmartphone },
+  { href: "/account/activity", label: "Activity", icon: Activity },
   { href: "/account/notifications", label: "Notifications", icon: Bell },
   { href: "/account/data", label: "Data", icon: Database },
 ];
 
 export const ADMIN_LINKS: readonly NavLink[] = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard, group: "Operations" },
-  {
-    href: "/admin/users",
-    label: "Users",
-    icon: Users,
-    activePrefix: "/admin/users/",
-    group: "Customers",
-  },
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/users", label: "Users", icon: Users, activePrefix: "/admin/users/" },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: Gauge },
   {
     href: "/admin/coupons",
@@ -87,30 +75,17 @@ export const ADMIN_LINKS: readonly NavLink[] = [
   },
   { href: "/admin/plans", label: "Plans", icon: Tags },
   { href: "/admin/support", label: "Support", icon: LifeBuoy, activePrefix: "/admin/support/" },
-  { href: "/admin/notifications", label: "Notifications", icon: Bell, group: "Messaging" },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/email", label: "Email", icon: Mail },
-  { href: "/admin/access", label: "Access control", icon: UsersRound, group: "Security" },
-  { href: "/admin/roles", label: "Roles", icon: UserCog },
   { href: "/admin/audit", label: "Audit", icon: ScrollText },
   { href: "/admin/reports", label: "Reports", icon: FileText },
-  { href: "/admin/releases", label: "Releases", icon: Rocket, group: "Platform" },
   { href: "/admin/configuration", label: "Configuration", icon: Settings2 },
   { href: "/admin/secrets", label: "Provider keys", icon: KeySquare },
   { href: "/admin/credentials", label: "Platform credentials", icon: KeyRound },
+  { href: "/admin/releases", label: "Releases", icon: Rocket },
+  { href: "/admin/roles", label: "Roles", icon: UserCog },
+  { href: "/admin/access", label: "Access control", icon: UsersRound },
 ];
-
-export type NavGroup = { label: string; links: readonly NavLink[] };
-
-/** The links in their groups, in order: each group starts at a link that names one. */
-export function groupLinks(links: readonly NavLink[]): readonly NavGroup[] {
-  const groups: { label: string; links: NavLink[] }[] = [];
-  for (const link of links) {
-    const last = groups[groups.length - 1];
-    if (link.group || !last) groups.push({ label: link.group ?? "", links: [link] });
-    else last.links.push(link);
-  }
-  return groups;
-}
 
 /** The links this caller may see: every link without a capability, and those whose they hold. */
 export function linksFor(
