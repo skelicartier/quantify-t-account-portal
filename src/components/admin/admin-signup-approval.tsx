@@ -8,46 +8,48 @@ import { useKeptFormAction } from "@/lib/forms/kept-form";
 
 type Action = (state: AdminPlanEditState, formData: FormData) => Promise<AdminPlanEditState>;
 
+type Choice = { value: string; label: string; line: string };
+
 /**
- * Sign-up approval, the Owner's switch: staff admit each new account (manual), or the system
- * admits it when its email address is confirmed and its trial starts then (automatic). With it
- * on automatic the website's Buy link leads straight on to the plans and the payment.
+ * One of the Owner's sign-up settings: a choice, one line saying what each choice does, and
+ * its own save, sent with the trial's edit at the trial's revision.
  */
-export function AdminSignupApproval({
+export function AdminTrialSetting({
+  id,
+  name,
+  label,
+  choices,
   value,
   revision,
   action,
 }: {
+  id: string;
+  name: string;
+  label: string;
+  choices: readonly Choice[];
   value: string;
   revision: number;
   action: Action;
 }) {
   const [state, formAction, , onSubmit] = useKeptFormAction(action, INITIAL_ADMIN_PLAN_EDIT_STATE);
-  const error = state.status === "error" && state.field === "signupApproval" ? state.message : null;
+  const error = state.status === "error" && state.field === name ? state.message : null;
   return (
-    <form
-      className="form signup-approval"
-      action={formAction}
-      onSubmit={onSubmit}
-      aria-label="Sign-up approval"
-    >
+    <form className="form trial-setting" action={formAction} onSubmit={onSubmit} aria-label={label}>
       <input type="hidden" name="expectedRevision" value={revision} />
-      <Field
-        id="admin-signup-approval"
-        label="Sign-up approval"
-        hint="Automatic admits a new account when its email address is confirmed, and starts its trial; manual waits for staff."
-        error={error}
-      >
-        <Select
-          id="admin-signup-approval"
-          name="signupApproval"
-          defaultValue={value}
-          invalid={Boolean(error)}
-        >
-          <option value="manual">Manual: staff admit each account</option>
-          <option value="automatic">Automatic: admitted when the email is confirmed</option>
+      <Field id={id} label={label} error={error}>
+        <Select id={id} name={name} defaultValue={value} invalid={Boolean(error)}>
+          {choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
         </Select>
       </Field>
+      <ul className="trial-setting__lines">
+        {choices.map((choice) => (
+          <li key={choice.value}>{choice.line}</li>
+        ))}
+      </ul>
       {state.message && !error && (
         <Callout
           tone={
@@ -65,9 +67,35 @@ export function AdminSignupApproval({
       )}
       <div className="form-actions">
         <Button type="submit" variant="primary">
-          Save sign-up approval
+          {`Save ${label.toLowerCase()}`}
         </Button>
       </div>
     </form>
   );
 }
+
+export const SIGNUP_APPROVAL_CHOICES: readonly Choice[] = [
+  {
+    value: "automatic",
+    label: "Automatic",
+    line: "Automatic: a new account is admitted when its email address is confirmed, and can buy at once.",
+  },
+  {
+    value: "manual",
+    label: "Manual",
+    line: "Manual: each new account waits for staff to admit it before it can buy.",
+  },
+];
+
+export const TRIAL_ON_SIGNUP_CHOICES: readonly Choice[] = [
+  {
+    value: "off",
+    label: "Off",
+    line: "Off: nobody gets a trial unless you give one from their page.",
+  },
+  {
+    value: "on",
+    label: "On",
+    line: "On: every newly approved account starts its trial, once per email address.",
+  },
+];

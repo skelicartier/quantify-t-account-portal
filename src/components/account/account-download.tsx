@@ -265,8 +265,7 @@ export function AccountDownload({ view, detected, requestLink, navigate = goTo }
         {locked && (
           <Callout tone="attention" role="status" title="Choose a plan to download">
             <p>
-              The desktop app comes with a plan or a trial. Choose one, and the download opens here
-              straight away.
+              The desktop app comes with a plan. Buy one, and the download opens here straight away.
             </p>
             <p>
               <ButtonLink href="/account/subscription" variant="primary">

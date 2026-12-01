@@ -221,7 +221,7 @@ export function AccountBilling({
   const offers = billing.data.offers ?? [];
   const hasHistory = state.subscription !== null || state.payments.length > 0;
   // Payments switched off (until the Razorpay account is approved): the plans are said plainly
-  // as coming, never as broken, and the trial carries on.
+  // as coming, never as broken.
   if (!state.enabled && !hasHistory)
     return pricing ? (
       <>
@@ -389,7 +389,8 @@ function PurchasesOpenSoon({ pricing }: { pricing: AccountApiPublicPricing }) {
     <Section id="account-subscription-plans" eyebrow="Plans" title="Plans">
       <div className="stack">
         <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
-          Your free trial carries on in the meantime, and nothing is charged.
+          Choose your plan now; you will be able to pay for it here shortly. Nothing is charged
+          until then.
         </Callout>
         <div className="card-grid card-grid--2">
           {pricing.plans.map((plan) => {

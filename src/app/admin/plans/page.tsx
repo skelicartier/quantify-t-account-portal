@@ -6,6 +6,7 @@ import {
   updateListing,
   updatePlanModules,
   updateSignupApproval,
+  updateTrialOnSignup,
 } from "@/app/admin/plans/actions";
 import { AdminPlans } from "@/components/admin/admin-plans";
 import { getAdminPlansAccess } from "@/lib/admin/access";
@@ -21,6 +22,7 @@ export default async function AdminPlansPage() {
       access={access}
       updateAction={updateAdminPlan}
       signupApprovalAction={updateSignupApproval}
+      trialOnSignupAction={updateTrialOnSignup}
       modulesAction={updatePlanModules}
       addonAction={updateAddon}
       listingAction={updateListing}

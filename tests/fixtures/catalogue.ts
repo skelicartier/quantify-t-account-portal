@@ -51,7 +51,8 @@ export function publicPricing(
       included: false,
       note: "Indian prices are shown before 18% GST. International customers pay no GST.",
     },
-    trial: { days: 7, plan: "terminal-pro", card_required: false },
+    // Backend release 2: no trial on sign-up by default; the team offers one by hand.
+    trial: { on_signup: false, days: 7, plan: "terminal-pro", card_required: false },
     plans: [
       {
         key: "pro",
@@ -62,7 +63,7 @@ export function publicPricing(
         badge: null,
         features: [
           "Dashboard and watchlists",
-          "Real-time US market data, with FX, crypto and commodities",
+          "Market data across equities, funds, FX, crypto and commodities",
           "Deep Research (10 runs / month)",
         ],
         cta: "Get Terminal",
@@ -80,11 +81,11 @@ export function publicPricing(
         tagline: "The full terminal, plus a risk engine that runs 24/7 on your holdings.",
         badge: "Most popular",
         features: ["Everything in Terminal", "Deep Research (40 runs / month)"],
-        cta: "Start 7-day free trial",
+        cta: "Get Terminal Pro",
         deep_research_runs: 40,
         portfolios: 10,
         tabs: ["dashboard", "watchlist", "theses"],
-        trial_days: 7,
+        trial_days: null,
         prices: prices(2_499_900, 29_900),
       },
     ],
@@ -242,7 +243,7 @@ export function adminCatalogue(
           badge: "",
           features: [
             "Dashboard and watchlists",
-            "Real-time US market data, with FX, crypto and commodities",
+            "Market data across equities, funds, FX, crypto and commodities",
             "Deep Research ({deep_research} runs / month)",
           ],
           cta: "Get Terminal",

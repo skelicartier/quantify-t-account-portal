@@ -221,7 +221,7 @@ it("lets a person skip an add-on whose payment was not made, and never says it w
   expect(within(done).queryByText("Extra portfolios")).not.toBeInTheDocument();
 });
 
-it("says Purchases open soon while payments are off, and lets the trial carry on to the download", async () => {
+it("says Purchases open soon while payments are off, and lets a trial given by hand carry on to the download", async () => {
   const user = userEvent.setup();
   const { razorpay, props } = renderFlow({
     billing: billingState({ enabled: false }),
@@ -239,7 +239,7 @@ it("says Purchases open soon while payments are off, and lets the trial carry on
   await user.click(within(plans).getByRole("button", { name: "Continue with the trial" }));
 
   const done = await screen.findByRole("region", { name: "Where you stand" });
-  expect(done).toHaveTextContent("Your free trial of Terminal Pro is running");
+  expect(done).toHaveTextContent("You are on a trial");
   expect(within(done).getByRole("link", { name: "Download the app" })).toBeInTheDocument();
   expect(razorpay.load).not.toHaveBeenCalled();
   expect(props.startCheckout).not.toHaveBeenCalled();
@@ -259,13 +259,13 @@ it("shows an account under review the prices and nothing to buy or download", as
   expect(within(plans).getByText("Your account is being reviewed")).toBeInTheDocument();
   await user.click(within(plans).getByRole("button", { name: "Finish" }));
   const done = await screen.findByRole("region", { name: "Where you stand" });
-  expect(done).toHaveTextContent(
-    "Your seven-day trial of Terminal Pro starts the day it is approved.",
-  );
+  expect(done).toHaveTextContent("You can choose and buy a plan as soon as it is approved.");
+  // Nobody is promised a trial on the way: the journey is choose, pay, download.
+  expect(done).not.toHaveTextContent(/trial/iu);
   expect(within(done).queryByRole("link", { name: "Download the app" })).not.toBeInTheDocument();
 });
 
-it("tells an account whose trial ended that buying opens soon, with no download", async () => {
+it("tells an account with no plan that buying opens soon, with no download and no trial", async () => {
   const user = userEvent.setup();
   renderFlow({
     billing: billingState({ enabled: false }),
@@ -276,6 +276,8 @@ it("tells an account whose trial ended that buying opens soon, with no download"
   const plans = await toPlans(user);
   await user.click(within(plans).getByRole("button", { name: "Finish" }));
   const done = await screen.findByRole("region", { name: "Where you stand" });
-  expect(done).toHaveTextContent("Your trial has ended.");
+  expect(done).toHaveTextContent("Purchases open soon");
+  expect(done).toHaveTextContent("You will be able to buy a plan here shortly.");
+  expect(done).not.toHaveTextContent(/trial/iu);
   expect(within(done).queryByRole("link", { name: "Download the app" })).not.toBeInTheDocument();
 });

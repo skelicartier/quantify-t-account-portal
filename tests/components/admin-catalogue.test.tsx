@@ -140,7 +140,7 @@ it("offers the editors to the Owner alone", async () => {
 
   const listing = screen.getByRole("region", { name: "Change what a plan is sold as" });
   expect(within(listing).getByLabelText("Features")).toHaveValue(
-    "Dashboard and watchlists\nReal-time US market data, with FX, crypto and commodities\nDeep Research ({deep_research} runs / month)",
+    "Dashboard and watchlists\nMarket data across equities, funds, FX, crypto and commodities\nDeep Research ({deep_research} runs / month)",
   );
   expect(within(listing).getByLabelText("Monthly · ₹ before GST")).toHaveValue("14000");
 });

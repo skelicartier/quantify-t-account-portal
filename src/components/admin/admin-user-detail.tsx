@@ -15,6 +15,7 @@ import { AdminUserSessionRevokeForm } from "@/components/admin/admin-user-sessio
 import { AdminUserSubscription } from "@/components/admin/admin-user-subscription";
 import { PageHeader } from "@/components/shell/page-header";
 import { RoleBadge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -157,6 +158,8 @@ export function AdminUserDetail({
   const isSelf = Boolean(detail) && me.user.user_id === detail?.user.user_id;
   const canManageSubscription =
     Boolean(detail) && !isSelf && me.capabilities.includes(SUBSCRIPTION_WRITE_CAPABILITY);
+  // Nobody gets a trial by signing up: giving one to this account is a main action of the page.
+  const canGiveTrial = canManageSubscription;
   const actorRole = me.role.effective;
   const targetRole = detail?.role.effective ?? "user";
   // Another staff member's status, address and role are the Owner's to change; the service
@@ -263,12 +266,19 @@ export function AdminUserDetail({
             : undefined
         }
         actions={
-          detail && canChangeActivation && activationAction ? (
-            <AdminUserActivationForm
-              userId={detail.user.user_id}
-              isActive={detail.user.is_active}
-              action={activationAction}
-            />
+          detail && ((canChangeActivation && activationAction) || (canGiveTrial && trialAction)) ? (
+            <>
+              {canGiveTrial && trialAction && (
+                <ButtonLink href="#admin-user-trial-heading">Give a trial</ButtonLink>
+              )}
+              {canChangeActivation && activationAction && (
+                <AdminUserActivationForm
+                  userId={detail.user.user_id}
+                  isActive={detail.user.is_active}
+                  action={activationAction}
+                />
+              )}
+            </>
           ) : undefined
         }
       >

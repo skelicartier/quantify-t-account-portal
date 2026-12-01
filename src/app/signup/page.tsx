@@ -10,6 +10,7 @@ import { sanitizeNextPath } from "@/lib/auth/login";
 import { planIntentFromSearchParams, planIntentPath, withPlanIntent } from "@/lib/auth/plan-intent";
 import { turnstileSiteKey as resolveTurnstileSiteKey } from "@/lib/auth/turnstile";
 import { getCurrentAccount } from "@/lib/dal/account";
+import { getPublicPricing } from "@/lib/dal/billing";
 
 export const metadata = {
   title: "Create account",
@@ -50,6 +51,13 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   // alone was set in production while every page hardcoded "".
   const turnstileSiteKey = resolveTurnstileSiteKey();
   const signInHref = withPlanIntent("/login", intent, returnsToDesktop ? [["next", nextPath]] : []);
+  // A trial is mentioned only when the price list says a new account starts one; a price list
+  // that cannot be read mentions none.
+  const pricing = intent ? await getPublicPricing().catch(() => null) : null;
+  const trial =
+    pricing?.status === "ready" && pricing.data.trial.on_signup === true
+      ? pricing.data.trial
+      : null;
 
   return (
     <AuthShell
@@ -59,7 +67,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
           ? "Create your account, confirm your email, then sign in. You'll be returned to the desktop app on this computer."
           : "One account for the desktop terminal and this console."
       }
-      context={intent ? <PlanSummary intent={intent} /> : undefined}
+      context={intent ? <PlanSummary intent={intent} trial={trial} /> : undefined}
     >
       <SignupForm
         action={signup}

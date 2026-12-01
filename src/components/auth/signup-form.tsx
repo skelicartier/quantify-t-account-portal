@@ -76,7 +76,11 @@ export function SignupForm({ action, turnstileSiteKey, nextPath, intent }: Signu
             ? "Open it in this browser to confirm your address and carry on where you left off."
             : "Open it to confirm your address, then sign in."}
         </p>
-        {state.access && (
+        {/* Every new account is pending until its address is confirmed; with sign-up approval
+            automatic (the default) confirming is what admits it, so "under review" would be
+            untrue here. In manual mode the welcome page says the account is waiting, after
+            sign-in, from the service's own answer. */}
+        {state.access === "declined" && (
           <Callout tone="attention" title={ACCESS_TITLES[state.access]}>
             {ACCESS_MESSAGES[state.access]}
           </Callout>

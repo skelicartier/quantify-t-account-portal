@@ -120,14 +120,21 @@ type Mode = {
   name: string;
   payments: boolean;
   trial: boolean;
-  approval: "automatic" | "manual";
+  /** Left out: the mock's defaults, which are the service's (automatic, no trial on sign-up). */
+  defaults?: boolean;
 };
 
 const MODES: Mode[] = [
-  { name: "payments on, trial on", payments: true, trial: true, approval: "automatic" },
-  { name: "payments on, trial off", payments: true, trial: false, approval: "automatic" },
-  { name: "payments off, trial on", payments: false, trial: true, approval: "automatic" },
-  { name: "payments off, trial off", payments: false, trial: false, approval: "automatic" },
+  // The founder's journey (2 Dec 2026): sign up, admitted on confirming, no trial, buy, download.
+  {
+    name: "the founder's journey: no trial, automatic approval",
+    payments: true,
+    trial: false,
+    defaults: true,
+  },
+  { name: "payments on, a trial on sign-up", payments: true, trial: true },
+  { name: "payments off, a trial on sign-up", payments: false, trial: true },
+  { name: "payments off, no trial", payments: false, trial: false },
 ];
 
 describe.each(MODES)("the purchase journey: $name", (mode) => {
@@ -137,11 +144,11 @@ describe.each(MODES)("the purchase journey: $name", (mode) => {
   const password = "a-long-enough-password-1";
 
   beforeAll(async () => {
-    mock = await startMock({
-      MOCK_PAYMENTS: mode.payments ? "on" : "off",
-      MOCK_TRIAL: mode.trial ? "on" : "off",
-      MOCK_SIGNUP_APPROVAL: mode.approval,
-    });
+    mock = await startMock(
+      mode.defaults
+        ? { MOCK_PAYMENTS: "on" }
+        : { MOCK_PAYMENTS: mode.payments ? "on" : "off", MOCK_TRIAL: mode.trial ? "on" : "off" },
+    );
     mocks.api = mock.api;
     environment = { QT_ACCOUNT_API_URL: mock.api };
     vi.stubEnv("QT_ACCOUNT_API_URL", mock.api);
@@ -245,6 +252,8 @@ describe.each(MODES)("the purchase journey: $name", (mode) => {
     );
     await user.click(screen.getByRole("button", { name: "Skip for now" }));
     const plans = screen.getByRole("region", { name: "Choose your plan" });
+    // With no trial on sign-up, nothing on the way offers or promises one.
+    if (!mode.trial) expect(document.body.textContent ?? "").not.toMatch(/trial/iu);
     expect(within(plans).getByRole("radio", { name: /Terminal Pro/u })).toBeChecked();
     const aiPlus = within(plans).getByRole("checkbox", { name: /AI Plus/u });
     if (mode.payments) {

@@ -227,10 +227,10 @@ describe("AdminUserSubscription", () => {
     });
     renderManaged({ trialAction });
 
-    const card = screen.getByRole("article", { name: "Trial" });
+    const card = screen.getByRole("article", { name: "Give a trial" });
     expect(within(card).getByRole("textbox", { name: "Length" })).toHaveValue("14");
     await user.click(within(card).getByRole("checkbox", { name: /I understand/u }));
-    await user.click(within(card).getByRole("button", { name: "Grant trial" }));
+    await user.click(within(card).getByRole("button", { name: "Give a trial" }));
 
     expect(submissions[0]?.get("intent")).toBe("grant");
     expect(submissions[0]?.get("trialDays")).toBe("14");

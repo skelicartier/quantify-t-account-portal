@@ -181,8 +181,8 @@ export function AccountSubscription({
         )}
         {noPlan && (
           <Callout role="status" tone="attention" title="No plan">
-            This account has no plan and no trial running, so the desktop app is locked but for its
-            Account tab. Choose a plan under Plans and add-ons to open it again.
+            This account has no plan, so the desktop app is locked but for its Account tab. Choose a
+            plan under Plans and add-ons, pay for it, and the app opens.
           </Callout>
         )}
 
@@ -403,12 +403,12 @@ export function AccountSubscription({
         {selfServe ? (
           <p className="page-note">
             Paid plans are billed through Razorpay and change the moment a payment is confirmed.
-            Trials and allowances beyond a plan are set by the Quantify Terminal team.
+            Allowances beyond a plan are set by the Quantify Terminal team.
           </p>
         ) : (
           <p className="page-note">
-            Plans, allowances and trials are set by the Quantify Terminal team. Ask your account
-            manager and the change applies to every device the moment it is made.
+            Plans and allowances are set by the Quantify Terminal team. Ask your account manager and
+            the change applies to every device the moment it is made.
           </p>
         )}
       </div>

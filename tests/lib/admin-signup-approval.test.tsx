@@ -4,7 +4,11 @@
  */
 import { render, screen } from "@testing-library/react";
 
-import { AdminSignupApproval } from "@/components/admin/admin-signup-approval";
+import {
+  AdminTrialSetting,
+  SIGNUP_APPROVAL_CHOICES,
+  TRIAL_ON_SIGNUP_CHOICES,
+} from "@/components/admin/admin-signup-approval";
 import { INITIAL_ADMIN_PLAN_EDIT_STATE } from "@/lib/admin/plans";
 import type { AccountApiMe } from "@/lib/admin/account-api";
 
@@ -45,7 +49,7 @@ vi.mock("@/lib/admin/account-api", async () => ({
   updateAccountApiAdminPlan: mocks.updateAccountApiAdminPlan,
 }));
 
-import { updateSignupApproval } from "@/app/admin/plans/actions";
+import { updateSignupApproval, updateTrialOnSignup } from "@/app/admin/plans/actions";
 
 const owner: AccountApiMe = {
   ok: true,
@@ -72,12 +76,20 @@ function catalogue() {
   return {
     ...document,
     signup_approval: {
-      value: "manual",
-      default: "manual",
+      value: "automatic",
+      default: "automatic",
       choices: ["manual", "automatic"],
       revision: 5,
     },
+    trial_on_signup: { value: "off", default: "off", choices: ["off", "on"], revision: 5 },
   };
+}
+
+function trialForm(value: string): FormData {
+  const data = new FormData();
+  data.set("trialOnSignup", value);
+  data.set("expectedRevision", "5");
+  return data;
 }
 
 function form(value: string, revision = "5"): FormData {
@@ -128,8 +140,48 @@ describe("sign-up approval", () => {
     expect(mocks.updateAccountApiAdminPlan).not.toHaveBeenCalled();
   });
 
-  it("shows the setting as it stands", () => {
-    render(<AdminSignupApproval value="automatic" revision={5} action={vi.fn()} />);
+  it("sends the trial on sign-up the same way, keeping the trial's other values", async () => {
+    const result = await updateTrialOnSignup(INITIAL_ADMIN_PLAN_EDIT_STATE, trialForm("on"));
+    expect(result).toMatchObject({ status: "success" });
+    expect(mocks.updateAccountApiAdminPlan.mock.calls[0]![2]).toMatchObject({
+      expected_revision: 5,
+      overrides: { trial_days: 7, trial_on_signup: "on" },
+    });
+    expect(
+      await updateTrialOnSignup(INITIAL_ADMIN_PLAN_EDIT_STATE, trialForm("always")),
+    ).toMatchObject({
+      status: "error",
+      field: "trialOnSignup",
+    });
+  });
+
+  it("shows each setting as it stands, with one line on what each choice does", () => {
+    render(
+      <>
+        <AdminTrialSetting
+          id="a"
+          name="signupApproval"
+          label="Sign-up approval"
+          choices={SIGNUP_APPROVAL_CHOICES}
+          value="automatic"
+          revision={5}
+          action={vi.fn()}
+        />
+        <AdminTrialSetting
+          id="b"
+          name="trialOnSignup"
+          label="Trial on sign-up"
+          choices={TRIAL_ON_SIGNUP_CHOICES}
+          value="off"
+          revision={5}
+          action={vi.fn()}
+        />
+      </>,
+    );
     expect(screen.getByRole("combobox", { name: "Sign-up approval" })).toHaveValue("automatic");
+    expect(screen.getByRole("combobox", { name: "Trial on sign-up" })).toHaveValue("off");
+    expect(
+      screen.getByText("Off: nobody gets a trial unless you give one from their page."),
+    ).toBeVisible();
   });
 });

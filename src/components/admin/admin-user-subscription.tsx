@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeptFormAction } from "@/lib/forms/kept-form";
 import { useActionState, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -403,9 +404,12 @@ function TrialForm({
   trialEndsAt: string | undefined;
   action: TrialAction;
 }) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_ADMIN_TRIAL_STATE);
+  const [state, formAction, pending, onSubmit] = useKeptFormAction(
+    action,
+    INITIAL_ADMIN_TRIAL_STATE,
+  );
   return (
-    <form className="role-form" action={formAction}>
+    <form className="role-form" action={formAction} onSubmit={onSubmit}>
       <input type="hidden" name="userId" value={userId} />
       <p className="field__hint">
         {trialEndsAt ? (
@@ -415,7 +419,7 @@ function TrialForm({
             {". Setting a length counts it again from now."}
           </>
         ) : (
-          `A trial grants ${planLabel(trialPlan)} from now; the account returns to its own plan when it ends.`
+          `Nobody gets a trial by signing up; this is how you offer one, for example after an email. It grants ${planLabel(trialPlan)} from now, and the account returns to its own plan when it ends.`
         )}
       </p>
       <Field id={`trial-days-${userId}`} label="Length" hint="Days from now, 1 to 90.">
@@ -440,7 +444,7 @@ function TrialForm({
       <StateCallout state={state} />
       <div className="form-actions">
         <Button variant="primary" type="submit" name="intent" value="grant" disabled={pending}>
-          {pending ? "Saving trial…" : trialEndsAt ? "Extend trial" : "Grant trial"}
+          {pending ? "Saving trial…" : trialEndsAt ? "Extend trial" : "Give a trial"}
         </Button>
         {trialEndsAt && (
           <Button type="submit" name="intent" value="end" variant="danger" disabled={pending}>
@@ -816,10 +820,10 @@ export function AdminUserSubscription({
           {trialAction && (
             <Card
               eyebrow="Change"
-              title="Trial"
+              title={trialEndsAt ? "Trial" : "Give a trial"}
               titleId="admin-user-trial-heading"
               important
-              description="Grants the trial plan for a while, extends a running trial, or ends it now."
+              description="Gives this account the trial plan for the days you choose, extends a running trial, or ends it now."
             >
               <TrialForm
                 userId={userId}

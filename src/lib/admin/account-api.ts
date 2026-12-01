@@ -1303,6 +1303,11 @@ export const accountApiPublicPricingSchema = z.object({
     note: z.string().max(300),
   }),
   trial: z.object({
+    /**
+     * Whether a new account starts a trial at all (backend release 2: off by default, trials
+     * are offered by hand). Absent on an older service, which always started one.
+     */
+    on_signup: z.boolean().optional(),
     days: z.number().int().nonnegative(),
     plan: z.string().max(40).nullable(),
     card_required: z.boolean(),
@@ -1407,6 +1412,16 @@ const planSettingSchema = z.object({
   choices: z.array(z.string().max(64)).max(16).optional(),
 });
 
+/** One of the Owner's sign-up settings, kept with the trial's and edited with it. */
+const trialSettingSchema = z.object({
+  value: z.string().max(20),
+  default: z.string().max(20),
+  choices: z.array(z.string().max(20)).max(4),
+  revision: z.number().int().nonnegative(),
+});
+
+export type AccountApiTrialSetting = z.infer<typeof trialSettingSchema>;
+
 export const accountApiAdminPlansSchema = z.object({
   ok: z.literal(true),
   correlation_id: correlationSchema,
@@ -1422,14 +1437,13 @@ export const accountApiAdminPlansSchema = z.object({
    * Whether a new account is admitted by staff or by the system when its email is confirmed
    * (backend release 2). Changed with the trial's own edit. Absent on an older service.
    */
-  signup_approval: z
-    .object({
-      value: z.string().max(20),
-      default: z.string().max(20),
-      choices: z.array(z.string().max(20)).max(4),
-      revision: z.number().int().nonnegative(),
-    })
-    .optional(),
+  signup_approval: trialSettingSchema.optional(),
+  /**
+   * Whether approving a new account starts its trial (`on`) or not (`off`, the default): the
+   * founder's journey is sign up, buy, download, with trials offered by hand. Absent on an older
+   * service, which always started one.
+   */
+  trial_on_signup: trialSettingSchema.optional(),
   // The catalogue (30 Nov 2026): absent from an older service, so each is optional.
   tabs: z.array(catalogueTabSchema).max(100).optional(),
   listings: z.array(catalogueListingEntrySchema).max(8).optional(),

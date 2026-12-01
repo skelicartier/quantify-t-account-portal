@@ -12,13 +12,20 @@ const PRICING_PAGE = "https://www.quantifyterminal.com/pricing";
  * "Change" is drawn on the label row but comes after the plan in the reading order, so a
  * screen reader hears what was chosen before it is offered a way to change it.
  */
-export function PlanSummary({ intent }: { intent: PlanIntent }) {
+export function PlanSummary({
+  intent,
+  trial = null,
+}: {
+  intent: PlanIntent;
+  /** Only when the price list says a trial starts on sign-up. */
+  trial?: { days: number; plan: string | null } | null;
+}) {
   return (
     <div className="auth-plan">
       <p className="auth-plan__label">Selected plan</p>
       <p className="auth-plan__value">
         {/* Each part stays whole; a narrow screen breaks the line between parts. */}
-        {planIntentSummaryParts(intent).map((part, index) => (
+        {planIntentSummaryParts(intent, trial).map((part, index) => (
           <Fragment key={part}>
             {index > 0 && " · "}
             <span className="auth-plan__part">{part}</span>

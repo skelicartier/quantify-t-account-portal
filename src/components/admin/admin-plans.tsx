@@ -4,7 +4,11 @@ import {
   AdminModulesEditor,
 } from "@/components/admin/admin-catalogue";
 import { ButtonLink } from "@/components/ui/button";
-import { AdminSignupApproval } from "@/components/admin/admin-signup-approval";
+import {
+  AdminTrialSetting,
+  SIGNUP_APPROVAL_CHOICES,
+  TRIAL_ON_SIGNUP_CHOICES,
+} from "@/components/admin/admin-signup-approval";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminPlanEditor, type PlanEditAction } from "@/components/admin/admin-plan-editor";
 import { PageHeader } from "@/components/shell/page-header";
@@ -44,6 +48,8 @@ type AdminPlansProps = {
   updateAction?: PlanEditAction | undefined;
   /** Sets sign-up approval (the Owner's); absent, the setting is shown and not offered. */
   signupApprovalAction?: PlanEditAction | undefined;
+  /** Sets the trial on sign-up (the Owner's); absent, the setting is shown and not offered. */
+  trialOnSignupAction?: PlanEditAction | undefined;
   modulesAction?: PlanEditAction | undefined;
   addonAction?: PlanEditAction | undefined;
   listingAction?: PlanEditAction | undefined;
@@ -253,6 +259,7 @@ export function AdminPlans({
   access,
   updateAction,
   signupApprovalAction,
+  trialOnSignupAction,
   modulesAction,
   addonAction,
   listingAction,
@@ -408,19 +415,44 @@ export function AdminPlans({
                       </tr>
                     ))}
                   </DataTable>
-                  {document.signup_approval && (
-                    <div className="signup-approval-row">
-                      {authorized.canEdit && signupApprovalAction ? (
-                        <AdminSignupApproval
-                          value={document.signup_approval.value}
-                          revision={document.signup_approval.revision}
-                          action={signupApprovalAction}
-                        />
-                      ) : (
-                        <p className="quiet">
-                          {`Sign-up approval is ${document.signup_approval.value === "automatic" ? "automatic: a new account is admitted when its email address is confirmed" : "manual: each new account waits for staff"}.`}
-                        </p>
-                      )}
+                  {(document.signup_approval || document.trial_on_signup) && (
+                    <div className="trial-settings">
+                      {document.signup_approval &&
+                        (authorized.canEdit && signupApprovalAction ? (
+                          <AdminTrialSetting
+                            id="admin-signup-approval"
+                            name="signupApproval"
+                            label="Sign-up approval"
+                            choices={SIGNUP_APPROVAL_CHOICES}
+                            value={document.signup_approval.value}
+                            revision={document.signup_approval.revision}
+                            action={signupApprovalAction}
+                          />
+                        ) : (
+                          <p className="quiet">
+                            {SIGNUP_APPROVAL_CHOICES.find(
+                              (choice) => choice.value === document.signup_approval?.value,
+                            )?.line ?? `Sign-up approval: ${document.signup_approval.value}.`}
+                          </p>
+                        ))}
+                      {document.trial_on_signup &&
+                        (authorized.canEdit && trialOnSignupAction ? (
+                          <AdminTrialSetting
+                            id="admin-trial-on-signup"
+                            name="trialOnSignup"
+                            label="Trial on sign-up"
+                            choices={TRIAL_ON_SIGNUP_CHOICES}
+                            value={document.trial_on_signup.value}
+                            revision={document.trial_on_signup.revision}
+                            action={trialOnSignupAction}
+                          />
+                        ) : (
+                          <p className="quiet">
+                            {TRIAL_ON_SIGNUP_CHOICES.find(
+                              (choice) => choice.value === document.trial_on_signup?.value,
+                            )?.line ?? `Trial on sign-up: ${document.trial_on_signup.value}.`}
+                          </p>
+                        ))}
                     </div>
                   )}
                 </Section>

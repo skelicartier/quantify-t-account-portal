@@ -111,7 +111,15 @@ describe("the plan chosen on the website", () => {
   it("is said in one line built only from fixed labels", () => {
     expect(
       planIntentSummary({ plan: "terminal-pro", interval: "month", currency: "INR", addons: [] }),
-    ).toBe("Terminal Pro · monthly · 7-day free trial");
+    ).toBe("Terminal Pro · monthly");
+    // A trial is named only when one starts on sign-up, and only for its own plan.
+    const trial = { days: 7, plan: "terminal-pro" };
+    expect(planIntentSummary({ plan: "terminal-pro", interval: "month", addons: [] }, trial)).toBe(
+      "Terminal Pro · monthly · 7-day free trial",
+    );
+    expect(planIntentSummary({ plan: "terminal", interval: "month", addons: [] }, trial)).toBe(
+      "Terminal · monthly",
+    );
     expect(
       planIntentSummary({
         plan: "terminal",

@@ -289,7 +289,7 @@ function Standing({
   if (held) {
     return (
       <Callout role="status" tone="attention" title="Your account is being reviewed">
-        {held} Your seven-day trial of Terminal Pro starts the day it is approved.
+        {held} You can choose and buy a plan as soon as it is approved.
       </Callout>
     );
   }
@@ -299,14 +299,14 @@ function Standing({
   if (access === "trial") {
     return (
       <p>
-        Your free trial of Terminal Pro is running
+        You are on a trial
         {trialEndsAt ? (
           <>
             {" "}
             until <LocalTime value={trialEndsAt} />
           </>
         ) : null}
-        . No card was asked for, and nothing is charged until you buy a plan.
+        . Nothing is charged until you buy a plan.
       </p>
     );
   }
@@ -316,8 +316,8 @@ function Standing({
   return (
     <Callout role="status" tone="attention" title={selling ? "No plan yet" : PURCHASES_OPEN_SOON}>
       {selling
-        ? "Your trial has ended. Choose a plan to open the terminal again."
-        : "Your trial has ended. You will be able to buy a plan here shortly."}
+        ? "Choose a plan above and pay for it to open the terminal and download the app."
+        : "You will be able to buy a plan here shortly."}
     </Callout>
   );
 }
@@ -537,8 +537,8 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
             <h2 id="welcome-plan-heading">Choose your plan</h2>
             {access === "trial" && trialEndsAt ? (
               <p className="quiet">
-                Your free trial of Terminal Pro runs until <LocalTime value={trialEndsAt} />. No
-                card was asked for, and nothing is charged until you buy.
+                Your trial runs until <LocalTime value={trialEndsAt} />. Nothing is charged until
+                you buy.
               </p>
             ) : access === "paid" && planName ? (
               <p className="quiet">You are on {planName}. Add to it below, or change it.</p>
@@ -558,7 +558,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
           {!held && !selling && (
             <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
               {access === "trial"
-                ? "Your free trial works in the meantime, and nothing is charged."
+                ? "Your trial works in the meantime, and nothing is charged."
                 : "Choose what you want now; you will be able to pay for it here shortly."}
             </Callout>
           )}

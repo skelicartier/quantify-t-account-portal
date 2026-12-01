@@ -69,9 +69,9 @@ describe("ConfirmedPage", () => {
       "href",
       "/login?plan=terminal-pro&interval=month&currency=INR",
     );
-    expect(document.querySelector(".auth-plan")).toHaveTextContent(
-      "Terminal Pro · monthly · 7-day free trial",
-    );
+    // The journey is choose, pay, download: no trial is named on the way.
+    expect(document.querySelector(".auth-plan")).toHaveTextContent("Terminal Pro · monthly");
+    expect(document.querySelector(".auth-plan")).not.toHaveTextContent(/trial/iu);
     expect(document.body.textContent).not.toContain("bogus");
   });
 

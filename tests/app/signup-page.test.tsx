@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({
   signup: vi.fn(),
   getCurrentAccount: vi.fn(),
+  getPublicPricing: vi.fn(),
   redirect: vi.fn((destination: string): never => {
     throw new Error(`NEXT_REDIRECT:${destination}`);
   }),
@@ -10,14 +11,23 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/app/signup/actions", () => ({ signup: mocks.signup }));
 vi.mock("@/lib/dal/account", () => ({ getCurrentAccount: mocks.getCurrentAccount }));
+vi.mock("@/lib/dal/billing", () => ({ getPublicPricing: mocks.getPublicPricing }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
 import SignupPage from "@/app/signup/page";
 
 const PATH = "/connect/desktop?handoff=c2VjcmV0LWhhbmRvZmYtaWQtZnJvbS10aGUtYXBw";
 
+function pricing(onSignup: boolean) {
+  return {
+    status: "ready",
+    data: { trial: { on_signup: onSignup, days: 7, plan: "terminal-pro", card_required: false } },
+  };
+}
+
 describe("SignupPage", () => {
   beforeEach(() => {
+    mocks.getPublicPricing.mockResolvedValue(pricing(false));
     vi.clearAllMocks();
     mocks.getCurrentAccount.mockResolvedValue(null);
   });
@@ -57,8 +67,10 @@ describe("SignupPage", () => {
 
     expect(screen.getByText("Terminal Pro")).toBeVisible();
     expect(document.querySelector(".auth-plan")).toHaveTextContent(
-      "Terminal Pro · monthly · 7-day free trial · 2 add-ons",
+      "Terminal Pro · monthly · 2 add-ons",
     );
+    // No trial starts on sign-up (the founder's journey: choose, pay, download), so none is named.
+    expect(document.querySelector(".auth-plan")).not.toHaveTextContent(/trial/iu);
     const hidden = (name: string) =>
       document.querySelector(`form input[type="hidden"][name="${name}"]`);
     expect(hidden("plan")).toHaveValue("terminal-pro");
@@ -116,5 +128,17 @@ describe("SignupPage", () => {
     mocks.getCurrentAccount.mockClear();
     render(await SignupPage({ searchParams: Promise.resolve({}) }));
     expect(mocks.getCurrentAccount).not.toHaveBeenCalled();
+  });
+
+  it("names the trial only when the price list says one starts on sign-up", async () => {
+    mocks.getPublicPricing.mockResolvedValue(pricing(true));
+    render(
+      await SignupPage({
+        searchParams: Promise.resolve({ plan: "terminal-pro", interval: "month" }),
+      }),
+    );
+    expect(document.querySelector(".auth-plan")).toHaveTextContent(
+      "Terminal Pro · monthly · 7-day free trial",
+    );
   });
 });

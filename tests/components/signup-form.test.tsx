@@ -65,7 +65,7 @@ describe("SignupForm", () => {
     expect(status).toHaveTextContent("new.user@example.com");
   });
 
-  it("says the new account is an application under review when the service says so", async () => {
+  it("does not call a new account an application under review, since confirming may admit it", async () => {
     const user = userEvent.setup();
     const action = vi.fn<SignupAction>().mockResolvedValue({
       status: "accepted",
@@ -78,10 +78,8 @@ describe("SignupForm", () => {
     await fillValidForm(user);
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    const review = await screen.findByText("Application under review");
-    expect(review.closest(".callout")).toHaveTextContent(
-      "Your application is being reviewed. We will email you as soon as it has been decided.",
-    );
+    expect(await screen.findByText("Check your email")).toBeVisible();
+    expect(screen.queryByText("Application under review")).not.toBeInTheDocument();
   });
 
   it("shows and hides the password on request, and counts up to the minimum quietly", async () => {

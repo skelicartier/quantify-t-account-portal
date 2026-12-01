@@ -161,22 +161,35 @@ const INTERVAL_LABELS: Record<PlanIntentInterval, string> = {
 };
 
 /**
- * One quiet line for the sign-up page: "Terminal Pro · monthly · 7-day free trial". Built
+ * One quiet line for the sign-up page: "Terminal Pro · monthly · 1 add-on". Built
  * only from fixed labels, never from what arrived in the URL. Prices are left to the
  * first-run page, which reads them from the catalogue, so this line can never disagree
  * with what is charged.
  */
-export function planIntentSummaryParts(intent: PlanIntent): string[] {
+export function planIntentSummaryParts(
+  intent: PlanIntent,
+  /**
+   * The trial a new account starts, only when the price list says one starts on sign-up
+   * (`trial.on_signup`) and for its own plan. Without it no trial is mentioned: the journey is
+   * choose a plan, pay, download, and a trial is the team's to offer.
+   */
+  trial: { days: number; plan: string | null } | null = null,
+): string[] {
   const parts: string[] = [PLAN_LABELS[intent.plan]];
   if (intent.interval) parts.push(INTERVAL_LABELS[intent.interval]);
-  if (intent.plan === "terminal-pro") parts.push("7-day free trial");
+  if (trial && trial.days > 0 && trial.plan === intent.plan) {
+    parts.push(`${trial.days}-day free trial`);
+  }
   if (intent.addons.length === 1) parts.push("1 add-on");
   if (intent.addons.length > 1) parts.push(`${intent.addons.length} add-ons`);
   return parts;
 }
 
-export function planIntentSummary(intent: PlanIntent): string {
-  return planIntentSummaryParts(intent).join(" · ");
+export function planIntentSummary(
+  intent: PlanIntent,
+  trial: { days: number; plan: string | null } | null = null,
+): string {
+  return planIntentSummaryParts(intent, trial).join(" · ");
 }
 
 /**

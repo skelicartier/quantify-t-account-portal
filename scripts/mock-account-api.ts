@@ -605,7 +605,8 @@ const subscriptionVersions = new Map<string, number>();
 
 /** Open trial windows, keyed by account. A trial is a window on a plan, not a plan. */
 const trialEnds = new Map<string, string>();
-// MOCK_TRIAL=on starts user@example.test on the seven-day trial an approved account gets.
+// MOCK_TRIAL=on: a trial starts at sign-up approval, and user@example.test is on a trial, as an
+// account the Owner gave one to by hand would be.
 if (process.env.MOCK_TRIAL === "on") {
   trialEnds.set(
     "9d3f5b71-4c6e-4a8b-9c0d-1e3f5a7b9c33",
@@ -614,8 +615,13 @@ if (process.env.MOCK_TRIAL === "on") {
 }
 
 const TRIAL_ON = process.env.MOCK_TRIAL === "on";
-/** `signup_approval` (backend release 2): `manual`, the default, or `automatic`. */
-const SIGNUP_APPROVAL = process.env.MOCK_SIGNUP_APPROVAL === "automatic" ? "automatic" : "manual";
+/**
+ * `signup_approval` (backend release 2): `automatic`, the default since 2 Dec 2026, or `manual`
+ * (MOCK_SIGNUP_APPROVAL=manual). `trial_on_signup` follows MOCK_TRIAL: off by default, so a new
+ * account starts no trial and buys a plan; MOCK_TRIAL=on starts one at approval (and puts
+ * user@example.test on a trial, as an account the Owner gave one to by hand).
+ */
+const SIGNUP_APPROVAL = process.env.MOCK_SIGNUP_APPROVAL === "manual" ? "manual" : "automatic";
 const SITE_URL = process.env.MOCK_SITE_URL ?? "http://localhost:3000";
 /** Accounts made by a sign-up whose address is not yet confirmed. */
 const unconfirmed = new Set<string>();
@@ -2651,7 +2657,15 @@ const server = createServer(async (request, response) => {
   if (route === "health") return ok(response, { status: "ok", environment: "mock" });
   // The price list is anonymous, as on the service: the website's build reads it.
   if (route === "public/pricing") {
-    return ok(response, publicPricing());
+    const pricing = publicPricing();
+    return ok(response, {
+      ...pricing,
+      trial: { ...pricing.trial, on_signup: TRIAL_ON },
+      plans: pricing.plans.map((plan) => ({
+        ...plan,
+        trial_days: TRIAL_ON && plan.slug === "terminal-pro" ? pricing.trial.days : null,
+      })),
+    });
   }
   if (route === "auth/login") {
     const email = String(json.email ?? "");
@@ -2817,10 +2831,20 @@ const server = createServer(async (request, response) => {
     // address is confirmed, and the trial starts then. `manual` leaves it for staff.
     if (SIGNUP_APPROVAL === "automatic") {
       const confirmedPerson = person(userIdToConfirm);
-      confirmedPerson.access = "approved";
-      if (TRIAL_ON) trialEnds.set(userIdToConfirm, inDays(7));
+      if (confirmedPerson.access === "pending") {
+        confirmedPerson.access = "approved";
+        const trialEndsAt = TRIAL_ON ? inDays(7) : null;
+        if (trialEndsAt) trialEnds.set(userIdToConfirm, trialEndsAt);
+        // Backend release 2, section 4.2: the answer says the account was admitted, and the
+        // trial's end only when `trial_on_signup` is on.
+        return ok(response, {
+          access_status: "approved",
+          approved_automatically: true,
+          trial_ends_at: trialEndsAt,
+        });
+      }
     }
-    return ok(response, { confirmed: true });
+    return ok(response, {});
   }
   if (route === "auth/handoff/begin") {
     // The desktop app starts a browser sign-in: a challenge in, an id and a code out.
@@ -3398,10 +3422,18 @@ const server = createServer(async (request, response) => {
       payments_enabled: PAYMENTS_ON,
       signup_approval: {
         value: SIGNUP_APPROVAL,
-        default: "manual",
+        default: "automatic",
         choices: ["manual", "automatic"],
         plan: "trial",
         key: "signup_approval",
+        revision: catalogue.trial.revision,
+      },
+      trial_on_signup: {
+        value: TRIAL_ON ? "on" : "off",
+        default: "off",
+        choices: ["off", "on"],
+        plan: "trial",
+        key: "trial_on_signup",
         revision: catalogue.trial.revision,
       },
     });

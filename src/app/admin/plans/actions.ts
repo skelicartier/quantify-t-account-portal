@@ -367,24 +367,51 @@ export async function updateListing(
   }
 }
 
+type TrialSettingKey = "signup_approval" | "trial_on_signup";
+
+const TRIAL_SETTINGS: Record<
+  TrialSettingKey,
+  { field: string; what: string; values: readonly string[]; saved: Record<string, string> }
+> = {
+  signup_approval: {
+    field: "signupApproval",
+    what: "sign-up approval",
+    values: ["manual", "automatic"],
+    saved: {
+      automatic:
+        "Sign-up approval is automatic: a new account is admitted when its email address is confirmed.",
+      manual: "Sign-up approval is manual: each new account waits for staff to admit it.",
+    },
+  },
+  trial_on_signup: {
+    field: "trialOnSignup",
+    what: "the trial on sign-up",
+    values: ["off", "on"],
+    saved: {
+      off: "No trial on sign-up: nobody gets a trial unless you give one from their page.",
+      on: "A trial on sign-up: every newly approved account starts its trial.",
+    },
+  },
+};
+
 /**
- * Sign-up approval: `manual` (staff admit each new account) or `automatic` (the system admits it
- * when its email address is confirmed, and its trial starts then). The Owner's alone, sent with
- * the trial's own edit and the trial's other changed values as they stand, so nothing else moves.
+ * One of the Owner's sign-up settings, sent with the trial's own edit and the trial's other
+ * changed values as they stand, at the trial's revision, so nothing else moves.
  */
-export async function updateSignupApproval(
-  _previousState: AdminPlanEditState,
+async function updateTrialSetting(
+  key: TrialSettingKey,
   formData: FormData,
 ): Promise<AdminPlanEditState> {
-  const session = await ownerSession("sign-up approval").catch((error: unknown) =>
-    catalogueFailure(error, "sign-up approval"),
+  const setting = TRIAL_SETTINGS[key];
+  const session = await ownerSession(setting.what).catch((error: unknown) =>
+    catalogueFailure(error, setting.what),
   );
   if (!("ok" in session)) return session;
-  const value = String(formData.get("signupApproval") ?? "");
-  if (value !== "manual" && value !== "automatic") {
-    return failure("Choose manual or automatic.", "signupApproval");
+  const value = String(formData.get(setting.field) ?? "");
+  if (!setting.values.includes(value)) {
+    return failure(`Choose ${setting.values.join(" or ")}.`, setting.field);
   }
-  const current = session.document.signup_approval;
+  const current = session.document[key];
   if (!current) {
     return failure("The account service does not offer this setting yet. Nothing was changed.");
   }
@@ -402,21 +429,31 @@ export async function updateSignupApproval(
       "trial",
       {
         expected_revision: revision,
-        overrides: { ...session.document.trial.overrides, signup_approval: value },
-        reason: `Sign-up approval set to ${value}`,
+        overrides: { ...session.document.trial.overrides, [key]: value },
+        reason: `${setting.what} set to ${value}`,
       },
       { idempotencyKey: `portal-${randomUUID()}` },
     );
     revalidatePath("/admin/plans");
     revalidatePath("/admin");
-    return {
-      status: "success",
-      message:
-        value === "automatic"
-          ? "Sign-up approval is automatic: a new account is admitted when its email address is confirmed, and its trial starts then."
-          : "Sign-up approval is manual: each new account waits for staff to admit it.",
-    };
+    return { status: "success", message: setting.saved[value]! };
   } catch (error) {
-    return catalogueFailure(error, "sign-up approval");
+    return catalogueFailure(error, setting.what);
   }
+}
+
+/** Sign-up approval: `manual` (staff admit each account) or `automatic` (on confirmation). */
+export async function updateSignupApproval(
+  _previousState: AdminPlanEditState,
+  formData: FormData,
+): Promise<AdminPlanEditState> {
+  return updateTrialSetting("signup_approval", formData);
+}
+
+/** The trial on sign-up: `off` (nobody gets one unless given by hand) or `on`. */
+export async function updateTrialOnSignup(
+  _previousState: AdminPlanEditState,
+  formData: FormData,
+): Promise<AdminPlanEditState> {
+  return updateTrialSetting("trial_on_signup", formData);
 }
