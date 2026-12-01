@@ -6574,3 +6574,19 @@
     text-transform: uppercase;
   }
 }
+
+@layer ui {
+  /* A record's facts read like HQ's stat strip: hairlines above and below, quiet rules between,
+     no box round them. */
+  .summary-list {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .summary-list__item {
+    padding: 14px 24px 16px;
+    border-top-color: var(--line-soft);
+    border-left-color: var(--line-soft);
+  }
+}
