@@ -2974,10 +2974,113 @@ const server = createServer(async (request, response) => {
       if (!candidate.active) continue;
       plans[candidate.tier] = (plans[candidate.tier] ?? 0) + 1;
     }
+    // The overview the service answers now: every account with its plan, where it came from,
+    // its trial, billing standing and AI spend, a page at a time, and a summary of them all.
+    // Two seeded states give the admin Overview's worklists something to show: Sam's trial ends
+    // in three days and Priya's renewal failed.
+    const seededTrial = new Map([[PEOPLE[3]!.id, inDays(3)]]);
+    const pastDueIds = new Set([PEOPLE[4]!.id]);
+    const entries = PEOPLE.map((candidate, index) => {
+      const trialEndsAt = liveTrialEnd(candidate.id) ?? seededTrial.get(candidate.id) ?? null;
+      const paying = canonicalPlan(candidate.tier) !== "free" && candidate.role === "user";
+      const pastDue = pastDueIds.has(candidate.id);
+      const source =
+        candidate.role === "owner"
+          ? "owner"
+          : candidate.role !== "user"
+            ? "staff"
+            : trialEndsAt
+              ? "trial"
+              : paying || pastDue
+                ? "paid"
+                : "free";
+      return {
+        user_id: candidate.id,
+        email: candidate.email,
+        name: `${candidate.first} ${candidate.last}`,
+        role: candidate.role,
+        is_active: candidate.active,
+        access_status: candidate.access,
+        plan: trialEndsAt ? TRIAL_PLAN : canonicalPlan(candidate.tier),
+        stored_tier: candidate.tier,
+        stored_plan: canonicalPlan(candidate.tier),
+        plan_source: source,
+        trial_ends_at: trialEndsAt,
+        trial_live: Boolean(trialEndsAt),
+        trial_ending:
+          Boolean(trialEndsAt) && Date.parse(trialEndsAt!) - Date.now() <= 7 * 86_400_000,
+        all_access: candidate.role === "owner",
+        entitlement_version: entitlementVersion(candidate.id),
+        billing:
+          source === "paid"
+            ? {
+                status: pastDue ? "past_due" : "active",
+                raw_status: pastDue ? "pending" : "active",
+                plan: canonicalPlan(candidate.tier),
+                interval: "monthly",
+                paying: !pastDue,
+                past_due: pastDue,
+                renews_at: pastDue ? null : inDays(18),
+                ends_at: null,
+                last_payment: {
+                  at: iso(60 * 24 * (pastDue ? 31 : 12)),
+                  amount: 249900,
+                  currency: "INR",
+                  status: pastDue ? "failed" : "captured",
+                },
+              }
+            : null,
+        usage: {},
+        over_allowance: false,
+        ai_spend: {
+          month_usd: [4.12, 2.4, 0.3, 0.9, 6.75, 0, 0, 0][index] ?? 0,
+          today_usd: [0.42, 0.18, 0, 0.05, 0.61, 0, 0, 0][index] ?? 0,
+          daily_budget_usd: canonicalPlan(candidate.tier) === "free" ? 0.25 : 2,
+        },
+        chat_model: "gemini-flash",
+        research_model: "",
+        ai_daily_budget_usd: canonicalPlan(candidate.tier) === "free" ? 0.25 : 2,
+        overrides: [],
+      };
+    });
+    const flag = (name: string) => url.searchParams.get(name) === "1";
+    const selected = entries.filter(
+      (entry) =>
+        (!flag("past_due") || entry.billing?.past_due) &&
+        (!flag("trial_ending") || entry.trial_ending),
+    );
+    const pageLimit = Math.min(100, Number(url.searchParams.get("limit") ?? 50));
+    const pageOffset = Number(url.searchParams.get("offset") ?? 0);
+    const bySource: Record<string, number> = { owner: 0, paid: 0, staff: 0, trial: 0, free: 0 };
+    const byPlan: Record<string, number> = { free: 0, pro: 0, desk: 0, teams: 0 };
+    for (const entry of entries) {
+      bySource[entry.plan_source] = (bySource[entry.plan_source] ?? 0) + 1;
+      byPlan[entry.plan] = (byPlan[entry.plan] ?? 0) + 1;
+    }
     return ok(response, {
       generated_at: iso(0),
       plans,
       total_accounts: Object.values(plans).reduce((sum, count) => sum + count, 0),
+      accounts: selected.slice(pageOffset, pageOffset + pageLimit),
+      pagination: {
+        limit: pageLimit,
+        offset: pageOffset,
+        total: selected.length,
+        has_more: pageOffset + pageLimit < selected.length,
+      },
+      summary: {
+        scanned: entries.length,
+        matched: entries.length,
+        by_plan: byPlan,
+        by_source: bySource,
+        past_due: entries.filter((entry) => entry.billing?.past_due).length,
+        trial_ending: entries.filter((entry) => entry.trial_ending).length,
+        over_allowance: 0,
+      },
+      scan_limit: 5000,
+      truncated: false,
+      billing_recorded: true,
+      ai_spend_recorded: true,
     });
   }
   const usageMatch = route.match(/^admin\/users\/([^/]+)\/usage$/u);

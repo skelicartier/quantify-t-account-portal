@@ -20,7 +20,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
 import { ShortId } from "@/components/ui/short-id";
-import { Stat, StatGrid } from "@/components/ui/stat";
+import Link from "@/components/ui/link";
+import { SectionLinks, SummaryList } from "@/components/ui/summary-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { AdminUserDetailAccess } from "@/lib/admin/access";
@@ -44,7 +45,13 @@ import { mayChangeIdentity, mayEditProfile } from "@/lib/admin/user-profile";
 import type { AdminUserActivationState } from "@/lib/admin/user-activation";
 import type { AdminUserRoleState } from "@/lib/admin/user-role";
 import type { AdminUserSessionRevocationState } from "@/lib/admin/user-session-revocation";
-import { formatLabel, formatNumber } from "@/lib/format";
+import { formatLabel } from "@/lib/format";
+import {
+  supportPriorityLabel,
+  supportPriorityTone,
+  supportStatusLabel,
+  supportStatusTone,
+} from "@/lib/admin/support-input";
 
 type AdminUserDetailProps = {
   access: AdminUserDetailAccess;
@@ -100,6 +107,25 @@ const SESSION_COLUMNS = [
   { key: "action", label: <span className="sr-only">Action</span> },
 ] as const;
 
+const SUPPORT_COLUMNS = [
+  { key: "subject", label: "Conversation" },
+  { key: "status", label: "Status" },
+  { key: "priority", label: "Priority" },
+  { key: "assignee", label: "Assigned to" },
+  { key: "activity", label: "Last message" },
+] as const;
+
+/** The record's sections, in the order every user's page keeps. */
+const SECTIONS = [
+  { id: "admin-user-subscription", label: "Subscription and limits" },
+  { id: "admin-user-billing", label: "Billing" },
+  { id: "admin-user-profile", label: "Profile" },
+  { id: "admin-user-access", label: "Access and role" },
+  { id: "admin-user-sessions", label: "Sessions and devices" },
+  { id: "admin-user-activity", label: "Activity" },
+  { id: "admin-user-support", label: "Support" },
+] as const;
+
 const EVENT_COLUMNS = [
   { key: "when", label: "When" },
   { key: "event", label: "Event" },
@@ -153,6 +179,73 @@ export function AdminUserDetail({
   const showSessionActions = canRevokeSessions && Boolean(sessionRevokeAction);
   const sessionColumns = showSessionActions ? SESSION_COLUMNS : SESSION_COLUMNS.slice(0, 4);
 
+  const support = access.status === "authorized" ? access.support : undefined;
+  const plan = detail
+    ? entitlements?.all_access
+      ? "Owner: all access"
+      : planLabel(entitlements?.plan ?? usage?.plan ?? detail.user.subscription_tier)
+    : "";
+
+  const applicationCard = detail ? (
+    <Card
+      eyebrow="Access"
+      title="Application"
+      titleId="admin-user-application-heading"
+      important={application === "pending"}
+      description={
+        application === "pending"
+          ? "Access is by application. This account can sign in to the console and read its status, and nothing else, until it is approved."
+          : application === "approved"
+            ? "This account has been admitted to Quantify Terminal."
+            : "This account was not admitted. It can still sign in to the console, export its data and delete its account."
+      }
+    >
+      <KeyValue columns={2}>
+        <KeyValueRow label="Status">
+          <StatusPill
+            value={application}
+            tone={accessTone(application)}
+            label={accessLabel(application)}
+          />
+        </KeyValueRow>
+        <KeyValueRow label="Decided">
+          <Timestamp
+            value={detail.access?.decided_at ?? null}
+            now={now}
+            mode="both"
+            fallback={application === "pending" ? "Not yet" : "Before decisions were recorded"}
+          />
+        </KeyValueRow>
+        <KeyValueRow label="Decided by">
+          {detail.access?.decided_by ? (
+            <ShortId
+              value={detail.access.decided_by}
+              href={`/admin/users/${detail.access.decided_by}`}
+            />
+          ) : application === "pending" ? (
+            "Nobody yet"
+          ) : (
+            "Not recorded"
+          )}
+        </KeyValueRow>
+        <KeyValueRow label="Reason">{detail.access?.reason || "None recorded"}</KeyValueRow>
+      </KeyValue>
+      {canChangeActivation && accessAction ? (
+        <AdminUserAccessForm
+          userId={detail.user.user_id}
+          current={application}
+          action={accessAction}
+        />
+      ) : (
+        <p className="field__hint">
+          {isSelf
+            ? "You can't decide your own application."
+            : "Deciding applications needs the Activate or deactivate people permission."}
+        </p>
+      )}
+    </Card>
+  ) : null;
+
   return (
     <>
       <PageHeader
@@ -160,7 +253,11 @@ export function AdminUserDetail({
         eyebrow="Account"
         title={detail ? accountName(detail.user) : "User detail"}
         titleId="admin-user-detail-heading"
-        description={detail ? detail.user.email || "No email on file" : undefined}
+        description={
+          detail
+            ? "Everything about this account in one place: its plan and limits, billing, profile, access, devices, activity and support."
+            : undefined
+        }
         actions={
           detail && canChangeActivation && activationAction ? (
             <AdminUserActivationForm
@@ -170,164 +267,51 @@ export function AdminUserDetail({
             />
           ) : undefined
         }
-      />
+      >
+        {detail && (
+          <SummaryList
+            label="Account summary"
+            items={[
+              { label: "Email", value: detail.user.email || "No email", wide: true },
+              { label: "Plan", value: plan },
+              {
+                label: "Status",
+                value: (
+                  <>
+                    <StatusPill value={detail.user.is_active ? "active" : "inactive"} />
+                    {application !== "approved" && (
+                      <StatusPill
+                        value={application}
+                        tone={accessTone(application)}
+                        label={accessLabel(application)}
+                      />
+                    )}
+                  </>
+                ),
+              },
+              { label: "Role", value: <RoleBadge role={detail.role.effective} /> },
+              {
+                label: "Member since",
+                value: <Timestamp value={detail.user.created_at} mode="date" fallback="Unknown" />,
+              },
+              {
+                label: "Last active",
+                value: <Timestamp value={detail.user.last_login_at} now={now} fallback="Never" />,
+              },
+            ]}
+          />
+        )}
+      </PageHeader>
 
       <div className="page-content">
         <AdminGate access={access} section="User detail">
           {detail && (
             <>
-              <StatGrid columns={4} label="Account summary">
-                <Stat
-                  label="Status"
-                  value={<StatusPill value={detail.user.is_active ? "active" : "inactive"} />}
-                  text
-                />
-                <Stat label="Role" value={<RoleBadge role={detail.role.effective} />} text />
-                <Stat
-                  label="Plan"
-                  value={
-                    entitlements?.all_access
-                      ? "Owner: all access"
-                      : planLabel(
-                          entitlements?.plan ?? usage?.plan ?? detail.user.subscription_tier,
-                        )
-                  }
-                  hint={detail.user.subscription_tier || "free"}
-                  text
-                />
-                <Stat
-                  label="Sessions"
-                  value={formatNumber(detail.sessions.length)}
-                  hint="Most recent shown below"
-                />
-              </StatGrid>
+              <SectionLinks label="Sections of this record" links={SECTIONS} />
 
-              <Card
-                eyebrow="Access"
-                title="Application"
-                titleId="admin-user-application-heading"
-                important={application === "pending"}
-                description={
-                  application === "pending"
-                    ? "Access is by application. This account can sign in to the console and read its status, and nothing else, until it is approved."
-                    : application === "approved"
-                      ? "This account has been admitted to Quantify Terminal."
-                      : "This account was not admitted. It can still sign in to the console, export its data and delete its account."
-                }
-              >
-                <KeyValue columns={2}>
-                  <KeyValueRow label="Status">
-                    <StatusPill
-                      value={application}
-                      tone={accessTone(application)}
-                      label={accessLabel(application)}
-                    />
-                  </KeyValueRow>
-                  <KeyValueRow label="Decided">
-                    <Timestamp
-                      value={detail.access?.decided_at ?? null}
-                      now={now}
-                      mode="both"
-                      fallback={
-                        application === "pending" ? "Not yet" : "Before decisions were recorded"
-                      }
-                    />
-                  </KeyValueRow>
-                  <KeyValueRow label="Decided by">
-                    {detail.access?.decided_by ? (
-                      <ShortId
-                        value={detail.access.decided_by}
-                        href={`/admin/users/${detail.access.decided_by}`}
-                      />
-                    ) : application === "pending" ? (
-                      "Nobody yet"
-                    ) : (
-                      "Not recorded"
-                    )}
-                  </KeyValueRow>
-                  <KeyValueRow label="Reason">
-                    {detail.access?.reason || "None recorded"}
-                  </KeyValueRow>
-                </KeyValue>
-                {canChangeActivation && accessAction ? (
-                  <AdminUserAccessForm
-                    userId={detail.user.user_id}
-                    current={application}
-                    action={accessAction}
-                  />
-                ) : (
-                  <p className="field__hint">
-                    {isSelf
-                      ? "You can't decide your own application."
-                      : "Deciding applications needs the Activate or deactivate people permission."}
-                  </p>
-                )}
-              </Card>
-
-              <div className="card-grid card-grid--2">
-                <Card eyebrow="Account" title="Details" titleId="admin-user-account-heading">
-                  <KeyValue>
-                    <KeyValueRow label="Email">{detail.user.email || "No email"}</KeyValueRow>
-                    <KeyValueRow label="Account ID">
-                      <ShortId value={detail.user.user_id} full />
-                    </KeyValueRow>
-                    <KeyValueRow label="Joined">
-                      <Timestamp value={detail.user.created_at} mode="date" fallback="Unknown" />
-                    </KeyValueRow>
-                    <KeyValueRow label="Last sign-in">
-                      <Timestamp value={detail.user.last_login_at} now={now} fallback="Never" />
-                    </KeyValueRow>
-                    <KeyValueRow label="Last updated">
-                      <Timestamp value={detail.user.updated_at} now={now} fallback="Unknown" />
-                    </KeyValueRow>
-                  </KeyValue>
-                </Card>
-
-                <Card
-                  eyebrow="Role"
-                  title="Access level"
-                  titleId="admin-user-role-heading"
-                  important={canChangeRole}
-                >
-                  <div className="role-form__current">
-                    <RoleBadge role={detail.role.effective} />
-                    <StatusPill
-                      value={detail.role.mismatch}
-                      tone={mismatchTone(detail.role.mismatch)}
-                      label={mismatchLabel(detail.role.mismatch)}
-                    />
-                  </div>
-                  <p className="card__desc">
-                    Stored role: {detail.role.database ? roleLabel(detail.role.database) : "none"} ·
-                    Legacy registry: {detail.role.legacy ? roleLabel(detail.role.legacy) : "none"}
-                    {detail.role.break_glass ? " · Set by configuration" : ""}
-                  </p>
-                  <div className="card__body">
-                    {canChangeRole && roleAction ? (
-                      <AdminUserRoleForm
-                        userId={detail.user.user_id}
-                        currentRole={detail.role.effective}
-                        action={roleAction}
-                      />
-                    ) : (
-                      <p className="field__hint">
-                        {isSelf
-                          ? "You can't change your own role."
-                          : "Changing roles needs the Manage roles permission, which only owners hold."}
-                      </p>
-                    )}
-                  </div>
-                </Card>
-              </div>
-
-              <AdminUserProfileForms
-                userId={detail.user.user_id}
-                profile={profile}
-                canEditProfile={canEditProfile}
-                canChangeEmail={canChangeActivation}
-                profileAction={profileAction}
-                emailAction={emailAction}
-              />
+              {/* An application waiting for a decision is the one thing this page is for until
+                  it is decided, so it comes first; afterwards it sits under Access and role. */}
+              {application === "pending" && applicationCard}
 
               <AdminUserSubscription
                 userId={detail.user.user_id}
@@ -349,10 +333,91 @@ export function AdminUserDetail({
               />
 
               <Section
+                id="admin-user-profile"
+                title="Profile"
+                description="The names, contact details and sign-in address the account keeps."
+              >
+                {profile === undefined ? (
+                  <EmptyState compact title="The profile is not served to this console." />
+                ) : (
+                  <AdminUserProfileForms
+                    userId={detail.user.user_id}
+                    profile={profile}
+                    canEditProfile={canEditProfile}
+                    canChangeEmail={canChangeActivation}
+                    profileAction={profileAction}
+                    emailAction={emailAction}
+                  />
+                )}
+              </Section>
+
+              <Section
+                id="admin-user-access"
+                title="Access and role"
+                description="Whether the account is admitted, what its role lets it do, and the record behind it."
+              >
+                <div className="card-grid card-grid--2">
+                  {application !== "pending" && applicationCard}
+                  <Card
+                    eyebrow="Role"
+                    title="Access level"
+                    titleId="admin-user-role-heading"
+                    important={canChangeRole}
+                  >
+                    <div className="role-form__current">
+                      <RoleBadge role={detail.role.effective} />
+                      <StatusPill
+                        value={detail.role.mismatch}
+                        tone={mismatchTone(detail.role.mismatch)}
+                        label={mismatchLabel(detail.role.mismatch)}
+                      />
+                    </div>
+                    <p className="card__desc">
+                      Stored role: {detail.role.database ? roleLabel(detail.role.database) : "none"}{" "}
+                      · Legacy registry:{" "}
+                      {detail.role.legacy ? roleLabel(detail.role.legacy) : "none"}
+                      {detail.role.break_glass ? " · Set by configuration" : ""}
+                    </p>
+                    <div className="card__body">
+                      {canChangeRole && roleAction ? (
+                        <AdminUserRoleForm
+                          userId={detail.user.user_id}
+                          currentRole={detail.role.effective}
+                          action={roleAction}
+                        />
+                      ) : (
+                        <p className="field__hint">
+                          {isSelf
+                            ? "You can't change your own role."
+                            : "Changing roles needs the Manage roles permission, which only owners hold."}
+                        </p>
+                      )}
+                    </div>
+                  </Card>
+                  <Card eyebrow="Account" title="Record" titleId="admin-user-account-heading">
+                    <KeyValue>
+                      <KeyValueRow label="Account ID">
+                        <ShortId value={detail.user.user_id} full />
+                      </KeyValueRow>
+                      <KeyValueRow label="Joined">
+                        <Timestamp value={detail.user.created_at} mode="date" fallback="Unknown" />
+                      </KeyValueRow>
+                      <KeyValueRow label="Last sign-in">
+                        <Timestamp value={detail.user.last_login_at} now={now} fallback="Never" />
+                      </KeyValueRow>
+                      <KeyValueRow label="Last updated">
+                        <Timestamp value={detail.user.updated_at} now={now} fallback="Unknown" />
+                      </KeyValueRow>
+                    </KeyValue>
+                  </Card>
+                </div>
+              </Section>
+
+              <Section
                 id="admin-user-sessions"
-                title="Sessions"
+                title="Sessions and devices"
                 eyebrow="Recent"
-                description="The most recent cloud sessions for this account."
+                description="The most recent cloud sessions for this account, and the devices they run on."
               >
                 <DataTable
                   columns={sessionColumns}
@@ -400,7 +465,12 @@ export function AdminUserDetail({
                 </DataTable>
               </Section>
 
-              <Section id="admin-user-activity" title="Recent security events" eyebrow="Audit">
+              <Section
+                id="admin-user-activity"
+                title="Activity"
+                eyebrow="Audit"
+                description="Recent sign-ins and security events on this account."
+              >
                 <DataTable
                   columns={EVENT_COLUMNS}
                   caption="Recent security events"
@@ -427,6 +497,64 @@ export function AdminUserDetail({
                     </tr>
                   ))}
                 </DataTable>
+              </Section>
+
+              <Section
+                id="admin-user-support"
+                title="Support"
+                description="This account's conversations with the support desk."
+              >
+                {support === undefined ? (
+                  <EmptyState
+                    compact
+                    title="Support conversations need the support desk permission."
+                  />
+                ) : support === null ? (
+                  <EmptyState
+                    compact
+                    title="The support queue couldn't be read just now."
+                    description="Everything else on this page is current; refresh in a moment to try again."
+                  />
+                ) : (
+                  <DataTable
+                    columns={SUPPORT_COLUMNS}
+                    caption="Support conversations"
+                    isEmpty={support.length === 0}
+                    empty={<EmptyState compact title="This account has not written to support." />}
+                    rowLinks
+                  >
+                    {support.map((conversation) => (
+                      <tr key={conversation.id}>
+                        <td>
+                          <Link
+                            href={`/admin/support/${conversation.id}`}
+                            className="row-link data-table__primary"
+                          >
+                            {conversation.subject}
+                          </Link>
+                        </td>
+                        <td>
+                          <StatusPill
+                            value={conversation.status}
+                            label={supportStatusLabel(conversation.status)}
+                            tone={supportStatusTone(conversation.status)}
+                          />
+                        </td>
+                        <td>
+                          <StatusPill
+                            value={conversation.priority}
+                            label={supportPriorityLabel(conversation.priority)}
+                            tone={supportPriorityTone(conversation.priority)}
+                          />
+                        </td>
+                        <td>{conversation.assignee_name || "Unassigned"}</td>
+                        <td>
+                          <Timestamp value={conversation.last_at} now={now} fallback="Unknown" />
+                        </td>
+                      </tr>
+                    ))}
+                  </DataTable>
+                )}
               </Section>
             </>
           )}

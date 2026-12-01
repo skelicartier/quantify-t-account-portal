@@ -1,5 +1,3 @@
-import Link from "@/components/ui/link";
-
 import { AdminCouponActive } from "@/components/admin/admin-coupon-active";
 import { AdminCouponForm, type AdminCouponFormCoupon } from "@/components/admin/admin-coupon-form";
 import { CouponWindow } from "@/components/admin/admin-coupons";
@@ -142,7 +140,7 @@ export function AdminCouponDetail({
   return (
     <>
       <PageHeader
-        eyebrow={<Link href="/admin/coupons">Coupons</Link>}
+        breadcrumbs={[{ href: "/admin/coupons", label: "Coupons" }]}
         title={coupon ? coupon.code : "Discount code"}
         titleId="admin-coupon-heading"
         description="A discount code's terms, the Razorpay offer behind it, and every subscription taken out with it."

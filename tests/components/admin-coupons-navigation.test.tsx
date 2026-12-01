@@ -37,7 +37,7 @@ describe("the Coupons link", () => {
     const names = links.map((link) => link.textContent);
     // Plans, merged in the same release, follows Coupons.
     expect(names.slice(0, 6)).toEqual([
-      "Dashboard",
+      "Overview",
       "Users",
       "Subscriptions",
       "Coupons",

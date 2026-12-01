@@ -164,6 +164,7 @@ export function AdminCoupons({ access, now, createAction }: AdminCouponsProps) {
                   description="Newest first. Uses count once a subscription taken out with the code is authorised; a checkout in progress holds a use for half an hour."
                 >
                   <DataTable
+                    rowLinks
                     columns={COLUMNS}
                     caption="Discount codes"
                     minWidth={1040}
