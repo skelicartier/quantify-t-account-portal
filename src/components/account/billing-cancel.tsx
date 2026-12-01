@@ -25,6 +25,8 @@ type BillingCancelProps = {
   mode?: CancelMode;
   /** The last payment was refunded: the "now" dialog must not say it failed. */
   refunded?: boolean;
+  /** An add-on rather than the plan: what ends is the add-on, and the account keeps its plan. */
+  addon?: string;
 };
 
 /**
@@ -40,6 +42,7 @@ export function BillingCancel({
   planName,
   mode = "period_end",
   refunded = false,
+  addon,
 }: BillingCancelProps) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -72,11 +75,13 @@ export function BillingCancel({
           }}
           disabled={pending}
         >
-          {mode === "now"
-            ? "Cancel subscription"
-            : mode === "scheduled"
-              ? "Cancel plan change"
-              : "Cancel renewal"}
+          {addon
+            ? "Cancel add-on"
+            : mode === "now"
+              ? "Cancel subscription"
+              : mode === "scheduled"
+                ? "Cancel plan change"
+                : "Cancel renewal"}
         </Button>
       </div>
       {outcome && (
@@ -93,16 +98,32 @@ export function BillingCancel({
         onClose={() => setOpen(false)}
         titleId={titleId}
         title={
-          mode === "now"
-            ? "Cancel subscription?"
-            : mode === "scheduled"
-              ? "Cancel plan change?"
-              : "Cancel renewal?"
+          addon
+            ? `Cancel ${planName}?`
+            : mode === "now"
+              ? "Cancel subscription?"
+              : mode === "scheduled"
+                ? "Cancel plan change?"
+                : "Cancel renewal?"
         }
       >
         <form action={formAction} className="form">
+          {addon && <input type="hidden" name="addon" value={addon} />}
           <div className="dialog__body">
-            {mode === "now" && refunded ? (
+            {addon ? (
+              <p>
+                {planName} stays on this account
+                {endsAt ? (
+                  <>
+                    {" "}
+                    until <LocalTime value={endsAt} />
+                  </>
+                ) : (
+                  " until its paid period ends"
+                )}
+                . After that it ends and nothing more is charged for it. Your plan is not changed.
+              </p>
+            ) : mode === "now" && refunded ? (
               <p>
                 Your last payment was refunded, so the period it paid for has ended. Cancelling
                 stops Razorpay charging again at the next renewal.
@@ -110,8 +131,8 @@ export function BillingCancel({
             ) : mode === "now" ? (
               <p>
                 Your last payment did not go through, so the paid period has already ended.
-                Cancelling stops Razorpay trying the charge again, and this account returns to Free
-                now.
+                Cancelling stops Razorpay trying the charge again, and this account has no plan from
+                now, and no add-ons.
               </p>
             ) : mode === "scheduled" ? (
               <p>
@@ -137,7 +158,8 @@ export function BillingCancel({
                 ) : (
                   " until the paid period ends"
                 )}
-                . After that it returns to Free and nothing more is charged.
+                . After that this account has no plan, its add-ons end with it, and nothing more is
+                charged.
               </p>
             )}
             <p>Nothing already paid is refunded. You can subscribe again at any time.</p>
@@ -164,11 +186,13 @@ export function BillingCancel({
             <Button variant="danger" type="submit" disabled={pending} aria-busy={pending}>
               {pending
                 ? "Cancelling…"
-                : mode === "now"
-                  ? "Cancel subscription"
-                  : mode === "scheduled"
-                    ? "Cancel plan change"
-                    : "Cancel renewal"}
+                : addon
+                  ? "Cancel add-on"
+                  : mode === "now"
+                    ? "Cancel subscription"
+                    : mode === "scheduled"
+                      ? "Cancel plan change"
+                      : "Cancel renewal"}
             </Button>
           </div>
         </form>

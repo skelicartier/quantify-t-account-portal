@@ -976,7 +976,22 @@ export const accountApiEntitlementsSchema = z.object({
   generated_at: z.string().max(64),
   ttl_seconds: z.number().int().nonnegative(),
   /** Present only while a trial is live. */
-  trial_ends_at: z.string().min(1).max(64).optional(),
+  trial_ends_at: z.string().min(1).max(64).nullable().optional(),
+  /**
+   * What the account has, in one word: `owner` (all access), `paid` (a plan, paid for or set by
+   * staff), `trial` (a live trial and no plan) or `none` (nothing but its account: the desktop
+   * locks every tab but Account). Absent from a service before the catalogue of 30 Nov 2026.
+   */
+  access: z.enum(["owner", "paid", "trial", "none"]).optional(),
+  /** Each desktop tab by id: open or not. A tab missing here is open (an older service). */
+  tabs: z.record(z.string().min(1).max(64), z.boolean()).optional(),
+  /** The add-ons paying for something now. */
+  addons: z
+    .array(
+      z.object({ key: z.string().min(1).max(20), paid_through: z.string().max(64).nullable() }),
+    )
+    .max(40)
+    .optional(),
   /** How many US dollars of AI this account may spend in a day: its plan's, or a grant's. */
   ai_daily_budget_usd: z.number().nonnegative().max(1000).optional(),
   /** The Owner's account: every feature, no limit, whatever `plan` names. */
@@ -1073,6 +1088,23 @@ const subscriptionAccountSchema = z.object({
   research_model: z.string().max(64),
   ai_daily_budget_usd: z.number().nonnegative(),
   overrides: z.array(overrideViewSchema).max(64),
+  /** `owner`, `paid`, `trial` or `none`; absent from a service before the catalogue. */
+  access: z.enum(["owner", "paid", "trial", "none"]).optional(),
+  /** Each add-on the account has had, in a line. */
+  addons: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(20),
+        name: z.string().max(60),
+        status: z.string().max(20),
+        interval: z.string().max(10),
+        renews_at: z.string().max(64).nullable(),
+        ends_at: z.string().max(64).nullable(),
+        live: z.boolean(),
+      }),
+    )
+    .max(40)
+    .optional(),
 });
 
 export const accountApiAdminSubscriptionsSchema = z.object({
@@ -1109,6 +1141,166 @@ export const accountApiAdminSubscriptionsSchema = z.object({
   ai_spend_recorded: z.boolean().optional(),
 });
 
+// --------------------------------------------------------------- the catalogue
+// What is sold: each plan's listing and each add-on, as the Owner edits them, and the public
+// price list the website and the welcome page read. Prices are whole smallest units (paise,
+// cents), before GST.
+
+const catalogueMoneySchema = z.number().int().positive().nullable();
+const cataloguePriceTableSchema = z
+  .object({
+    INR: z
+      .object({ monthly: catalogueMoneySchema.optional(), yearly: catalogueMoneySchema.optional() })
+      .partial(),
+    USD: z
+      .object({ monthly: catalogueMoneySchema.optional(), yearly: catalogueMoneySchema.optional() })
+      .partial(),
+  })
+  .partial();
+
+export const catalogueListingSchema = z.object({
+  name: z.string().max(60),
+  audience: z.string().max(200),
+  tagline: z.string().max(200),
+  badge: z.string().max(30),
+  features: z.array(z.string().max(160)).max(14),
+  cta: z.string().max(40),
+  note: z.string().max(200),
+  prices: cataloguePriceTableSchema,
+});
+
+const catalogueGrantValueSchema = z.union([z.number(), z.boolean(), z.string().max(64)]).nullable();
+
+export const catalogueAddonSchema = z.object({
+  name: z.string().max(60),
+  description: z.string().max(200),
+  grants: z.record(z.string().min(1).max(64), catalogueGrantValueSchema),
+  plans: z.array(z.string().max(20)).max(4),
+  prices: cataloguePriceTableSchema,
+  razorpay_plan_ids: z.record(z.string().max(20), z.string().max(64)),
+  active: z.boolean(),
+  sort: z.number().int().nonnegative(),
+});
+
+const catalogueTabSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().max(80),
+  feature: z.string().max(64),
+  always: z.boolean(),
+});
+
+const catalogueListingEntrySchema = z.object({
+  plan: z.string().max(20),
+  slug: z.string().max(40),
+  product: z.string().max(40),
+  revision: z.number().int().nonnegative(),
+  is_default: z.boolean(),
+  listing: catalogueListingSchema,
+  default: catalogueListingSchema,
+});
+
+const catalogueAddonEntrySchema = z.object({
+  key: z.string().min(1).max(20),
+  product: z.string().max(40),
+  revision: z.number().int().nonnegative(),
+  is_default: z.boolean(),
+  definition: catalogueAddonSchema,
+  purchasable: z.boolean(),
+});
+
+const gstCheckSchema = z.object({
+  product: z.string().max(40),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  razorpay_plan_id: z.string().max(64),
+  price: z.number().int().nullable(),
+  expected_amount: z.number().int().nullable(),
+  razorpay_amount: z.number().int().nullable(),
+  status: z.enum(["ok", "mismatch", "unreadable", "no_price", "unchecked"]),
+  message: z.string().max(500),
+});
+
+export type AccountApiCatalogueListing = z.infer<typeof catalogueListingSchema>;
+export type AccountApiCatalogueAddon = z.infer<typeof catalogueAddonSchema>;
+export type AccountApiCatalogueAddonEntry = z.infer<typeof catalogueAddonEntrySchema>;
+export type AccountApiCatalogueTab = z.infer<typeof catalogueTabSchema>;
+export type AccountApiGstCheck = z.infer<typeof gstCheckSchema>;
+
+const publicPriceCellSchema = z
+  .object({
+    amount: z.number().int().positive(),
+    display: z.string().max(40),
+    gst: z.number().int().nonnegative(),
+    total: z.number().int().positive(),
+    total_display: z.string().max(40),
+  })
+  .nullable();
+
+const publicPricesSchema = z.object({
+  INR: z.object({ month: publicPriceCellSchema, year: publicPriceCellSchema }),
+  USD: z.object({ month: publicPriceCellSchema, year: publicPriceCellSchema }),
+});
+
+/** `GET public/pricing`: the one price list, anonymous. */
+export const accountApiPublicPricingSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  generated_at: z.string().max(64).nullable(),
+  gst: z.object({
+    percent: z.number().nonnegative(),
+    currency: z.string().max(3),
+    included: z.boolean(),
+    note: z.string().max(300),
+  }),
+  trial: z.object({
+    days: z.number().int().nonnegative(),
+    plan: z.string().max(40).nullable(),
+    card_required: z.boolean(),
+  }),
+  plans: z
+    .array(
+      z.object({
+        key: z.string().max(20),
+        slug: z.string().max(40),
+        name: z.string().max(60),
+        audience: z.string().max(200),
+        tagline: z.string().max(200),
+        badge: z.string().max(30).nullable(),
+        features: z.array(z.string().max(200)).max(14),
+        cta: z.string().max(40),
+        deep_research_runs: z.number().int().nonnegative().nullable(),
+        trial_days: z.number().int().nonnegative().nullable(),
+        prices: publicPricesSchema,
+      }),
+    )
+    .max(4),
+  enterprise: z.object({
+    name: z.string().max(60),
+    tagline: z.string().max(200),
+    features: z.array(z.string().max(200)).max(14),
+    note: z.string().max(200),
+    cta: z.string().max(40),
+    contact_email: z.string().max(200),
+  }),
+  addons: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(20),
+        name: z.string().max(60),
+        description: z.string().max(200),
+        plans: z.array(z.string().max(40)).max(4),
+        prices: publicPricesSchema,
+      }),
+    )
+    .max(60),
+  founding_member: z.string().max(300).optional(),
+});
+
+export type AccountApiPublicPricing = z.infer<typeof accountApiPublicPricingSchema>;
+export type AccountApiPublicPlan = AccountApiPublicPricing["plans"][number];
+export type AccountApiPublicAddon = AccountApiPublicPricing["addons"][number];
+export type AccountApiPublicPrice = NonNullable<AccountApiPublicPlan["prices"]["INR"]["month"]>;
+
 // --------------------------------------------------------------- plans
 
 const planValueSchema = z.union([z.number(), z.boolean(), z.string().max(64)]).nullable();
@@ -1133,6 +1325,10 @@ const planSettingSchema = z.object({
   key: z.string().min(1).max(64),
   kind: z.enum(["quota", "ceiling", "switch", "model", "budget"]),
   unit: z.string().max(40),
+  /** `tab` for a switch of the module matrix, with the tab's id and name. */
+  group: z.string().max(20).optional(),
+  tab_id: z.string().max(40).optional(),
+  label: z.string().max(80).optional(),
   minimum: z.number().optional(),
   maximum: z.number().optional(),
   unlimited_allowed: z.boolean().optional(),
@@ -1146,11 +1342,20 @@ export const accountApiAdminPlansSchema = z.object({
   generated_at: z.string().max(64).nullable(),
   /** Whether the service will take an edit from this caller (the Owner). */
   can_edit: z.boolean(),
-  settings: z.array(planSettingSchema).max(40),
+  settings: z.array(planSettingSchema).max(200),
   models: z.array(z.string().max(64)).max(16),
   ai_daily_budget_ceiling_usd: z.number().positive(),
   plans: z.array(planEntrySchema).max(8),
   trial: planEntrySchema,
+  // The catalogue (30 Nov 2026): absent from an older service, so each is optional.
+  tabs: z.array(catalogueTabSchema).max(100).optional(),
+  listings: z.array(catalogueListingEntrySchema).max(8).optional(),
+  addons: z.array(catalogueAddonEntrySchema).max(60).optional(),
+  addon_grant_keys: z.array(z.string().max(64)).max(200).optional(),
+  gst_percent: z.number().nonnegative().optional(),
+  gst_checks: z.array(gstCheckSchema).max(400).optional(),
+  payments_enabled: z.boolean().optional(),
+  can_edit_catalogue: z.boolean().optional(),
 });
 
 export const accountApiAdminPlanUpdateSchema = z.object({
@@ -3669,6 +3874,57 @@ export async function updateAccountApiAdminPlan(
   return parseAccountApiPayload(accountApiAdminPlanUpdateSchema, payload, route, "PUT");
 }
 
+export const accountApiCatalogueUpdateSchema = z.object({
+  ok: z.literal(true),
+  correlation_id: correlationSchema,
+  product: z.string().max(40),
+  revision: z.number().int().positive(),
+  previous_revision: z.number().int().nonnegative(),
+  affected_accounts: z.number().int().nonnegative(),
+  replayed: z.boolean().optional(),
+});
+
+export type AccountApiCatalogueUpdate = z.infer<typeof accountApiCatalogueUpdateSchema>;
+
+/** The add-on keys the service takes: lower case, digits and underscores, 3 to 20. */
+export const ADDON_KEY_PATTERN = /^[a-z][a-z0-9_]{2,19}$/u;
+export const LISTED_PLANS = ["pro", "desk", "teams"] as const;
+
+/** Replace one add-on's definition (the Owner only), or make a new add-on at revision 0. */
+export async function updateAccountApiAddon(
+  accessToken: string,
+  key: string,
+  body: Readonly<{
+    expected_revision: number;
+    definition: Record<string, unknown>;
+    reason?: string;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiCatalogueUpdate> {
+  if (!ADDON_KEY_PATTERN.test(key)) throw new AccountApiUnavailableError();
+  const route = `admin/addons/${key}/update`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiCatalogueUpdateSchema, payload, route, "POST");
+}
+
+/** Replace one plan's listing: its name, lines, features and prices (the Owner only). */
+export async function updateAccountApiListing(
+  accessToken: string,
+  plan: string,
+  body: Readonly<{
+    expected_revision: number;
+    definition: Record<string, unknown>;
+    reason?: string;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiCatalogueUpdate> {
+  const parsedPlan = z.enum(LISTED_PLANS).safeParse(plan);
+  if (!parsedPlan.success) throw new AccountApiUnavailableError();
+  const route = `admin/plans/${parsedPlan.data}/listing/update`;
+  const payload = await postAccountApiJson(route, accessToken, body, options);
+  return parseAccountApiPayload(accountApiCatalogueUpdateSchema, payload, route, "POST");
+}
+
 /** One account's editable profile fields and the version an edit is made against. */
 export async function fetchAccountApiAdminUserProfile(
   accessToken: string,
@@ -4153,6 +4409,8 @@ const billingSubscriptionSchema = z.object({
   created_at: billingInstantSchema,
   /** The discount code this subscription was taken out with. Absent from a service before codes. */
   coupon_code: z.string().max(64).nullable().optional(),
+  /** The add-on it pays for, or null for the plan's own subscription. */
+  addon: z.string().max(20).nullable().optional(),
 });
 
 const billingPaymentSchema = z.object({
@@ -4195,6 +4453,19 @@ export const accountApiBillingStateSchema = z.object({
   payment_method: billingMethodSchema,
   payments: z.array(billingPaymentSchema).max(100),
   grace_days: z.number().int().nonnegative(),
+  /** Each add-on with a subscription worth showing; `gives` is whether it adds anything now. */
+  addons: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(20),
+        name: z.string().max(60),
+        standing: z.string().max(20),
+        gives: z.boolean(),
+        subscription: billingSubscriptionSchema,
+      }),
+    )
+    .max(40)
+    .optional(),
 });
 
 export type AccountApiBillingState = z.infer<typeof accountApiBillingStateSchema>;
@@ -4212,11 +4483,23 @@ const billingOfferSchema = z.object({
 
 export type AccountApiBillingOffer = z.infer<typeof billingOfferSchema>;
 
+const addonOfferSchema = z.object({
+  addon: z.string().min(1).max(20),
+  interval: z.string().max(10),
+  currency: z.string().max(3),
+  amount: z.number().int().positive().nullable(),
+  available: z.boolean(),
+  plans: z.array(z.string().max(20)).max(4),
+});
+
+export type AccountApiAddonOffer = z.infer<typeof addonOfferSchema>;
+
 export const accountApiBillingSchema = z.object({
   ok: z.literal(true),
   correlation_id: correlationSchema,
   billing: accountApiBillingStateSchema,
   offers: z.array(billingOfferSchema).max(16).optional(),
+  addon_offers: z.array(addonOfferSchema).max(400).optional(),
   generated_at: z.string().max(64).nullable().optional(),
 });
 
@@ -4252,6 +4535,19 @@ export const accountApiCheckoutSchema = z.object({
         discount: billingMoneySchema,
         discounted_amount: billingMoneySchema,
         cycles: z.number().int().positive().nullable(),
+      })
+      .nullable()
+      .optional(),
+    /** The add-on this checkout is for, or null for a plan. */
+    addon: z.string().max(20).nullable().optional(),
+    /** The listed price before GST, the GST on it and the total, as the summary showed them. */
+    listed: z
+      .object({
+        currency: z.string().max(3),
+        price: billingMoneySchema,
+        gst: billingMoneySchema,
+        gst_percent: z.number().nonnegative(),
+        total: billingMoneySchema,
       })
       .nullable()
       .optional(),
@@ -4333,6 +4629,79 @@ export async function startAccountApiCheckout(
   const payload = await postAccountApiJson("me/billing/checkout", accessToken, body, options);
   return parseAccountApiPayload(accountApiCheckoutSchema, payload, "me/billing/checkout", "POST")
     .checkout;
+}
+
+/** A subscription for an add-on, on top of the plan. */
+export async function startAccountApiAddonCheckout(
+  accessToken: string,
+  body: Readonly<{
+    addon: string;
+    interval: string;
+    currency: string;
+    coupon?: string | undefined;
+  }>,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiCheckout> {
+  const payload = await postAccountApiJson(
+    "me/billing/addons/checkout",
+    accessToken,
+    body,
+    options,
+  );
+  return parseAccountApiPayload(
+    accountApiCheckoutSchema,
+    payload,
+    "me/billing/addons/checkout",
+    "POST",
+  ).checkout;
+}
+
+/** Stop one add-on renewing at the end of its paid period. */
+export async function cancelAccountApiAddon(
+  accessToken: string,
+  addon: string,
+  options: AccountApiFetchOptions & { idempotencyKey: string },
+): Promise<AccountApiBillingState> {
+  const payload = await postAccountApiJson(
+    "me/billing/addons/cancel",
+    accessToken,
+    { addon, confirm: true },
+    options,
+  );
+  return parseAccountApiPayload(
+    accountApiBillingUpdateSchema,
+    payload,
+    "me/billing/addons/cancel",
+    "POST",
+  ).billing;
+}
+
+/**
+ * The public price list. Anonymous: it is what the pricing page says, so no token is sent and
+ * nothing about the reader goes with it.
+ */
+export async function fetchAccountApiPublicPricing(
+  options: AccountApiFetchOptions = {},
+): Promise<AccountApiPublicPricing> {
+  const route = "public/pricing";
+  const url = buildAccountApiUrl(resolveAccountApiBaseUrl(options.environment), route);
+  let response: Response;
+  try {
+    response = await (options.fetcher ?? fetch)(url, {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+  } catch (error) {
+    logAccountApiFailure(route, "GET", {
+      outcome: "network_error",
+      reason: error instanceof Error ? error.name : "unknown",
+    });
+    throw new AccountApiUnavailableError();
+  }
+  const payload = await parseJson(response, route, "GET");
+  if (!response.ok) throw new AccountApiUnavailableError(response.headers.get("x-correlation-id"));
+  return parseAccountApiPayload(accountApiPublicPricingSchema, payload, route, "GET");
 }
 
 /** What Checkout handed the browser. The service checks it and then asks Razorpay. */

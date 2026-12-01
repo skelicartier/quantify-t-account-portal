@@ -1,3 +1,4 @@
+import { BillingAddons } from "@/components/account/billing-addons";
 import { BillingCancel } from "@/components/account/billing-cancel";
 import { BillingPlans } from "@/components/account/billing-plans";
 import { Callout } from "@/components/ui/callout";
@@ -25,13 +26,20 @@ import type { RazorpayHandlerResponse } from "@/lib/account/razorpay-checkout";
 import type {
   AccountApiBillingState,
   AccountApiBillingSubscription,
+  AccountApiPublicPricing,
 } from "@/lib/admin/account-api";
+import { PURCHASES_OPEN_SOON } from "@/lib/account/commerce";
 import { planLabel } from "@/lib/admin/plan-catalogue";
 import type { BillingView, InvoicesView } from "@/lib/dal/billing";
 
 type AccountBillingProps = {
   billing: BillingView;
   invoices: InvoicesView;
+  /** The public price list: names, prices before GST, and the add-ons. */
+  pricing?: AccountApiPublicPricing | null;
+  startAddonCheckout?: Parameters<typeof BillingAddons>[0]["startAddonCheckout"];
+  confirmAddonCheckout?: Parameters<typeof BillingAddons>[0]["confirmAddonCheckout"];
+  cancelAddon?: Parameters<typeof BillingAddons>[0]["cancelAddon"];
   startCheckout: Parameters<typeof BillingPlans>[0]["startCheckout"];
   confirmCheckout: (input: RazorpayHandlerResponse) => Promise<Confirmation>;
   checkCoupon?: Parameters<typeof BillingPlans>[0]["checkCoupon"];
@@ -149,13 +157,17 @@ function StandingNotice({ billing }: { billing: AccountApiBillingState }) {
 export function AccountBilling({
   billing,
   invoices,
+  pricing = null,
+  startAddonCheckout,
+  confirmAddonCheckout,
+  cancelAddon,
   startCheckout,
   confirmCheckout,
   checkCoupon,
   cancelAction,
   now,
 }: AccountBillingProps) {
-  if (billing.status === "off") return null;
+  if (billing.status === "off") return pricing ? <PurchasesOpenSoon pricing={pricing} /> : null;
   if (billing.status !== "ready") {
     return (
       <Section id="account-subscription-billing" eyebrow="Billing" title="Billing">
@@ -168,7 +180,14 @@ export function AccountBilling({
   const state = billing.data.billing;
   const offers = billing.data.offers ?? [];
   const hasHistory = state.subscription !== null || state.payments.length > 0;
-  if (!state.enabled && !hasHistory) return null;
+  // Payments switched off (until the Razorpay account is approved): the plans are said plainly
+  // as coming, never as broken, and the trial carries on.
+  if (!state.enabled && !hasHistory)
+    return pricing ? <PurchasesOpenSoon pricing={pricing} /> : null;
+  const paidPlan =
+    subscription_plan(state) === "pro" || subscription_plan(state) === "desk"
+      ? (subscription_plan(state) as "pro" | "desk")
+      : null;
   const subscription = state.subscription;
   const mode = cancelMode(state);
 
@@ -200,12 +219,38 @@ export function AccountBilling({
           <BillingPlans
             offers={offers}
             billing={state}
+            pricing={pricing}
             startCheckout={startCheckout}
             confirmCheckout={confirmCheckout}
             checkCoupon={checkCoupon}
           />
         </Section>
       )}
+      {!state.enabled && pricing && <PurchasesOpenSoon pricing={pricing} />}
+
+      {pricing &&
+        pricing.addons.length > 0 &&
+        startAddonCheckout &&
+        confirmAddonCheckout &&
+        cancelAddon && (
+          <Section
+            id="account-subscription-addons"
+            eyebrow="Add-ons"
+            title="Add-ons"
+            description="Bought on top of your plan, billed with it. They end when the plan ends."
+          >
+            <BillingAddons
+              pricing={pricing}
+              billing={state}
+              addonOffers={billing.data.addon_offers ?? []}
+              plan={paidPlan}
+              selling={state.enabled}
+              startAddonCheckout={startAddonCheckout}
+              confirmAddonCheckout={confirmAddonCheckout}
+              cancelAddon={cancelAddon}
+            />
+          </Section>
+        )}
 
       {hasHistory && (
         <Section id="account-subscription-payments" eyebrow="Payments" title="Payments">
@@ -303,5 +348,51 @@ export function AccountBilling({
         </Section>
       )}
     </>
+  );
+}
+
+/** The plan the account pays for now, read from its subscription's standing. */
+function subscription_plan(state: AccountApiBillingState): string | null {
+  const current = state.subscription;
+  if (!current) return null;
+  return ["active", "cancelling", "past_due", "changing"].includes(current.standing)
+    ? current.plan
+    : null;
+}
+
+/** The plans while payments are switched off: what they are and cost, and that buying opens soon. */
+function PurchasesOpenSoon({ pricing }: { pricing: AccountApiPublicPricing }) {
+  return (
+    <Section id="account-subscription-plans" eyebrow="Plans" title="Plans">
+      <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
+        Your free trial carries on in the meantime, and nothing is charged.
+      </Callout>
+      <div className="card-grid card-grid--2">
+        {pricing.plans.map((plan) => {
+          const month = plan.prices.INR.month;
+          const dollars = plan.prices.USD.month;
+          return (
+            <Card
+              key={plan.key}
+              titleId={`soon-plan-${plan.slug}`}
+              title={plan.name}
+              description={plan.tagline}
+            >
+              <p className="billing-plans__price">
+                {month ? (
+                  <>
+                    <span className="num">{month.display}</span>{" "}
+                    <span className="quiet">a month + GST</span>
+                    {dollars && <span className="quiet"> · {dollars.display} a month</span>}
+                  </>
+                ) : (
+                  <span className="quiet">Price to be announced</span>
+                )}
+              </p>
+            </Card>
+          );
+        })}
+      </div>
+    </Section>
   );
 }

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import {
+  addonConfirmationOf,
   CANCEL_RENEWAL_CONFIRMATION,
   PAYMENT_BEING_CONFIRMED,
   checkoutRequestSchema,
@@ -20,9 +21,12 @@ import {
   type PaidPlan,
   type BillingInterval,
 } from "@/lib/account/billing";
+import { addonCancelRequestSchema, addonCheckoutRequestSchema } from "@/lib/account/commerce";
 import {
   AccountApiRequestError,
+  cancelAccountApiAddon,
   cancelAccountApiSubscription,
+  startAccountApiAddonCheckout,
   checkAccountApiCoupon,
   confirmAccountApiCheckout,
   startAccountApiCheckout,
@@ -40,6 +44,7 @@ import { createServerAzureClient } from "@/lib/supabase/server";
  */
 
 const SUBSCRIPTION_PATH = "/account/subscription";
+const WELCOME_PATH = "/account/welcome";
 
 async function sessionToken(): Promise<string | null> {
   await requireSameOriginServerAction();
@@ -62,6 +67,10 @@ function describe(error: unknown, fallback: string): string {
     }
     if (reason === "payment_being_confirmed") return PAYMENT_BEING_CONFIRMED;
     if (reason === "no_subscription") return "There is no subscription to cancel.";
+    if (reason === "plan_required") return "Buy a plan first: an add-on goes on top of a plan.";
+    if (reason === "addon_not_for_plan") return "That add-on is not offered on your plan.";
+    if (reason === "plan_set_by_staff")
+      return "Your plan was set by our team. Write to support to change it.";
   }
   if (error.code === "signature_invalid") {
     return "That payment could not be verified. If you were charged, contact support.";
@@ -243,6 +252,112 @@ export async function confirmCheckout(input: unknown): Promise<Confirmation> {
     }
     // The service or Razorpay is slow: keep waiting rather than call it a failure.
     return { status: "waiting" };
+  }
+}
+
+/**
+ * An add-on's checkout. The same shape as a plan's, so the page opens Razorpay's Checkout on it
+ * the same way; the service refuses one with no plan under it.
+ */
+export async function startAddonCheckout(input: unknown): Promise<CheckoutStart> {
+  const parsed = addonCheckoutRequestSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "Choose an add-on to buy." };
+  try {
+    const token = await sessionToken();
+    if (!token) return { status: "error", message: "Sign in again to buy." };
+    const checkout = await startAccountApiAddonCheckout(token, parsed.data, {
+      idempotencyKey: `portal-${randomUUID()}`,
+    });
+    return {
+      status: "ready",
+      checkout: {
+        key: checkout.key_id,
+        subscription_id: checkout.subscription_id,
+        name: checkout.name,
+        description: checkout.description,
+        prefill: checkout.prefill,
+        // An add-on rides on the plan's checkout options; its key is in `addon`.
+        plan: "pro",
+        interval: checkout.interval as BillingInterval,
+        currency: checkout.currency,
+        amount: checkout.amount,
+        startsAt: checkout.starts_at,
+        replacesCurrent: checkout.replaces_current,
+        testMode: checkout.mode === "test",
+        coupon: null,
+        addon: parsed.data.addon,
+      },
+    };
+  } catch (error) {
+    if (
+      error instanceof AccountApiRequestError &&
+      error.code === "billing_conflict" &&
+      error.details.reason === "payment_being_confirmed"
+    ) {
+      return { status: "awaiting_confirmation", message: PAYMENT_BEING_CONFIRMED };
+    }
+    return {
+      status: "error",
+      message: describe(error, "Checkout could not be started. Try again."),
+    };
+  }
+}
+
+/** What Checkout's success handler received for an add-on, confirmed as a plan's is. */
+export async function confirmAddonCheckout(input: unknown): Promise<Confirmation> {
+  const parsed = checkoutResponseSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", message: "Razorpay did not return a payment this page can check." };
+  }
+  try {
+    const token = await sessionToken();
+    if (!token) return { status: "error", message: "Sign in again to finish." };
+    const billing = await confirmAccountApiCheckout(token, parsed.data, {
+      idempotencyKey: `portal-${randomUUID()}`,
+    });
+    const outcome = addonConfirmationOf(billing, parsed.data.razorpay_subscription_id);
+    if (outcome.status === "confirmed") {
+      revalidatePath(SUBSCRIPTION_PATH);
+      revalidatePath(WELCOME_PATH);
+    }
+    return outcome;
+  } catch (error) {
+    if (error instanceof AccountApiRequestError && error.status >= 400 && error.status < 500) {
+      return { status: "error", message: describe(error, "That payment could not be confirmed.") };
+    }
+    return { status: "waiting" };
+  }
+}
+
+/** Stop one add-on renewing. The add-on's key is checked against the shape keys have. */
+export async function cancelAddon(
+  _previous: CancelRenewalState,
+  formData: FormData,
+): Promise<CancelRenewalState> {
+  const parsed = addonCancelRequestSchema.safeParse({ addon: formData.get("addon") });
+  if (!parsed.success) return { status: "error", message: "Choose an add-on to cancel." };
+  const typed = String(formData.get("confirmation") ?? "")
+    .trim()
+    .toLowerCase();
+  if (typed !== CANCEL_RENEWAL_CONFIRMATION) {
+    return { status: "error", message: `Type ${CANCEL_RENEWAL_CONFIRMATION} to confirm.` };
+  }
+  try {
+    const token = await sessionToken();
+    if (!token) return { status: "error", message: "Sign in again to cancel." };
+    await cancelAccountApiAddon(token, parsed.data.addon, {
+      idempotencyKey: `portal-${randomUUID()}`,
+    });
+    revalidatePath(SUBSCRIPTION_PATH);
+    return {
+      status: "success",
+      message: "This add-on will not renew. It stays until its paid period ends.",
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      message: describe(error, "The add-on could not be cancelled. Try again."),
+    };
   }
 }
 

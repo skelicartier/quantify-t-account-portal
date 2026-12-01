@@ -4772,3 +4772,317 @@
     }
   }
 }
+
+/* The first run after sign-up (/account/welcome) and the add-ons on Subscription: the console's
+   own hairlines and type, nothing decorative. One column on a phone. */
+@layer pages {
+  .welcome {
+    display: grid;
+    gap: 28px;
+    max-width: 960px;
+  }
+
+  .welcome-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    margin: 0;
+    padding: 0 0 12px;
+    list-style: none;
+    border-bottom: 1px solid var(--line-soft);
+    color: var(--quiet);
+    font-size: var(--fs-ui);
+  }
+
+  .welcome-steps__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .welcome-steps__item[data-state="current"] {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .welcome-steps__item[data-state="done"] {
+    color: var(--muted);
+  }
+
+  .welcome-steps__index {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    font-size: 11px;
+  }
+
+  .welcome-steps__item[data-state="current"] .welcome-steps__index {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .welcome-panel {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .welcome-panel__head h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .welcome-panel__head p {
+    margin: 0;
+  }
+
+  .welcome-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+  }
+
+  .welcome-plans {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .welcome-plan {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 18px 18px 16px 44px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    cursor: pointer;
+    transition: border-color var(--t-control) var(--ease);
+  }
+
+  .welcome-plan:hover {
+    border-color: var(--line-strong);
+  }
+
+  .welcome-plan[data-selected] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .welcome-plan input[type="radio"] {
+    position: absolute;
+    top: 20px;
+    left: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .welcome-plan:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+
+  .welcome-plan__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .welcome-plan__badge {
+    padding: 1px 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .welcome-plan__line {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .welcome-plan__price {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .welcome-plan__price .quiet {
+    font-size: var(--fs-ui);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .welcome-plan__features {
+    display: grid;
+    gap: 4px;
+    margin: 4px 0 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--line-soft);
+    list-style: none;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .welcome-addons {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .welcome-addons__legend {
+    margin-bottom: 4px;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .welcome-summary {
+    display: grid;
+    gap: 8px;
+    max-width: 460px;
+    padding: 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    background: var(--panel-soft);
+  }
+
+  .welcome-summary__title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .welcome-summary__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .welcome-summary__table th {
+    padding: 5px 0;
+    color: var(--muted);
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .welcome-summary__table td {
+    padding: 5px 0;
+    text-align: right;
+  }
+
+  .welcome-summary__total th,
+  .welcome-summary__total td {
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .welcome-queue,
+  .welcome-owned {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .welcome-queue__item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .welcome-queue__index {
+    color: var(--quiet);
+  }
+
+  .welcome-queue__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: var(--fs-ui);
+  }
+
+  .welcome-queue__item[data-state="done"] .welcome-queue__state,
+  .welcome-queue__item[data-state="scheduled"] .welcome-queue__state {
+    color: var(--success);
+  }
+
+  .welcome-queue__item[data-state="failed"] .welcome-queue__state {
+    color: var(--danger);
+  }
+
+  .welcome-queue__message {
+    grid-column: 2 / -1;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .welcome-owned li {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .addon-list {
+    display: grid;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .addon-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 20px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .addon-row__name {
+    font-weight: 600;
+  }
+
+  .addon-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  @media (max-width: 720px) {
+    .welcome-grid,
+    .welcome-plans {
+      grid-template-columns: 1fr;
+    }
+
+    .addon-row {
+      grid-template-columns: 1fr;
+    }
+
+    .addon-row__actions {
+      justify-content: flex-start;
+    }
+  }
+}

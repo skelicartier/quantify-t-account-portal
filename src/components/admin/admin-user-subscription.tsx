@@ -714,7 +714,7 @@ export function AdminUserSubscription({
   const resolved = entitlements ?? null;
   const plan = canonicalPlan(resolved?.plan ?? usage?.plan ?? storedTier);
   const ownPlan = canonicalPlan(resolved?.stored_plan ?? (resolved ? resolved.plan : storedTier));
-  const trialEndsAt = resolved?.trial_ends_at;
+  const trialEndsAt = resolved?.trial_ends_at ?? undefined;
   const values = resolved?.plan_values ?? {};
 
   return (
@@ -823,7 +823,7 @@ export function AdminUserSubscription({
               <TrialForm
                 userId={userId}
                 trialPlan={resolved?.trial_plan ?? "desk"}
-                defaultDays={resolved?.trial_days_default ?? 14}
+                defaultDays={resolved?.trial_days_default ?? 7}
                 trialEndsAt={trialEndsAt}
                 action={trialAction}
               />
