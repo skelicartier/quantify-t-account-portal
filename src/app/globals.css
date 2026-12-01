@@ -7060,3 +7060,13 @@
     overflow-x: auto;
   }
 }
+
+@layer ui {
+  /* A panel's body never grows past the panel: a wide table scrolls inside its frame. */
+  .section__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section__body > * {
+    min-width: 0;
+  }
+}
