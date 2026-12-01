@@ -442,7 +442,20 @@ export function parseListingForm(formData: FormData): ParsedListing {
 
 // --------------------------------------------------------------- words
 
+/** What an add-on adds, as the editor and the add-on table say it after "More" or "+1,000". */
 const GRANT_LABELS: Record<string, string> = {
+  ai_chat: "AI chat messages",
+  deep_research: "Deep Research runs",
+  portfolios: "portfolios",
+  watchlists: "watchlists",
+  tracked_symbols: "tracked symbols",
+  saved_screens: "saved screens",
+  pulse_universe: "Pulse symbols",
+  history_years: "years of history",
+  api_access: "API access",
+  export: "export",
+  point_in_time: "point-in-time data",
+  intelligence: "model-assisted intelligence",
   chat_model: "Chat model",
   research_model: "Research model",
   ai_daily_budget_usd: "AI spend a day",
@@ -450,7 +463,7 @@ const GRANT_LABELS: Record<string, string> = {
 
 export function grantLabel(key: string): string {
   if (GRANT_LABELS[key]) return GRANT_LABELS[key];
-  if (isFeatureKey(key)) return featureLabel(key).toLowerCase();
+  if (isFeatureKey(key)) return featureLabel(key);
   return key;
 }
 
@@ -472,7 +485,7 @@ export function addonGives(
     } else if (key === ADDON_BUDGET) {
       parts.push(`+$${String(value)} of AI a day`);
     } else if (value === true) {
-      parts.push(isFeatureKey(key) ? featureLabel(key) : key);
+      parts.push(isFeatureKey(key) ? featureLabel(key) : grantLabel(key));
     } else if (typeof value === "number") {
       parts.push(`+${new Intl.NumberFormat("en").format(value)} ${grantLabel(key)}`);
     } else if (value === null) {

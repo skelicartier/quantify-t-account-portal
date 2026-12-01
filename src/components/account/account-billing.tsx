@@ -24,6 +24,7 @@ import {
 } from "@/lib/account/billing";
 import type { RazorpayHandlerResponse } from "@/lib/account/razorpay-checkout";
 import type {
+  AccountApiAddonOffer,
   AccountApiBillingState,
   AccountApiBillingSubscription,
   AccountApiPublicPricing,
@@ -167,7 +168,46 @@ export function AccountBilling({
   cancelAction,
   now,
 }: AccountBillingProps) {
-  if (billing.status === "off") return pricing ? <PurchasesOpenSoon pricing={pricing} /> : null;
+  // The add-ons the plan may have, beside the plans: what each adds and costs, Buy and Cancel.
+  // Shown while payments are off too, with nothing to press, so the page lists what is sold.
+  const addonsSection = (
+    state: AccountApiBillingState | null,
+    addonOffers: readonly AccountApiAddonOffer[],
+    plan: "pro" | "desk" | null,
+    selling: boolean,
+  ) =>
+    pricing &&
+    pricing.addons.length > 0 &&
+    startAddonCheckout &&
+    confirmAddonCheckout &&
+    cancelAddon ? (
+      <Section
+        id="account-subscription-addons"
+        eyebrow="Add-ons"
+        title="Add-ons"
+        description="Bought on top of your plan, billed with it. They end when the plan ends."
+      >
+        <BillingAddons
+          pricing={pricing}
+          billing={state}
+          addonOffers={addonOffers}
+          plan={plan}
+          selling={selling}
+          startAddonCheckout={startAddonCheckout}
+          confirmAddonCheckout={confirmAddonCheckout}
+          cancelAddon={cancelAddon}
+        />
+      </Section>
+    ) : null;
+
+  if (billing.status === "off") {
+    return pricing ? (
+      <>
+        <PurchasesOpenSoon pricing={pricing} />
+        {addonsSection(null, [], null, false)}
+      </>
+    ) : null;
+  }
   if (billing.status !== "ready") {
     return (
       <Section id="account-subscription-billing" eyebrow="Billing" title="Billing">
@@ -183,7 +223,12 @@ export function AccountBilling({
   // Payments switched off (until the Razorpay account is approved): the plans are said plainly
   // as coming, never as broken, and the trial carries on.
   if (!state.enabled && !hasHistory)
-    return pricing ? <PurchasesOpenSoon pricing={pricing} /> : null;
+    return pricing ? (
+      <>
+        <PurchasesOpenSoon pricing={pricing} />
+        {addonsSection(state, [], null, false)}
+      </>
+    ) : null;
   const paidPlan =
     subscription_plan(state) === "pro" || subscription_plan(state) === "desk"
       ? (subscription_plan(state) as "pro" | "desk")
@@ -228,29 +273,7 @@ export function AccountBilling({
       )}
       {!state.enabled && pricing && <PurchasesOpenSoon pricing={pricing} />}
 
-      {pricing &&
-        pricing.addons.length > 0 &&
-        startAddonCheckout &&
-        confirmAddonCheckout &&
-        cancelAddon && (
-          <Section
-            id="account-subscription-addons"
-            eyebrow="Add-ons"
-            title="Add-ons"
-            description="Bought on top of your plan, billed with it. They end when the plan ends."
-          >
-            <BillingAddons
-              pricing={pricing}
-              billing={state}
-              addonOffers={billing.data.addon_offers ?? []}
-              plan={paidPlan}
-              selling={state.enabled}
-              startAddonCheckout={startAddonCheckout}
-              confirmAddonCheckout={confirmAddonCheckout}
-              cancelAddon={cancelAddon}
-            />
-          </Section>
-        )}
+      {addonsSection(state, billing.data.addon_offers ?? [], paidPlan, state.enabled)}
 
       {hasHistory && (
         <Section id="account-subscription-payments" eyebrow="Payments" title="Payments">
@@ -364,34 +387,36 @@ function subscription_plan(state: AccountApiBillingState): string | null {
 function PurchasesOpenSoon({ pricing }: { pricing: AccountApiPublicPricing }) {
   return (
     <Section id="account-subscription-plans" eyebrow="Plans" title="Plans">
-      <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
-        Your free trial carries on in the meantime, and nothing is charged.
-      </Callout>
-      <div className="card-grid card-grid--2">
-        {pricing.plans.map((plan) => {
-          const month = plan.prices.INR.month;
-          const dollars = plan.prices.USD.month;
-          return (
-            <Card
-              key={plan.key}
-              titleId={`soon-plan-${plan.slug}`}
-              title={plan.name}
-              description={plan.tagline}
-            >
-              <p className="billing-plans__price">
-                {month ? (
-                  <>
-                    <span className="num">{month.display}</span>{" "}
-                    <span className="quiet">a month + GST</span>
-                    {dollars && <span className="quiet"> · {dollars.display} a month</span>}
-                  </>
-                ) : (
-                  <span className="quiet">Price to be announced</span>
-                )}
-              </p>
-            </Card>
-          );
-        })}
+      <div className="stack">
+        <Callout role="status" tone="attention" title={PURCHASES_OPEN_SOON}>
+          Your free trial carries on in the meantime, and nothing is charged.
+        </Callout>
+        <div className="card-grid card-grid--2">
+          {pricing.plans.map((plan) => {
+            const month = plan.prices.INR.month;
+            const dollars = plan.prices.USD.month;
+            return (
+              <Card
+                key={plan.key}
+                titleId={`soon-plan-${plan.slug}`}
+                title={plan.name}
+                description={plan.tagline}
+              >
+                <p className="billing-plans__price">
+                  {month ? (
+                    <>
+                      <span className="num">{month.display}</span>{" "}
+                      <span className="quiet">a month + GST</span>
+                      {dollars && <span className="quiet"> · {dollars.display} a month</span>}
+                    </>
+                  ) : (
+                    <span className="quiet">Price to be announced</span>
+                  )}
+                </p>
+              </Card>
+            );
+          })}
+        </div>
       </div>
     </Section>
   );

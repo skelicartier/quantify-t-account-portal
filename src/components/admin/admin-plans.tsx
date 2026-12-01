@@ -68,6 +68,17 @@ function addonStanding(entry: AccountApiCatalogueAddonEntry): { value: string; l
   return { value: "active", label: "On sale" };
 }
 
+/** "Terminal Pro" for `plan:desk`, the add-on's name for `addon:<key>`. */
+function productName(document: AccountApiAdminPlans, product: string): string {
+  const [kind, key = ""] = product.split(":");
+  if (kind === "plan") {
+    return (
+      document.listings?.find((entry) => entry.plan === key)?.listing.name ?? formatPlanName(key)
+    );
+  }
+  return document.addons?.find((entry) => entry.key === key)?.definition.name ?? key;
+}
+
 /** The operator check: each Razorpay plan set, against what it should charge. */
 function GstChecks({ document }: { document: AccountApiAdminPlans }) {
   const checks = document.gst_checks ?? [];
@@ -114,7 +125,7 @@ function GstChecks({ document }: { document: AccountApiAdminPlans }) {
         >
           {checks.map((check) => (
             <tr key={`${check.product}-${check.interval}-${check.currency}`}>
-              <th scope="row">{check.product}</th>
+              <th scope="row">{productName(document, check.product)}</th>
               <td>{`${check.interval} · ${check.currency}`}</td>
               <td className="mono">{check.razorpay_plan_id}</td>
               <td className="data-table__num num">

@@ -331,7 +331,7 @@ describe("an add-on form", () => {
   it("says what an add-on adds in one line", () => {
     const tabs = matrixTabs(document);
     expect(addonGives(document.addons![0]!.definition, tabs)).toBe(
-      "+1,000 ai chat · Claude Opus for chat · +$10 of AI a day",
+      "+1,000 AI chat messages · Claude Opus for chat · +$10 of AI a day",
     );
     expect(addonGives(document.addons![1]!.definition, tabs)).toBe("Trade Desk");
   });

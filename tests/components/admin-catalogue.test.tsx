@@ -89,7 +89,7 @@ it("lists each add-on with what it adds, its price before GST and why it is not 
   render(<AdminPlans access={access(false)} />);
   const addons = section("Add-ons");
   const ai = within(addons).getByRole("row", { name: /AI Plus/u });
-  expect(ai).toHaveTextContent("+1,000 ai chat · Claude Opus for chat · +$10 of AI a day");
+  expect(ai).toHaveTextContent("+1,000 AI chat messages · Claude Opus for chat · +$10 of AI a day");
   expect(ai).toHaveTextContent("₹4,999 + GST · $59 a month");
   expect(ai).toHaveTextContent("No Razorpay plan");
   expect(within(addons).getByRole("row", { name: /Trading pack/u })).toHaveTextContent("On sale");
