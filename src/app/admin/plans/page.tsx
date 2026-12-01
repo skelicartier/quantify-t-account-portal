@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
-import { updateAdminPlan } from "@/app/admin/plans/actions";
+import {
+  updateAddon,
+  updateAdminPlan,
+  updateListing,
+  updatePlanModules,
+} from "@/app/admin/plans/actions";
 import { AdminPlans } from "@/components/admin/admin-plans";
 import { getAdminPlansAccess } from "@/lib/admin/access";
 import { requestNow } from "@/lib/request-time";
@@ -10,5 +15,14 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPlansPage() {
   const access = await getAdminPlansAccess();
-  return <AdminPlans access={access} updateAction={updateAdminPlan} now={requestNow()} />;
+  return (
+    <AdminPlans
+      access={access}
+      updateAction={updateAdminPlan}
+      modulesAction={updatePlanModules}
+      addonAction={updateAddon}
+      listingAction={updateListing}
+      now={requestNow()}
+    />
+  );
 }

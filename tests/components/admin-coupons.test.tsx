@@ -86,7 +86,7 @@ describe("the table of codes", () => {
     );
     expect(launch).toHaveTextContent("Launch offer");
     expect(launch).toHaveTextContent("50% off");
-    expect(launch).toHaveTextContent("Pro, Desk");
+    expect(launch).toHaveTextContent("Terminal, Terminal Pro");
     expect(launch).toHaveTextContent("Monthly");
     expect(launch).toHaveTextContent("First 3 billing cycles");
     expect(launch).toHaveTextContent("From 1 Dec 2026");
@@ -154,7 +154,7 @@ describe("the create form", () => {
     await user.type(screen.getByLabelText("Amount off"), "250.50");
     await user.selectOptions(screen.getByLabelText("Currency"), "USD");
     await user.type(screen.getByLabelText("Billing cycles"), "2");
-    await user.click(screen.getByRole("checkbox", { name: "Desk" }));
+    await user.click(screen.getByRole("checkbox", { name: "Terminal Pro" }));
     await user.type(screen.getByLabelText("Razorpay offer"), OFFER_ID);
     await user.click(screen.getByRole("button", { name: "Create code" }));
 

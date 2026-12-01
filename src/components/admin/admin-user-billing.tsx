@@ -111,6 +111,17 @@ export function AdminUserBilling({ billing, now }: AdminUserBillingProps) {
           <LocalTime value={subscription?.next_charge_at} fallback="None" />
         </KeyValueRow>
         <KeyValueRow label="Payment method">{paymentMethodLabel(state.payment_method)}</KeyValueRow>
+        <KeyValueRow label="Add-ons">
+          {(state.addons ?? []).length === 0 ? (
+            <span className="quiet">None</span>
+          ) : (
+            (state.addons ?? []).map((addon) => (
+              <span key={addon.key} className="data-table__secondary">
+                {`${addon.name} · ${standingLabel(addon.standing)}${addon.gives ? "" : " · gives nothing now: no plan"}`}
+              </span>
+            ))
+          )}
+        </KeyValueRow>
       </KeyValue>
 
       <DataTable

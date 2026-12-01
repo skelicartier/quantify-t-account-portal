@@ -4953,6 +4953,15 @@
     font-weight: 600;
   }
 
+  .welcome-addons__request {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  .welcome-addons__request-name {
+    font-weight: 600;
+  }
+
   .welcome-summary {
     display: grid;
     gap: 8px;
@@ -5043,6 +5052,46 @@
   .welcome-owned li {
     padding: 12px 0;
     border-bottom: 1px solid var(--line-soft);
+  }
+
+  /* The module matrix and the add-on editor's tab boxes: a dense grid of checkboxes. */
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .role-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .module-grid legend,
+  .role-form fieldset > legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .plain-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .matrix-cell {
+    color: var(--quiet);
+  }
+
+  .matrix-cell[data-open] {
+    color: var(--text);
+    font-weight: 600;
   }
 
   .addon-list {

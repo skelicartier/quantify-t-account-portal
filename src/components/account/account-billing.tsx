@@ -125,7 +125,7 @@ function StandingNotice({ billing }: { billing: AccountApiBillingState }) {
       <Callout role="status" tone="attention" title="Your last renewal did not go through">
         Razorpay is trying the payment again. Your plan carries on until{" "}
         <LocalTime value={subscription.grace_ends_at} fallback="the grace period ends" />; if no
-        payment goes through by then, this account returns to Free.
+        payment goes through by then, this account has no plan and the desktop app locks.
       </Callout>
     );
   }

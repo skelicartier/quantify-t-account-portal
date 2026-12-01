@@ -54,7 +54,7 @@ async function policy(pathname = SUBSCRIPTION_PAGE): Promise<Map<string, string[
 }
 
 describe("Razorpay in the content security policy", () => {
-  it("is sent with the subscription page alone, so no other page can reach Razorpay's hosts", async () => {
+  it("is sent with the subscription and welcome pages alone, so no other page can reach Razorpay's hosts", async () => {
     // An injected script on a staff page must not gain an address to send data to.
     for (const pathname of [
       "/",
@@ -63,6 +63,8 @@ describe("Razorpay in the content security policy", () => {
       "/account/profile",
       "/account/data",
       "/account/subscription/other",
+      "/account/welcome/other",
+      "/account/download",
       "/admin",
       "/admin/users",
       "/admin/users/5b2c1e2a-0000-4000-8000-000000000001",
@@ -73,6 +75,8 @@ describe("Razorpay in the content security policy", () => {
       expect(csp, pathname).not.toContain("razorpay");
     }
     expect(await served(SUBSCRIPTION_PAGE)).toContain("https://checkout.razorpay.com");
+    // The first run after sign-up takes the first payment, so it carries the same policy.
+    expect(await served("/account/welcome")).toBe(await served(SUBSCRIPTION_PAGE));
     // Apart from what Razorpay needs, the subscription page's policy is every other page's.
     const without = (await served(SUBSCRIPTION_PAGE))
       .split("; ")
@@ -117,16 +121,29 @@ describe("Razorpay in the content security policy", () => {
     }
   });
 
-  it("is a script the subscription page alone loads", () => {
+  it("is a script the subscription and welcome pages alone load", () => {
     expect(RAZORPAY_CHECKOUT_SCRIPT).toBe("https://checkout.razorpay.com/v1/checkout.js");
-    // The address is written once, the loader is used by the plan picker alone, the picker by
-    // the billing section alone, and that by the subscription page alone.
+    // The address is written once, the loader is used by the plan picker, the shared payment
+    // runner and the welcome flow, the picker by the billing section alone, and that by the
+    // subscription page alone; the welcome flow by the welcome page alone.
     expect(filesMentioning("checkout.razorpay.com/v1/checkout.js")).toEqual([
       "lib/account/billing.ts",
     ]);
     expect(filesMentioning("loadRazorpayCheckout")).toEqual([
       "components/account/billing-plans.tsx",
+      "components/account/welcome-flow.tsx",
+      "lib/account/checkout-runner.ts",
       "lib/account/razorpay-checkout.ts",
+    ]);
+    expect(filesMentioning('from "@/components/account/welcome-flow"')).toEqual([
+      "app/account/welcome/page.tsx",
+    ]);
+    expect(filesMentioning('from "@/lib/account/checkout-runner"')).toEqual([
+      "components/account/billing-addons.tsx",
+      "components/account/welcome-flow.tsx",
+    ]);
+    expect(filesMentioning('from "@/components/account/billing-addons"')).toEqual([
+      "components/account/account-billing.tsx",
     ]);
     expect(filesMentioning('from "@/components/account/billing-plans"')).toEqual([
       "components/account/account-billing.tsx",

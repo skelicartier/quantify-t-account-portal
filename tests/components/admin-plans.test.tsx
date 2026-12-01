@@ -178,7 +178,9 @@ describe("AdminPlans", () => {
     render(<AdminPlans access={owner} now={NOW} />);
 
     const trial = screen.getByRole("table", { name: "Trial" });
-    expect(within(trial).getByRole("row", { name: /^Trial plan/iu })).toHaveTextContent("Desk");
+    expect(within(trial).getByRole("row", { name: /^Trial plan/iu })).toHaveTextContent(
+      "Terminal Pro",
+    );
     expect(within(trial).getByRole("row", { name: /^Trial length/iu })).toHaveTextContent(
       "14 days",
     );
@@ -196,13 +198,13 @@ describe("AdminPlans", () => {
     const submissions: FormData[] = [];
     const action = vi.fn(async (_state: AdminPlanEditState, data: FormData) => {
       submissions.push(data);
-      return { status: "success" as const, message: "Pro saved." };
+      return { status: "success" as const, message: "Terminal saved." };
     });
     render(<AdminPlans access={owner} updateAction={action} now={NOW} />);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Plan" }), "pro");
     expect(
-      screen.getByRole("checkbox", { name: "Apply to the 12 accounts on Pro now" }),
+      screen.getByRole("checkbox", { name: "Apply to the 12 accounts on Terminal now" }),
     ).toBeRequired();
 
     const mode = screen.getByRole("combobox", { name: "How AI chat is set" });
@@ -210,8 +212,10 @@ describe("AdminPlans", () => {
     await user.selectOptions(mode, "default");
     await user.selectOptions(screen.getByRole("combobox", { name: "How Export is set" }), "set");
     await user.selectOptions(screen.getByRole("combobox", { name: "Export value" }), "off");
-    await user.click(screen.getByRole("checkbox", { name: "Apply to the 12 accounts on Pro now" }));
-    await user.click(screen.getByRole("button", { name: "Save Pro" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Apply to the 12 accounts on Terminal now" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save Terminal" }));
 
     const sent = submissions[0]!;
     expect(sent.get("plan")).toBe("pro");

@@ -12,6 +12,7 @@ import type {
   AccountApiAdminPlanSetting,
   AccountApiPlanValue,
 } from "@/lib/admin/account-api";
+import { valueSettings } from "@/lib/admin/catalogue";
 import { modelLabel } from "@/lib/admin/plan-catalogue";
 import {
   formatPlanName,
@@ -329,7 +330,8 @@ export function AdminPlanEditor({
         // the service now says.
         key={`${plan.plan}-${plan.revision}`}
         plan={plan}
-        settings={isTrial ? TRIAL_SETTINGS : document.settings}
+        // The module matrix has its own editor; this form carries the plan's other values.
+        settings={isTrial ? TRIAL_SETTINGS : valueSettings(document)}
         isTrial={isTrial}
         state={
           state.plan === undefined || state.plan === plan.plan

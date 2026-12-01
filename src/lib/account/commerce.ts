@@ -40,6 +40,23 @@ export type IntervalSlug = keyof typeof INTERVAL_SLUGS;
 /** At most this many add-ons ride in a link: there are fewer for sale than that. */
 export const MAX_LINK_ADDONS = 12;
 const ADDON_KEY = /^[a-z][a-z0-9_]{2,19}$/u;
+/**
+ * Names a Buy link may use for an add-on that the catalogue keys differently: the sign-up
+ * pages' first list called AI Plus "more-ai". A name the catalogue does not sell is dropped
+ * when the page reads the price list.
+ */
+const ADDON_ALIASES: Readonly<Record<string, string>> = { more_ai: "ai_plus" };
+
+/**
+ * An add-on as a link names it, as the catalogue keys it: `extra-portfolios` (the price list's
+ * slug) and `extra_portfolios` (its key) are the same add-on. Null for anything not shaped like
+ * a key, which is dropped.
+ */
+export function addonKeyOf(value: string): string | null {
+  const key = value.trim().toLowerCase().replaceAll("-", "_");
+  if (!ADDON_KEY.test(key)) return null;
+  return ADDON_ALIASES[key] ?? key;
+}
 
 /** What a Buy link asked for, each part only when it is one the console knows. */
 export type PurchaseIntent = {
@@ -66,9 +83,10 @@ export function parsePurchaseIntent(params: SearchParams): PurchaseIntent {
   const interval = single(params, "interval").trim().toLowerCase();
   const currency = single(params, "currency").trim().toUpperCase();
   const addons = single(params, "addons")
+    .slice(0, 400)
     .split(",")
-    .map((key) => key.trim().toLowerCase())
-    .filter((key) => ADDON_KEY.test(key));
+    .map(addonKeyOf)
+    .filter((key): key is string => key !== null);
   return {
     plan: plan in PLAN_SLUGS ? PLAN_SLUGS[plan as PlanSlug] : null,
     interval: interval in INTERVAL_SLUGS ? INTERVAL_SLUGS[interval as IntervalSlug] : null,
@@ -87,7 +105,9 @@ export function purchaseIntentQuery(intent: PurchaseIntent): string {
   )?.[0];
   if (interval) query.set("interval", interval);
   if (intent.currency) query.set("currency", intent.currency);
-  if (intent.addons.length > 0) query.set("addons", intent.addons.join(","));
+  if (intent.addons.length > 0) {
+    query.set("addons", intent.addons.map((key) => key.replaceAll("_", "-")).join(","));
+  }
   const text = query.toString();
   return text ? `?${text}` : "";
 }
@@ -193,8 +213,27 @@ export function heldAddons(billing: AccountApiBillingState | null): Set<string> 
   );
 }
 
+/**
+ * The market data packs as a kind, while none is on sale: the founder's name for them ("Real-time
+ * exchange data") and "Available on request", never something to buy. Null once a pack is on
+ * sale (it is then an add-on like any other), or from a service that does not say.
+ */
+export function dataPacksOnRequest(
+  pricing: AccountApiPublicPricing | null,
+): { label: string; status: string; contactEmail: string } | null {
+  const packs = pricing?.data_packs;
+  if (!packs || packs.available) return null;
+  return {
+    label: packs.label,
+    status: packs.status ?? "Available on request",
+    contactEmail: packs.contact_email,
+  };
+}
+
 /** Said wherever something would be bought while payments are switched off. */
 export const PURCHASES_OPEN_SOON = "Purchases open soon.";
 
 /** Where the person gets the desktop app: the console's own page, which checks access first. */
 export const DOWNLOAD_PATH = "/account/download";
+/** The first-run page: profile, plans, add-ons and payment. It can be opened at any time. */
+export const WELCOME_PATH = "/account/welcome";

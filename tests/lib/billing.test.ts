@@ -103,7 +103,7 @@ describe("a payment is confirmed only by the service", () => {
 describe("the button on each plan", () => {
   it("subscribes from nothing, changes from a paid plan, and is still on the current one", () => {
     expect(planAction("pro", "monthly", "INR", billingState())).toEqual({
-      label: "Subscribe to Pro",
+      label: "Subscribe to Terminal",
       disabled: false,
     });
     expect(planAction("pro", "monthly", "INR", PAID_PRO)).toEqual({
@@ -111,11 +111,11 @@ describe("the button on each plan", () => {
       disabled: true,
     });
     expect(planAction("pro", "yearly", "INR", PAID_PRO)).toEqual({
-      label: "Change to Pro",
+      label: "Change to Terminal",
       disabled: false,
     });
     expect(planAction("desk", "monthly", "INR", PAID_PRO)).toEqual({
-      label: "Change to Desk",
+      label: "Change to Terminal Pro",
       disabled: false,
     });
     const cancelling = billingState({ subscription: subscription({ standing: "cancelling" }) });

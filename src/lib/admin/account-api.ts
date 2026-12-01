@@ -992,6 +992,8 @@ export const accountApiEntitlementsSchema = z.object({
     )
     .max(40)
     .optional(),
+  /** Each market data pack by id: open or not. A pack missing here is off. */
+  data_packs: z.record(z.string().min(1).max(40), z.boolean()).optional(),
   /** How many US dollars of AI this account may spend in a day: its plan's, or a grant's. */
   ai_daily_budget_usd: z.number().nonnegative().max(1000).optional(),
   /** The Owner's account: every feature, no limit, whatever `plan` names. */
@@ -1171,15 +1173,27 @@ export const catalogueListingSchema = z.object({
 
 const catalogueGrantValueSchema = z.union([z.number(), z.boolean(), z.string().max(64)]).nullable();
 
+/** What an add-on is: allowances and switches, desktop tabs, or a market data pack. */
+export const ADDON_KINDS = ["feature", "module", "data_pack"] as const;
+export type AddonKind = (typeof ADDON_KINDS)[number];
+
 export const catalogueAddonSchema = z.object({
+  kind: z.enum(ADDON_KINDS).catch("feature"),
   name: z.string().max(60),
   description: z.string().max(200),
   grants: z.record(z.string().min(1).max(64), catalogueGrantValueSchema),
   plans: z.array(z.string().max(20)).max(4),
   prices: cataloguePriceTableSchema,
   razorpay_plan_ids: z.record(z.string().max(20), z.string().max(64)),
-  active: z.boolean(),
+  /** On sale. An add-on taken off sale keeps giving to those who hold it. */
+  offered: z.boolean(),
+  /** Why it is not on sale, or anything else the Owner should read beside it. */
+  owner_note: z.string().max(300).optional(),
   sort: z.number().int().nonnegative(),
+  /** A market data pack's id: it opens `data.pack.<pack_id>`. */
+  pack_id: z.string().max(40).optional(),
+  /** A market data pack the company has bought from the data vendor. */
+  bought_upstream: z.boolean().optional(),
 });
 
 const catalogueTabSchema = z.object({
@@ -1269,6 +1283,9 @@ export const accountApiPublicPricingSchema = z.object({
         features: z.array(z.string().max(200)).max(14),
         cta: z.string().max(40),
         deep_research_runs: z.number().int().nonnegative().nullable(),
+        portfolios: z.number().int().nonnegative().nullable().optional(),
+        /** The desktop tabs the plan opens, by id. */
+        tabs: z.array(z.string().max(40)).max(100).optional(),
         trial_days: z.number().int().nonnegative().nullable(),
         prices: publicPricesSchema,
       }),
@@ -1286,13 +1303,31 @@ export const accountApiPublicPricingSchema = z.object({
     .array(
       z.object({
         key: z.string().min(1).max(20),
+        /** How a Buy link names it: the key with hyphens. */
+        slug: z.string().max(40).optional(),
+        kind: z.enum(ADDON_KINDS).catch("feature").optional(),
         name: z.string().max(60),
         description: z.string().max(200),
         plans: z.array(z.string().max(40)).max(4),
+        /** The desktop tabs a module opens, by id. */
+        tabs: z.array(z.string().max(40)).max(100).optional(),
         prices: publicPricesSchema,
       }),
     )
     .max(60),
+  /**
+   * The market data packs as a kind, under the founder's name for them ("Real-time exchange
+   * data"). Until the Owner offers one, `status` says "Available on request".
+   */
+  data_packs: z
+    .object({
+      label: z.string().max(80),
+      available: z.boolean(),
+      status: z.string().max(80).nullable(),
+      contact_email: z.string().max(200),
+      keys: z.array(z.string().max(20)).max(60),
+    })
+    .optional(),
   founding_member: z.string().max(300).optional(),
 });
 
@@ -1352,6 +1387,8 @@ export const accountApiAdminPlansSchema = z.object({
   listings: z.array(catalogueListingEntrySchema).max(8).optional(),
   addons: z.array(catalogueAddonEntrySchema).max(60).optional(),
   addon_grant_keys: z.array(z.string().max(64)).max(200).optional(),
+  addon_kinds: z.array(z.string().max(20)).max(8).optional(),
+  data_packs_label: z.string().max(80).optional(),
   gst_percent: z.number().nonnegative().optional(),
   gst_checks: z.array(gstCheckSchema).max(400).optional(),
   payments_enabled: z.boolean().optional(),
@@ -1363,7 +1400,7 @@ export const accountApiAdminPlanUpdateSchema = z.object({
   correlation_id: correlationSchema,
   plan: z.string().min(1).max(20),
   revision: z.number().int().nonnegative(),
-  changed: z.array(z.string().max(64)).max(40),
+  changed: z.array(z.string().max(64)).max(200),
   affected_accounts: z.number().int().nonnegative(),
   unchanged: z.boolean(),
   overrides: z.record(z.string().min(1).max(64), planValueSchema),

@@ -24,6 +24,7 @@ import {
   PURCHASES_OPEN_SOON,
   addonOffer,
   addonsForPlan,
+  dataPacksOnRequest,
   listedPrice,
 } from "@/lib/account/commerce";
 import type { RazorpayConstructor, RazorpayHandlerResponse } from "@/lib/account/razorpay-checkout";
@@ -92,6 +93,7 @@ export function BillingAddons({
   const shown = plan ? addonsForPlan(pricing, plan) : pricing.addons;
   const owned = new Map((billing?.addons ?? []).map((entry) => [entry.key, entry]));
   const busy = phase.kind === "busy";
+  const onRequest = dataPacksOnRequest(pricing);
 
   async function buy(addon: string) {
     setPhase({ kind: "busy", addon, stage: "opening" });
@@ -191,6 +193,22 @@ export function BillingAddons({
             </div>
           );
         })}
+        {onRequest && (
+          <div className="addon-row">
+            <div>
+              <div className="addon-row__name">{onRequest.label}</div>
+              <div className="quiet">
+                Extra markets or real-time exchange feeds beyond the plan&rsquo;s own data.
+              </div>
+            </div>
+            <div className="addon-row__actions">
+              <span className="quiet">
+                {onRequest.status}:{" "}
+                <a href={`mailto:${onRequest.contactEmail}`}>{onRequest.contactEmail}</a>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
       {phase.kind === "busy" && phase.stage === "confirming" && (
         <div className="billing-confirming" role="status" aria-live="polite">

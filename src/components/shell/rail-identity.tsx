@@ -5,7 +5,7 @@ import Link from "@/components/ui/link";
 
 import type { ShellIdentity } from "@/components/shell/shell-types";
 import { useConsoleTheme } from "@/components/shell/theme-scope";
-import { planLabel } from "@/lib/admin/plan-catalogue";
+import { planTitle } from "@/lib/admin/plan-catalogue";
 import { roleLabel } from "@/lib/admin/role-labels";
 
 type RailIdentityProps = {
@@ -14,11 +14,11 @@ type RailIdentityProps = {
   collapsed: boolean;
 };
 
-/** "Desk plan", "Owner · Desk plan", or "Owner · staging" — the line under the name. */
+/** "Terminal Pro plan", "Owner · Terminal Pro plan", or "Owner · staging": the line under the name. */
 function identityLine(identity: ShellIdentity): string {
   const parts: string[] = [];
   if (identity.role && identity.role !== "user") parts.push(roleLabel(identity.role));
-  if (identity.plan) parts.push(`${planLabel(identity.plan)} plan`);
+  if (identity.plan) parts.push(planTitle(identity.plan));
   if (identity.environment && identity.environment !== "production")
     parts.push(identity.environment);
   return parts.join(" · ") || "Verified account";

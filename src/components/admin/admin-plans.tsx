@@ -1,12 +1,31 @@
+import {
+  AdminAddonEditor,
+  AdminListingEditor,
+  AdminModulesEditor,
+} from "@/components/admin/admin-catalogue";
 import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminPlanEditor, type PlanEditAction } from "@/components/admin/admin-plan-editor";
 import { PageHeader } from "@/components/shell/page-header";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { StatusPill } from "@/components/ui/status-pill";
 import { Timestamp } from "@/components/ui/timestamp";
+import { formatMoney } from "@/lib/account/billing";
 import type { AdminPlansAccess } from "@/lib/admin/access";
-import type { AccountApiAdminPlan, AccountApiAdminPlans } from "@/lib/admin/account-api";
+import type {
+  AccountApiAdminPlan,
+  AccountApiAdminPlans,
+  AccountApiCatalogueAddonEntry,
+} from "@/lib/admin/account-api";
+import {
+  KIND_LABELS,
+  addonGives,
+  addonsOpening,
+  matrixTabs,
+  tabOpen,
+  valueSettings,
+} from "@/lib/admin/catalogue";
 import {
   formatPlanName,
   formatPlanValue,
@@ -21,8 +40,165 @@ import { formatNumber } from "@/lib/format";
 type AdminPlansProps = {
   access: AdminPlansAccess;
   updateAction?: PlanEditAction | undefined;
+  modulesAction?: PlanEditAction | undefined;
+  addonAction?: PlanEditAction | undefined;
+  listingAction?: PlanEditAction | undefined;
   now?: number | undefined;
 };
+
+function priceLine(entry: AccountApiCatalogueAddonEntry): string {
+  const prices = entry.definition.prices;
+  const rupees = prices.INR?.monthly;
+  const dollars = prices.USD?.monthly;
+  const parts = [
+    rupees ? `${formatMoney(rupees, "INR")} + GST` : null,
+    dollars ? formatMoney(dollars, "USD") : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? `${parts.join(" · ")} a month` : "No price";
+}
+
+/** One word for where an add-on stands: on sale, not offered, or offered without a Razorpay plan. */
+function addonStanding(entry: AccountApiCatalogueAddonEntry): { value: string; label: string } {
+  const definition = entry.definition;
+  if (definition.kind === "data_pack" && !definition.bought_upstream) {
+    return { value: "inactive", label: "Not bought upstream" };
+  }
+  if (!definition.offered) return { value: "inactive", label: "Not offered" };
+  if (!entry.purchasable) return { value: "pending", label: "No Razorpay plan" };
+  return { value: "active", label: "On sale" };
+}
+
+/** The operator check: each Razorpay plan set, against what it should charge. */
+function GstChecks({ document }: { document: AccountApiAdminPlans }) {
+  const checks = document.gst_checks ?? [];
+  const wrong = checks.filter(
+    (check) =>
+      check.status === "mismatch" || check.status === "unreadable" || check.status === "no_price",
+  );
+  return (
+    <Section
+      id="admin-plans-razorpay"
+      title="Razorpay check"
+      description={`Each Razorpay plan set for a plan or an add-on, against what it should charge: the rupee price × 1.${String(document.gst_percent ?? 18).padStart(2, "0")} (GST at ${document.gst_percent ?? 18}%), the dollar price as it is. Razorpay charges its own plan's amount; this service never adds tax.`}
+    >
+      {wrong.length > 0 && (
+        <Callout
+          tone="danger"
+          role="alert"
+          title={`${wrong.length} Razorpay ${wrong.length === 1 ? "plan needs" : "plans need"} attention`}
+        >
+          <ul className="plain-list">
+            {wrong.map((check) => (
+              <li key={`${check.product}-${check.interval}-${check.currency}`}>{check.message}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+      {checks.length === 0 ? (
+        <p className="quiet">
+          No Razorpay plan is set yet. Make each at the amount the table below gives, then set its
+          id here.
+        </p>
+      ) : (
+        <DataTable
+          columns={[
+            { key: "product", label: "Product" },
+            { key: "slot", label: "Billing" },
+            { key: "plan", label: "Razorpay plan" },
+            { key: "expected", label: "Should charge", align: "end" },
+            { key: "actual", label: "Charges", align: "end" },
+            { key: "status", label: "Check" },
+          ]}
+          caption="Razorpay check"
+          scroll={false}
+        >
+          {checks.map((check) => (
+            <tr key={`${check.product}-${check.interval}-${check.currency}`}>
+              <th scope="row">{check.product}</th>
+              <td>{`${check.interval} · ${check.currency}`}</td>
+              <td className="mono">{check.razorpay_plan_id}</td>
+              <td className="data-table__num num">
+                {check.expected_amount !== null
+                  ? formatMoney(check.expected_amount, check.currency)
+                  : "No price"}
+              </td>
+              <td className="data-table__num num">
+                {check.razorpay_amount !== null
+                  ? formatMoney(check.razorpay_amount, check.currency)
+                  : "Not read"}
+              </td>
+              <td>
+                <StatusPill
+                  value={
+                    check.status === "ok"
+                      ? "verified"
+                      : check.status === "unchecked"
+                        ? "pending"
+                        : "failed"
+                  }
+                  label={
+                    check.status === "ok"
+                      ? "Right amount"
+                      : check.status === "mismatch"
+                        ? "Wrong amount"
+                        : check.status === "unchecked"
+                          ? "Not checked"
+                          : check.status === "no_price"
+                            ? "No price"
+                            : "Unreadable"
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+    </Section>
+  );
+}
+
+/** Which plan opens which desktop tab, and which add-ons open it on top. */
+function ModuleMatrix({ document }: { document: AccountApiAdminPlans }) {
+  const tabs = matrixTabs(document);
+  if (tabs.length === 0) return null;
+  return (
+    <DataTable
+      columns={[
+        { key: "tab", label: "Tab" },
+        ...document.plans.map((plan) => ({ key: plan.plan, label: formatPlanName(plan.plan) })),
+        { key: "addons", label: "Add-ons" },
+      ]}
+      caption="Modules by plan"
+      minWidth={760}
+      scroll={false}
+    >
+      {tabs.map((tab) => {
+        const addons = addonsOpening(document, tab.feature);
+        return (
+          <tr key={tab.id}>
+            <th scope="row">
+              <span className="data-table__primary">{tab.name}</span>
+              {tab.always && <span className="data-table__secondary">Always open</span>}
+            </th>
+            {document.plans.map((plan) => {
+              const open = tabOpen(plan, tab.feature);
+              const differs = Object.prototype.hasOwnProperty.call(plan.overrides, tab.feature);
+              return (
+                <td key={plan.plan}>
+                  <span className="matrix-cell" data-open={open || undefined}>
+                    {open ? "Open" : "Shut"}
+                  </span>
+                  {differs && <span className="data-table__secondary">Changed</span>}
+                </td>
+              );
+            })}
+            <td>{addons.length > 0 ? addons.join(", ") : <span className="quiet">None</span>}</td>
+          </tr>
+        );
+      })}
+    </DataTable>
+  );
+}
 
 const TRIAL_KEYS = ["plan", "days", "deep_research_cap"] as const;
 
@@ -58,7 +234,14 @@ function PlanCell({
  * anything the Owner has changed, and how many accounts each plan reaches. Admins and
  * everyone else who administers accounts read it; only the Owner is offered the editor.
  */
-export function AdminPlans({ access, updateAction, now }: AdminPlansProps) {
+export function AdminPlans({
+  access,
+  updateAction,
+  modulesAction,
+  addonAction,
+  listingAction,
+  now,
+}: AdminPlansProps) {
   const authorized = access.status === "authorized" ? access : null;
   const document = authorized?.plans ?? null;
   const columns = [
@@ -131,7 +314,7 @@ export function AdminPlans({ access, updateAction, now }: AdminPlansProps) {
                         </td>
                       ))}
                     </tr>
-                    {document.settings.map((setting) => (
+                    {valueSettings(document).map((setting) => (
                       <tr key={setting.key}>
                         <th scope="row">
                           <span className="data-table__primary">{settingLabel(setting.key)}</span>
@@ -203,6 +386,94 @@ export function AdminPlans({ access, updateAction, now }: AdminPlansProps) {
                     ))}
                   </DataTable>
                 </Section>
+
+                {document.addons && <GstChecks document={document} />}
+
+                {document.tabs && (
+                  <Section
+                    id="admin-plans-modules"
+                    title="Modules"
+                    description="Which desktop tabs each plan opens, and which add-ons open a tab on top of a plan. A tab not opened stays visible in the app with a lock."
+                  >
+                    <ModuleMatrix document={document} />
+                  </Section>
+                )}
+
+                {document.addons && (
+                  <Section
+                    id="admin-plans-addons"
+                    title="Add-ons"
+                    description="Bought on top of a plan, each its own Razorpay subscription, ending when the plan ends. Prices are before GST."
+                  >
+                    <DataTable
+                      columns={[
+                        { key: "name", label: "Add-on" },
+                        { key: "gives", label: "Adds" },
+                        { key: "plans", label: "Offered on" },
+                        { key: "price", label: "Price" },
+                        { key: "status", label: "Status" },
+                      ]}
+                      caption="Add-ons"
+                      minWidth={860}
+                      scroll={false}
+                    >
+                      {document.addons.map((entry) => {
+                        const standing = addonStanding(entry);
+                        return (
+                          <tr key={entry.key}>
+                            <th scope="row">
+                              <span className="data-table__primary">{entry.definition.name}</span>
+                              <span className="data-table__secondary">
+                                {`${KIND_LABELS[entry.definition.kind]} · ${entry.key}`}
+                              </span>
+                            </th>
+                            <td>{addonGives(entry.definition, matrixTabs(document))}</td>
+                            <td>{entry.definition.plans.map(formatPlanName).join(", ")}</td>
+                            <td className="num">{priceLine(entry)}</td>
+                            <td>
+                              <StatusPill value={standing.value} label={standing.label} />
+                              {entry.definition.owner_note && (
+                                <span className="data-table__secondary">
+                                  {entry.definition.owner_note}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </DataTable>
+                  </Section>
+                )}
+
+                {authorized.canEdit && modulesAction && document.tabs && (
+                  <Section
+                    id="admin-plans-modules-edit"
+                    title="Change a plan's tabs"
+                    description="Tick the tabs the plan opens. Every account on it is served the change at its next refresh."
+                  >
+                    <AdminModulesEditor document={document} action={modulesAction} />
+                  </Section>
+                )}
+
+                {authorized.canEdit && addonAction && document.addons && (
+                  <Section
+                    id="admin-plans-addon-edit"
+                    title="Change or make an add-on"
+                    description="Its name, what it adds, the plans it is offered on, its prices and Razorpay plans. A market data pack is made here too."
+                  >
+                    <AdminAddonEditor document={document} action={addonAction} />
+                  </Section>
+                )}
+
+                {authorized.canEdit && listingAction && document.listings && (
+                  <Section
+                    id="admin-plans-listing-edit"
+                    title="Change what a plan is sold as"
+                    description="The name, lines, features and prices before GST the website and the welcome page show. What the plan grants is changed above."
+                  >
+                    <AdminListingEditor document={document} action={listingAction} />
+                  </Section>
+                )}
 
                 {authorized.canEdit && updateAction && (
                   <Section

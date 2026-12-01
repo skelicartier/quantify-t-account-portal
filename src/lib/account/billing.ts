@@ -276,9 +276,15 @@ export function paymentStatusTone(kind: string, status: string): PillTone {
 
 /** "Pro, monthly". */
 export function subscriptionName(
-  subscription: Pick<AccountApiBillingSubscription, "plan" | "interval">,
+  subscription: Pick<AccountApiBillingSubscription, "plan" | "interval"> & {
+    addon?: string | null | undefined;
+  },
 ): string {
-  return `${planLabel(subscription.plan)}, ${intervalLabel(subscription.interval).toLowerCase()}`;
+  // An add-on's row names the add-on in `plan` too; it is never a plan, so it is not read as one.
+  const name = subscription.addon
+    ? `Add-on ${subscription.addon.replaceAll("_", " ")}`
+    : planLabel(subscription.plan);
+  return `${name}, ${intervalLabel(subscription.interval).toLowerCase()}`;
 }
 
 /**

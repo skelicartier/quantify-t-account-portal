@@ -28,7 +28,7 @@ const READY: CheckoutStart = {
     key: "rzp_test_TESTKEY0000001",
     subscription_id: SUBSCRIPTION_ID,
     name: "Quantify Terminal",
-    description: "Pro plan, billed monthly",
+    description: "Terminal plan, billed monthly",
     prefill: { email: "user@example.test", name: "Uma Tester" },
     plan: "pro",
     interval: "monthly",
@@ -84,11 +84,11 @@ beforeEach(() => {
 
 it("shows each plan from the catalogue at the price Razorpay holds", () => {
   renderBilling();
-  const pro = screen.getByRole("article", { name: "Pro" });
+  const pro = screen.getByRole("article", { name: "Terminal" });
   expect(within(pro).getByText("₹2,499")).toBeInTheDocument();
-  expect(within(pro).getByRole("button", { name: "Subscribe to Pro" })).toBeEnabled();
+  expect(within(pro).getByRole("button", { name: "Subscribe to Terminal" })).toBeEnabled();
   expect(within(pro).getByText("AI chat")).toBeInTheDocument();
-  const desk = screen.getByRole("article", { name: "Desk" });
+  const desk = screen.getByRole("article", { name: "Terminal Pro" });
   expect(within(desk).getByText("₹9,999")).toBeInTheDocument();
   expect(screen.getByText("Test mode")).toBeInTheDocument();
 });
@@ -97,24 +97,24 @@ it("offers no button for a plan whose price could not be read", async () => {
   const user = userEvent.setup();
   renderBilling();
   await user.click(screen.getByRole("button", { name: "Yearly" }));
-  const desk = screen.getByRole("article", { name: "Desk" });
+  const desk = screen.getByRole("article", { name: "Terminal Pro" });
   expect(within(desk).getByText("Price unavailable")).toBeInTheDocument();
-  expect(within(desk).getByRole("button", { name: "Subscribe to Desk" })).toBeDisabled();
+  expect(within(desk).getByRole("button", { name: "Subscribe to Terminal Pro" })).toBeDisabled();
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByText("₹24,990"),
+    within(screen.getByRole("article", { name: "Terminal" })).getByText("₹24,990"),
   ).toBeInTheDocument();
 });
 
 it("shows what the account pays, when it next pays, and how", () => {
   renderBilling(PAID_PRO);
-  const card = screen.getByRole("article", { name: "Pro through Razorpay" });
+  const card = screen.getByRole("article", { name: "Terminal through Razorpay" });
   expect(within(card).getByText("Active")).toBeInTheDocument();
-  expect(within(card).getByText("Pro, monthly")).toBeInTheDocument();
+  expect(within(card).getByText("Terminal, monthly")).toBeInTheDocument();
   expect(within(card).getByText("₹2,499 a month")).toBeInTheDocument();
   expect(within(card).getByText("Visa ending 1111")).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "Cancel renewal" })).toBeInTheDocument();
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByRole("button", {
+    within(screen.getByRole("article", { name: "Terminal" })).getByRole("button", {
       name: "Current plan",
     }),
   ).toBeDisabled();
@@ -193,7 +193,7 @@ it("pays through Checkout and shows Confirming payment until the service says th
     />,
   );
 
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   expect(startCheckout).toHaveBeenCalledWith({ plan: "pro", interval: "monthly", currency: "INR" });
   await waitFor(() => expect(razorpay.opened).toHaveLength(1));
   const options = razorpay.opened[0]!;
@@ -212,7 +212,9 @@ it("pays through Checkout and shows Confirming payment until the service says th
   act(() => (options.handler as (r: unknown) => void)(response));
   expect(await screen.findByText("Confirming payment")).toBeInTheDocument();
   expect(document.querySelector(".spinner")).not.toBeNull();
-  expect(await screen.findByText("Payment confirmed. This account is on Pro.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Payment confirmed. This account is on Terminal."),
+  ).toBeInTheDocument();
   expect(confirmCheckout).toHaveBeenCalledTimes(3);
   expect(confirmCheckout).toHaveBeenCalledWith(response);
   expect(refresh).toHaveBeenCalled();
@@ -233,7 +235,7 @@ it("never says a payment went through while the service keeps waiting", async ()
       timeoutMs={20}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   await waitFor(() => expect(razorpay.opened).toHaveLength(1));
   act(() => (razorpay.opened[0]!.handler as (r: unknown) => void)({}));
   expect(
@@ -244,7 +246,7 @@ it("never says a payment went through while the service keeps waiting", async ()
   expect(screen.queryByText(/Payment confirmed/u)).toBeNull();
   expect(refresh).not.toHaveBeenCalled();
   // A payment Razorpay may have taken is not offered again: every plan and toggle stays off.
-  for (const name of ["Subscribe to Pro", "Subscribe to Desk", "Monthly", "Yearly"]) {
+  for (const name of ["Subscribe to Terminal", "Subscribe to Terminal Pro", "Monthly", "Yearly"]) {
     expect(screen.getByRole("button", { name })).toBeDisabled();
   }
 });
@@ -265,14 +267,14 @@ it("holds the plans when the service says an earlier checkout is paid and being 
       loadCheckout={razorpay.load}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   expect(
     await screen.findByText(
       "Your payment is still being confirmed. Refresh in a few minutes, or contact support.",
     ),
   ).toBeInTheDocument();
   expect(razorpay.opened).toHaveLength(0);
-  for (const name of ["Subscribe to Pro", "Subscribe to Desk", "Monthly", "Yearly"]) {
+  for (const name of ["Subscribe to Terminal", "Subscribe to Terminal Pro", "Monthly", "Yearly"]) {
     expect(screen.getByRole("button", { name })).toBeDisabled();
   }
 });
@@ -292,14 +294,14 @@ it("never says No subscription for a checkout awaiting its payment, and lets it 
     }),
   );
   expect(screen.queryByText("No subscription.")).toBeNull();
-  const card = screen.getByRole("article", { name: "Pro through Razorpay" });
+  const card = screen.getByRole("article", { name: "Terminal through Razorpay" });
   expect(within(card).getByText("Awaiting payment")).toBeInTheDocument();
   expect(within(card).getByText("Not yet paid")).toBeInTheDocument();
   // The service asks Razorpay about the open checkout before it closes it, so pressing again
   // is safe: a dismissed Checkout can be opened afresh.
   expect(
-    within(screen.getByRole("article", { name: "Pro" })).getByRole("button", {
-      name: "Subscribe to Pro",
+    within(screen.getByRole("article", { name: "Terminal" })).getByRole("button", {
+      name: "Subscribe to Terminal",
     }),
   ).toBeEnabled();
 });
@@ -315,7 +317,7 @@ it("says so when Checkout cannot be loaded or the payment fails", async () => {
       loadCheckout={vi.fn(async () => Promise.reject(new Error("blocked")))}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("checkout could not be loaded");
   unmount();
 
@@ -329,7 +331,7 @@ it("says so when Checkout cannot be loaded or the payment fails", async () => {
       loadCheckout={razorpay.load}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Subscribe to Pro" }));
+  await user.click(screen.getByRole("button", { name: "Subscribe to Terminal" }));
   await waitFor(() => expect(razorpay.opened).toHaveLength(1));
   act(() => razorpay.handlers["payment.failed"]!({ error: { description: "bank text" } }));
   const alert = await screen.findByRole("alert");
@@ -343,8 +345,8 @@ it("explains that a change of plan starts when the paid period ends", () => {
     screen.getByText(/A change of plan starts when the current paid period ends/u),
   ).toBeInTheDocument();
   expect(
-    within(screen.getByRole("article", { name: "Desk" })).getByRole("button", {
-      name: "Change to Desk",
+    within(screen.getByRole("article", { name: "Terminal Pro" })).getByRole("button", {
+      name: "Change to Terminal Pro",
     }),
   ).toBeEnabled();
 });

@@ -241,11 +241,11 @@ describe("updateAdminPlan", () => {
   it("saves the plan with the revision the form was drawn from and says how many accounts it reaches", async () => {
     const result = await updateAdminPlan(
       INITIAL_ADMIN_PLAN_EDIT_STATE,
-      form({ "mode:ai_chat": "set", "value:ai_chat": "500", reason: " relaunch  of Pro " }),
+      form({ "mode:ai_chat": "set", "value:ai_chat": "500", reason: " relaunch  of Terminal " }),
     );
 
     expect(result.status).toBe("success");
-    expect(result.message).toContain("Pro saved: 1 value changed");
+    expect(result.message).toContain("Terminal saved: 1 value changed");
     expect(result.message).toContain("12 accounts");
     const [token, plan, body, options] = mocks.updateAccountApiAdminPlan.mock.calls[0]!;
     expect(token).toBe("token");
@@ -253,7 +253,7 @@ describe("updateAdminPlan", () => {
     expect(body).toEqual({
       expected_revision: 2,
       overrides: { ai_chat: 500 },
-      reason: "relaunch of Pro",
+      reason: "relaunch of Terminal",
     });
     expect(String(options.idempotencyKey)).toMatch(/^portal-/u);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/plans");

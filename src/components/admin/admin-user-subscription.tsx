@@ -34,6 +34,7 @@ import {
   modelLabel,
   planDescription,
   planLabel,
+  planTitle,
   QUOTA_FEATURES,
   type FeatureKey,
   type PlanKey,
@@ -730,8 +731,8 @@ export function AdminUserSubscription({
           resolved?.all_access
             ? "Owner: all access"
             : trialEndsAt
-              ? `${planLabel(plan)} plan (trial)`
-              : `${planLabel(plan)} plan`
+              ? `${planTitle(plan)} (trial)`
+              : planTitle(plan)
         }
         titleId="admin-user-subscription-current"
         description={
@@ -747,7 +748,7 @@ export function AdminUserSubscription({
               <span className="data-table__secondary">
                 {"Trial until "}
                 <LocalTime value={trialEndsAt} />
-                {` · returns to ${planLabel(ownPlan)}`}
+                {ownPlan === "free" ? " · no plan after it" : ` · returns to ${planLabel(ownPlan)}`}
               </span>
             )}
           </KeyValueRow>

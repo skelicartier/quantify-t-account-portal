@@ -32,13 +32,14 @@ export const FEATURE_KEYS = [
   "point_in_time",
   "export",
   "intelligence",
+  "api_access",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 /** Metered: these cost money per use and are the only features that carry a counter. */
 export const QUOTA_FEATURES = ["ai_chat", "deep_research"] as const;
 /** On or off, never counted. */
-export const BOOLEAN_FEATURES = ["point_in_time", "export", "intelligence"] as const;
+export const BOOLEAN_FEATURES = ["point_in_time", "export", "intelligence", "api_access"] as const;
 
 export type FeaturePeriod = "day" | "month" | "lifetime";
 
@@ -54,11 +55,15 @@ const FEATURE_PERIODS: Record<FeatureKey, FeaturePeriod> = {
   point_in_time: "lifetime",
   export: "lifetime",
   intelligence: "lifetime",
+  api_access: "lifetime",
 };
 
-/** A trial is Desk for fourteen days with Deep Research held below Desk's allowance. */
+/**
+ * A trial is Terminal Pro (`desk`) for seven days with Deep Research held below its allowance.
+ * The founder chose seven days on 30 Nov 2026; there is no free plan after it.
+ */
 export const TRIAL_PLAN: PlanKey = "desk";
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 export const TRIAL_DEEP_RESEARCH_CAP = 8;
 
 /**
@@ -98,18 +103,21 @@ const MODEL_LABELS: Record<string, string> = {
  * are spelled differently everywhere they are handled.
  */
 const PLAN_LIMITS: Record<PlanKey, Record<FeatureKey, number | boolean | null>> = {
+  // Free is no plan (30 Nov 2026): an account without a plan or a live trial has nothing but
+  // its account, and the desktop keeps only the Account tab open.
   free: {
-    ai_chat: 20,
-    deep_research: 1,
-    pulse_universe: 25,
-    tracked_symbols: 50,
-    watchlists: 2,
-    portfolios: 1,
-    saved_screens: 2,
-    history_years: 5,
+    ai_chat: 0,
+    deep_research: 0,
+    pulse_universe: 0,
+    tracked_symbols: 0,
+    watchlists: 0,
+    portfolios: 0,
+    saved_screens: 0,
+    history_years: 0,
     point_in_time: false,
     export: false,
     intelligence: false,
+    api_access: false,
   },
   pro: {
     ai_chat: 300,
@@ -117,12 +125,13 @@ const PLAN_LIMITS: Record<PlanKey, Record<FeatureKey, number | boolean | null>> 
     pulse_universe: 250,
     tracked_symbols: 500,
     watchlists: 25,
-    portfolios: 10,
+    portfolios: 2,
     saved_screens: 50,
     history_years: 15,
     point_in_time: true,
     export: true,
     intelligence: true,
+    api_access: false,
   },
   desk: {
     ai_chat: 1000,
@@ -130,15 +139,16 @@ const PLAN_LIMITS: Record<PlanKey, Record<FeatureKey, number | boolean | null>> 
     pulse_universe: 2000,
     tracked_symbols: 5000,
     watchlists: null,
-    portfolios: 100,
+    portfolios: 10,
     saved_screens: null,
     history_years: null,
     point_in_time: true,
     export: true,
     intelligence: true,
+    api_access: false,
   },
-  // Teams is not sold. It is where an account negotiated by hand sits, and every number
-  // on it is expected to be replaced by an override.
+  // Teams is sold as Enterprise, by hand, with no checkout. Any number on it is expected to be
+  // set by override for the fund; API access is in it.
   teams: {
     ai_chat: 1000,
     deep_research: 40,
@@ -151,21 +161,26 @@ const PLAN_LIMITS: Record<PlanKey, Record<FeatureKey, number | boolean | null>> 
     point_in_time: true,
     export: true,
     intelligence: true,
+    api_access: true,
   },
 };
 
+/**
+ * The plans as they are sold (30 Nov 2026). The keys stay as they were: `pro` is sold as
+ * Terminal, `desk` as Terminal Pro, `teams` as Enterprise, and `free` is no plan at all.
+ */
 const PLAN_LABELS: Record<PlanKey, string> = {
-  free: "Free",
-  pro: "Pro",
-  desk: "Desk",
-  teams: "Teams",
+  free: "No plan",
+  pro: "Terminal",
+  desk: "Terminal Pro",
+  teams: "Enterprise",
 };
 
 const PLAN_DESCRIPTIONS: Record<PlanKey, string> = {
-  free: "The terminal with modest allowances, for evaluating the product.",
-  pro: "Raised allowances, point-in-time data and export, on a faster chat model.",
-  desk: "Desk-scale allowances with unlimited watchlists, screens and history.",
-  teams: "Negotiated by hand. Every allowance is expected to be set by an override.",
+  free: "No plan and no live trial: nothing but the account, until a plan is bought.",
+  pro: "Everything you need to research and track markets in one place.",
+  desk: "The full terminal, plus a risk engine that runs 24/7 on your holdings.",
+  teams: "Quantify Terminal for your whole team, priced by hand for five or more seats.",
 };
 
 const FEATURE_LABELS: Record<FeatureKey, string> = {
@@ -180,6 +195,7 @@ const FEATURE_LABELS: Record<FeatureKey, string> = {
   point_in_time: "Point-in-time data",
   export: "Export",
   intelligence: "Model-assisted intelligence",
+  api_access: "API access",
 };
 
 const FEATURE_UNITS: Record<FeatureKey, string> = {
@@ -194,6 +210,7 @@ const FEATURE_UNITS: Record<FeatureKey, string> = {
   point_in_time: "",
   export: "",
   intelligence: "",
+  api_access: "",
 };
 
 const FEATURE_NOTES: Record<FeatureKey, string> = {
@@ -209,6 +226,8 @@ const FEATURE_NOTES: Record<FeatureKey, string> = {
   export: "Downloading data out of the terminal.",
   intelligence:
     "Lets a model read an objective or a typed phrase the terminal did not recognise on its own. Off does not mean no intelligence: the command bar and the planner read the common phrasings deterministically on every plan.",
+  api_access:
+    "Programmatic access to the terminal's data. In Enterprise; an add-on on the other plans.",
 };
 
 /**
@@ -249,6 +268,12 @@ export function isQuotaFeature(feature: FeatureKey): boolean {
 
 export function planLabel(value: string | null | undefined): string {
   return PLAN_LABELS[canonicalPlan(value)];
+}
+
+/** "Terminal plan", or "No plan" for an account on none: never "No plan plan". */
+export function planTitle(value: string | null | undefined): string {
+  const plan = canonicalPlan(value);
+  return plan === "free" ? PLAN_LABELS.free : `${PLAN_LABELS[plan]} plan`;
 }
 
 export function planDescription(value: string | null | undefined): string {

@@ -276,7 +276,7 @@ describe("how a code reads", () => {
     expect(couponDurationLabel(coupon())).toBe("First 3 billing cycles");
     expect(couponDurationLabel(coupon({ cycles: 1 }))).toBe("First billing cycle");
     expect(couponDurationLabel(FLAT_FOREVER)).toBe("Every billing cycle");
-    expect(couponPlansLabel(["desk", "pro"])).toBe("Pro, Desk");
+    expect(couponPlansLabel(["desk", "pro"])).toBe("Terminal, Terminal Pro");
     expect(couponIntervalsLabel(["yearly", "monthly"])).toBe("Monthly, yearly");
     expect(couponUsageLabel(coupon())).toBe("3 / 100");
     expect(couponUsageLabel(FLAT_FOREVER)).toBe("7 / no limit");

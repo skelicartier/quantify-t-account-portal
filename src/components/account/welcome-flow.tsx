@@ -21,6 +21,7 @@ import {
   PURCHASES_OPEN_SOON,
   addonOffer,
   addonsForPlan,
+  dataPacksOnRequest,
   heldAddons,
   listedPrice,
   payingPlan,
@@ -69,6 +70,9 @@ type PurchaseItem = {
   message?: string | undefined;
 };
 
+/** `trial`, `paid`, `none` or `owner`, as `me/entitlements` says; null when it was not read. */
+export type WelcomeAccess = "trial" | "paid" | "none" | "owner" | null;
+
 export type WelcomeFlowProps = {
   email: string;
   profile: WelcomeProfile;
@@ -78,8 +82,7 @@ export type WelcomeFlowProps = {
   offers: readonly AccountApiBillingOffer[];
   addonOffers: readonly AccountApiAddonOffer[];
   intent: PurchaseIntent;
-  /** `trial`, `paid`, `none` or `owner`, from the account's entitlements. */
-  access: string | null;
+  access: WelcomeAccess;
   trialEndsAt: string | null;
   /** Set when the account is waiting for approval or was declined: nothing can be bought. */
   held: string | null;
@@ -120,6 +123,17 @@ const ITEM_WORDS: Record<ItemState, string> = {
   skipped: "Skipped",
 };
 
+const PROFILE_FIELDS = [
+  { name: "firstName", label: "First name", autoComplete: "given-name", optional: false },
+  { name: "lastName", label: "Last name", autoComplete: "family-name", optional: false },
+  { name: "company", label: "Firm", autoComplete: "organization", optional: true },
+  { name: "occupation", label: "Role", autoComplete: "organization-title", optional: true },
+  { name: "country", label: "Country", autoComplete: "country-name", optional: true },
+  { name: "phone", label: "Phone", autoComplete: "tel", optional: true },
+] as const;
+
+type ProfileFieldName = (typeof PROFILE_FIELDS)[number]["name"];
+
 function Steps({ current }: { current: Step }) {
   const index = STEPS.findIndex((step) => step.id === current);
   return (
@@ -139,6 +153,11 @@ function Steps({ current }: { current: Step }) {
   );
 }
 
+/**
+ * The profile basics, pre-filled and skippable. The fields are held here rather than left to
+ * the browser: a form action resets an uncontrolled form when it returns, and a refused save
+ * must keep everything typed and mark only the field that is wrong.
+ */
 function ProfileStep({
   email,
   profile,
@@ -150,6 +169,14 @@ function ProfileStep({
   action: WelcomeFlowProps["updateProfile"];
   onDone: () => void;
 }) {
+  const [values, setValues] = useState<Record<ProfileFieldName, string>>(() => ({
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    company: profile.company,
+    occupation: profile.occupation,
+    country: profile.country,
+    phone: profile.phone,
+  }));
   const [state, formAction, pending] = useActionState(
     async (previous: ProfileActionState, formData: FormData) => {
       const next = await action(previous, formData);
@@ -158,12 +185,20 @@ function ProfileStep({
     },
     INITIAL_PROFILE_ACTION_STATE,
   );
+  const formRef = useRef<HTMLFormElement>(null);
   const errors = state.fieldErrors;
   const version = state.profileVersion ?? profile.profileVersion;
-  const error = (name: keyof typeof errors) => errors[name]?.[0];
+  const error = (name: ProfileFieldName) => errors[name]?.[0];
+
+  // Focus goes to the first field the service refused, so the person lands on what to fix.
+  useEffect(() => {
+    if (state.status !== "error") return;
+    const first = PROFILE_FIELDS.find((field) => errors[field.name]?.[0]);
+    if (first) formRef.current?.querySelector<HTMLInputElement>(`[name="${first.name}"]`)?.focus();
+  }, [state, errors]);
 
   return (
-    <form className="form welcome-panel" action={formAction} noValidate>
+    <form ref={formRef} className="form welcome-panel" action={formAction} noValidate>
       <div className="welcome-panel__head">
         <h2 id="welcome-profile-heading">Your profile</h2>
         <p className="quiet">
@@ -181,65 +216,35 @@ function ProfileStep({
         ),
       )}
       <div className="welcome-grid">
-        <Field id="welcome-first-name" label="First name" error={error("firstName")}>
-          <Input
-            id="welcome-first-name"
-            name="firstName"
-            autoComplete="given-name"
-            defaultValue={profile.firstName}
-            invalid={Boolean(error("firstName"))}
-            aria-describedby={describedBy("welcome-first-name", { error: error("firstName") })}
-          />
-        </Field>
-        <Field id="welcome-last-name" label="Last name" error={error("lastName")}>
-          <Input
-            id="welcome-last-name"
-            name="lastName"
-            autoComplete="family-name"
-            defaultValue={profile.lastName}
-            invalid={Boolean(error("lastName"))}
-            aria-describedby={describedBy("welcome-last-name", { error: error("lastName") })}
-          />
-        </Field>
-        <Field id="welcome-company" label="Firm" note="Optional" error={error("company")}>
-          <Input
-            id="welcome-company"
-            name="company"
-            autoComplete="organization"
-            defaultValue={profile.company}
-            invalid={Boolean(error("company"))}
-          />
-        </Field>
-        <Field id="welcome-occupation" label="Role" note="Optional" error={error("occupation")}>
-          <Input
-            id="welcome-occupation"
-            name="occupation"
-            autoComplete="organization-title"
-            defaultValue={profile.occupation}
-            invalid={Boolean(error("occupation"))}
-          />
-        </Field>
-        <Field id="welcome-country" label="Country" note="Optional" error={error("country")}>
-          <Input
-            id="welcome-country"
-            name="country"
-            autoComplete="country-name"
-            defaultValue={profile.country}
-            invalid={Boolean(error("country"))}
-          />
-        </Field>
-        <Field id="welcome-phone" label="Phone" note="Optional" error={error("phone")}>
-          <Input
-            id="welcome-phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            defaultValue={profile.phone}
-            invalid={Boolean(error("phone"))}
-          />
-        </Field>
+        {PROFILE_FIELDS.map((field) => {
+          const id = `welcome-${field.name}`;
+          const message = error(field.name);
+          return (
+            <Field
+              key={field.name}
+              id={id}
+              label={field.label}
+              note={field.optional ? "Optional" : undefined}
+              error={message}
+            >
+              <Input
+                id={id}
+                name={field.name}
+                type={field.name === "phone" ? "tel" : "text"}
+                autoComplete={field.autoComplete}
+                value={values[field.name]}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  setValues((current) => ({ ...current, [field.name]: next }));
+                }}
+                invalid={Boolean(message)}
+                aria-describedby={describedBy(id, { error: message })}
+              />
+            </Field>
+          );
+        })}
       </div>
-      {state.status === "error" && (
+      {state.status !== "idle" && state.status !== "success" && state.message && (
         <Callout role="alert" tone="danger" compact>
           {state.message}
         </Callout>
@@ -260,13 +265,71 @@ function money(amount: number, currency: BillingCurrency): string {
   return formatMoney(amount, currency);
 }
 
+function per(interval: BillingInterval): string {
+  return interval === "yearly" ? "year" : "month";
+}
+
+/**
+ * What the last step says the account has, when nothing was paid for on this visit: the
+ * trial, the plan it already pays for, all access, a review, or nothing yet.
+ */
+function Standing({
+  access,
+  trialEndsAt,
+  held,
+  selling,
+  planName,
+}: {
+  access: WelcomeAccess;
+  trialEndsAt: string | null;
+  held: string | null;
+  selling: boolean;
+  planName: string | null;
+}) {
+  if (held) {
+    return (
+      <Callout role="status" tone="attention" title="Your account is being reviewed">
+        {held} Your seven-day trial of Terminal Pro starts the day it is approved.
+      </Callout>
+    );
+  }
+  if (access === "owner") {
+    return <p>This is the Owner&rsquo;s account: every tab and allowance is open.</p>;
+  }
+  if (access === "trial") {
+    return (
+      <p>
+        Your free trial of Terminal Pro is running
+        {trialEndsAt ? (
+          <>
+            {" "}
+            until <LocalTime value={trialEndsAt} />
+          </>
+        ) : null}
+        . No card was asked for, and nothing is charged until you buy a plan.
+      </p>
+    );
+  }
+  if (access === "paid") {
+    return <p>You are on {planName ?? "a paid plan"}.</p>;
+  }
+  return (
+    <Callout role="status" tone="attention" title={selling ? "No plan yet" : PURCHASES_OPEN_SOON}>
+      {selling
+        ? "Your trial has ended. Choose a plan to open the terminal again."
+        : "Your trial has ended. You will be able to buy a plan here shortly."}
+    </Callout>
+  );
+}
+
 /**
  * The first run after sign-up: the profile basics, then the plan and its add-ons with the price
  * before GST, the GST and the total, then Razorpay's checkout for the plan and each add-on in
- * turn, and what the account now has.
+ * turn, and what the account now has, with the download.
  *
  * Every price on it is the service's price list, the one the website is built from; what is
- * charged is Razorpay's plan, and only the service says a payment went through.
+ * charged is Razorpay's plan, and only the service says a payment went through. While payments
+ * are switched off it says so plainly and lets the person carry on with the trial.
  */
 export function WelcomeFlow(props: WelcomeFlowProps) {
   const {
@@ -342,6 +405,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
         offer.available,
     );
   const addonsHere = pricing ? addonsForPlan(pricing, plan) : [];
+  const onRequest = dataPacksOnRequest(pricing);
   const selectedAddons = addonsHere.filter(
     (addon) =>
       chosenAddons.has(addon.key) &&
@@ -372,6 +436,8 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
     });
   }
   const summary = purchaseSummary(lines);
+  const canPay = purchasable && lines.length > 0 && (!buyPlan || planBuyable);
+  const planName = current && pricing ? (publicPlan(pricing, current)?.name ?? null) : null;
 
   function toggleAddon(key: string, on: boolean) {
     setChosenAddons((previous) => {
@@ -438,6 +504,19 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
 
   const failed = items.find((item) => item.state === "failed");
   const paidItems = items.filter((item) => item.state === "done" || item.state === "scheduled");
+  const boughtNow = paidItems.length > 0;
+  // The desktop app is for an account that can use it: on a trial, a plan, or the Owner's. The
+  // download page checks again.
+  const mayDownload =
+    !held && (boughtNow || access === "trial" || access === "paid" || access === "owner");
+  // A way past the plans without paying: carry on with the trial, keep the plan already held,
+  // or (payments off, or under review) simply finish.
+  const finishLabel =
+    access === "trial"
+      ? "Continue with the trial"
+      : access === "paid" || access === "owner" || held || !selling
+        ? "Finish"
+        : null;
 
   return (
     <div className="welcome">
@@ -461,22 +540,19 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                 Your free trial of Terminal Pro runs until <LocalTime value={trialEndsAt} />. No
                 card was asked for, and nothing is charged until you buy.
               </p>
-            ) : access === "paid" && current ? (
-              <p className="quiet">
-                You are paying for {publicPlan(pricing!, current)?.name ?? "a plan"}. Add to it
-                below.
-              </p>
+            ) : access === "paid" && planName ? (
+              <p className="quiet">You are on {planName}. Add to it below, or change it.</p>
             ) : (
               <p className="quiet">
-                Prices are before GST for India. International customers pay in US dollars, with no
-                GST.
+                Prices in rupees are before 18% GST. International customers pay in US dollars, with
+                no GST.
               </p>
             )}
           </div>
 
           {held && (
             <Callout role="status" tone="attention" title="Your account is being reviewed">
-              {held}
+              {held} The prices are below; buying opens once the account is approved.
             </Callout>
           )}
           {!held && !selling && (
@@ -553,7 +629,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                             <span className="num">{cell.display}</span>
                             <span className="quiet">
                               {" "}
-                              / {interval === "yearly" ? "year" : "month"}
+                              / {per(interval)}
                               {currency === "INR" ? " + GST" : ""}
                             </span>
                           </>
@@ -571,7 +647,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                 })}
               </fieldset>
 
-              {addonsHere.length > 0 && (
+              {(addonsHere.length > 0 || onRequest) && (
                 <fieldset className="welcome-addons">
                   <legend className="welcome-addons__legend">Add-ons</legend>
                   {addonsHere.map((addon) => {
@@ -581,7 +657,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                       Boolean(addonOffer(addonOffers, addon.key, interval, currency));
                     const have = owned.has(addon.key);
                     const priceText = cell
-                      ? `${cell.display} / ${interval === "yearly" ? "year" : "month"}${currency === "INR" ? " + GST" : ""}`
+                      ? `${cell.display} / ${per(interval)}${currency === "INR" ? " + GST" : ""}`
                       : "Price to be announced";
                     return (
                       <Checkbox
@@ -589,12 +665,22 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                         id={`welcome-addon-${addon.key}`}
                         label={`${addon.name} · ${have ? "You have this" : priceText}`}
                         description={addon.description}
-                        checked={have || chosenAddons.has(addon.key)}
+                        checked={have || (onSale && chosenAddons.has(addon.key))}
                         disabled={have || !onSale || !selling}
                         onChange={(event) => toggleAddon(addon.key, event.currentTarget.checked)}
                       />
                     );
                   })}
+                  {onRequest && (
+                    <p className="welcome-addons__request">
+                      <span className="welcome-addons__request-name">{onRequest.label}</span>
+                      <span className="quiet">
+                        {" · "}
+                        {onRequest.status}:{" "}
+                        <a href={`mailto:${onRequest.contactEmail}`}>{onRequest.contactEmail}</a>
+                      </span>
+                    </p>
+                  )}
                 </fieldset>
               )}
 
@@ -628,7 +714,7 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                         </td>
                       </tr>
                       <tr className="welcome-summary__total">
-                        <th scope="row">Total {interval === "yearly" ? "a year" : "a month"}</th>
+                        <th scope="row">Total a {per(interval)}</th>
                         <td className="num">{money(summary.total, currency)}</td>
                       </tr>
                     </tbody>
@@ -642,13 +728,19 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
               </div>
 
               <div className="form-actions">
-                <Button
-                  variant="primary"
-                  onClick={startPaying}
-                  disabled={!purchasable || lines.length === 0 || (buyPlan && !planBuyable)}
-                >
-                  {lines.length > 1 ? `Pay for ${lines.length} items` : "Continue to payment"}
-                </Button>
+                {purchasable && (
+                  <Button variant="primary" onClick={startPaying} disabled={!canPay}>
+                    {lines.length > 1 ? `Pay for ${lines.length} items` : "Continue to payment"}
+                  </Button>
+                )}
+                {finishLabel && (
+                  <Button
+                    variant={purchasable ? "default" : "primary"}
+                    onClick={() => setStep("done")}
+                  >
+                    {finishLabel}
+                  </Button>
+                )}
                 <Button variant="ghost" onClick={() => setStep("profile")}>
                   Back
                 </Button>
@@ -661,6 +753,13 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
                 . Monthly plans can be cancelled at any time; yearly plans are billed upfront.
               </p>
             </>
+          )}
+          {!pricing && finishLabel && (
+            <div className="form-actions">
+              <Button variant="primary" onClick={() => setStep("done")}>
+                {finishLabel}
+              </Button>
+            </div>
           )}
         </section>
       )}
@@ -721,32 +820,53 @@ export function WelcomeFlow(props: WelcomeFlowProps) {
       {step === "done" && (
         <section className="welcome-panel" aria-labelledby="welcome-done-heading">
           <div className="welcome-panel__head">
-            <h2 id="welcome-done-heading">You are set up</h2>
-            <p className="quiet">Payment confirmed. This is what the account has now.</p>
+            <h2 id="welcome-done-heading">{boughtNow ? "You are set up" : "Where you stand"}</h2>
+            {boughtNow && (
+              <p className="quiet">Payment confirmed. This is what the account has now.</p>
+            )}
           </div>
-          <ul className="welcome-owned">
-            {paidItems.map((item) => (
-              <li key={item.key}>
-                <strong>{item.name}</strong>
-                <span className="quiet">
-                  {item.state === "scheduled"
-                    ? " · starts when your current paid period ends"
-                    : " · active"}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="quiet">
-            Sign in to the desktop app with this account and your plan is there. Receipts and
-            invoices are under Subscription.
-          </p>
+          {boughtNow ? (
+            <ul className="welcome-owned">
+              {paidItems.map((item) => (
+                <li key={item.key}>
+                  <strong>{item.name}</strong>
+                  <span className="quiet">
+                    {item.state === "scheduled"
+                      ? " · starts when your current paid period ends"
+                      : " · active"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Standing
+              access={access}
+              trialEndsAt={trialEndsAt}
+              held={held}
+              selling={selling}
+              planName={planName}
+            />
+          )}
+          {mayDownload && (
+            <p className="quiet">
+              Install the desktop app and sign in with this account: your plan is there. Receipts,
+              add-ons and invoices are under Subscription.
+            </p>
+          )}
           <div className="form-actions">
-            <ButtonLink href={DOWNLOAD_PATH} variant="primary">
-              Download the app
-            </ButtonLink>
-            <ButtonLink href="/account/subscription" variant="ghost">
+            {mayDownload && (
+              <ButtonLink href={DOWNLOAD_PATH} variant="primary">
+                Download the app
+              </ButtonLink>
+            )}
+            <ButtonLink href="/account/subscription" variant={mayDownload ? "ghost" : "primary"}>
               Subscription
             </ButtonLink>
+            {!boughtNow && (
+              <Button variant="ghost" onClick={() => setStep("plan")}>
+                Back to plans
+              </Button>
+            )}
           </div>
         </section>
       )}

@@ -11,7 +11,8 @@ import { WelcomeFlow, type WelcomeProfile } from "@/components/account/welcome-f
 import { PageHeader } from "@/components/shell/page-header";
 import { ACCESS_MESSAGES } from "@/lib/account/access";
 import { parsePurchaseIntent } from "@/lib/account/commerce";
-import { getCurrentAccessHold } from "@/lib/dal/access";
+import { AccountApiUnavailableError } from "@/lib/admin/account-api";
+import { AccountAccessHeldError, getCurrentAccessHold } from "@/lib/dal/access";
 import { requireCurrentProfile } from "@/lib/dal/account";
 import { getBilling, getPublicPricing } from "@/lib/dal/billing";
 import { requireCurrentSubscription } from "@/lib/dal/subscription";
@@ -21,6 +22,21 @@ export const metadata: Metadata = { title: "Welcome" };
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+
+/**
+ * The account's entitlements, or null when they cannot be read now: the page still sells.
+ * Anything else (a redirect to sign in) is let through.
+ */
+async function readSubscription() {
+  try {
+    return await requireCurrentSubscription();
+  } catch (error) {
+    if (error instanceof AccountAccessHeldError || error instanceof AccountApiUnavailableError) {
+      return null;
+    }
+    throw error;
+  }
+}
 
 /** The basics the first step edits, and the rest of the profile, sent back as it is. */
 function welcomeProfile(profile: AccountProfileDto): WelcomeProfile {
@@ -61,7 +77,7 @@ export default async function WelcomePage({
   const [pricing, billing, subscription] = await Promise.all([
     getPublicPricing(),
     hold ? Promise.resolve(null) : getBilling(),
-    hold ? Promise.resolve(null) : requireCurrentSubscription().catch(() => null),
+    hold ? Promise.resolve(null) : readSubscription(),
   ]);
   const ready = billing?.status === "ready" ? billing.data : null;
   const entitlements = subscription?.entitlements ?? null;
