@@ -25,8 +25,8 @@ function Actions({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Where the confirmation email's button lands. The token was already spent by
- * /auth/confirm, so this page only states the outcome and points at sign-in; a desktop
+ * Where the press on /auth/confirm lands. The token was already spent by that page's
+ * button, so this page only states the outcome and points at sign-in; a desktop
  * handoff and a plan chosen on the website that survived sign-up ride along, so the app
  * can be connected, or the plan bought, right after.
  */

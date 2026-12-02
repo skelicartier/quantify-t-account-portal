@@ -46,6 +46,7 @@ export const SAME_ORIGIN_SERVER_ACTION_PATHS = [
   "src/app/admin/secrets/actions.ts",
   "src/app/admin/support/actions.ts",
   "src/app/admin/users/[userId]/actions.ts",
+  "src/app/auth/confirm/actions.ts",
   "src/app/connect/desktop/actions.ts",
   "src/app/forgot-password/actions.ts",
   "src/app/login/actions.ts",
@@ -358,7 +359,8 @@ export function analyzePortalAuthLifecycle({
   if (!sessionQuery || !sessionLifecycle || !accountDal || !adminAccess) return null;
 
   const confirmFile = sourceFile(confirmRoute);
-  const confirmBody = functionBody(confirmFile, "GET");
+  // The confirmation link only opens a page; the token is spent by the button's action.
+  const confirmBody = functionBody(confirmFile, "confirmEmailAddress");
   const resetBody = functionBody(sourceFile(resetAction), "resetPassword");
   const turnstileBody = functionBody(sourceFile(turnstileField), "TurnstileField");
   if (!confirmBody || !resetBody || !turnstileBody) return null;
@@ -432,7 +434,9 @@ export function analyzePortalAuthLifecycle({
       ]) &&
       confirmConfigIndex >= 0 &&
       confirmEmailIndex >= 0 &&
-      confirmConfigIndex < confirmEmailIndex,
+      confirmConfigIndex < confirmEmailIndex &&
+      callIndex(confirmCalls, "requireSameOriginServerAction") >= 0 &&
+      callIndex(confirmCalls, "requireSameOriginServerAction") < confirmEmailIndex,
     callbackIssuesRecoveryAuthorization:
       includesEvery(resetText, [
         'formData.get("token")',

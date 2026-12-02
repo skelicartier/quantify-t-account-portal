@@ -5,7 +5,7 @@
  *   the website's Buy link  /signup?plan=terminal-pro&interval=month&currency=INR&addons=ai-plus
  *   -> the sign-up action, which sends `plan_intent`
  *   -> the confirmation email's link, which the service builds with the plan on it
- *   -> /auth/confirm, which carries the plan on to sign-in
+ *   -> /auth/confirm, a page whose button confirms the address and carries the plan on to sign-in
  *   -> sign-in, which lands on /account/welcome with the plan
  *   -> the welcome page, with Terminal Pro and AI Plus pre-selected
  *   -> checkout for the plan and the add-on, and the service's confirmation
@@ -43,8 +43,14 @@ import { AzureAuthClient } from "@/lib/azure-auth-client";
 
 const mocks = vi.hoisted(() => ({ api: "" }));
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ set: vi.fn(), get: vi.fn() }) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ set: vi.fn(), get: vi.fn() }),
+  headers: async () => new Headers(),
+}));
 vi.mock("next/navigation", () => ({
+  redirect: (destination: string) => {
+    throw new Error(`NEXT_REDIRECT:${destination}`);
+  },
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/account/welcome",
   useSearchParams: () => new URLSearchParams(),
@@ -69,7 +75,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { signup } from "@/app/signup/actions";
-import { GET as confirm } from "@/app/auth/confirm/route";
+import { confirmEmailAddress } from "@/app/auth/confirm/actions";
+import ConfirmEmailPage from "@/app/auth/confirm/page";
 
 const BUY_LINK = {
   plan: "terminal-pro",
@@ -190,10 +197,24 @@ describe.each(MODES)("the purchase journey: $name", (mode) => {
     expect(link.searchParams.get("plan")).toBe("terminal-pro");
     expect(link.searchParams.get("addons")).toBe("ai-plus");
 
-    // 4. /auth/confirm confirms the address and carries the plan on to the "verified" page.
-    const confirmed = await confirm(new Request(link.toString()));
-    expect(confirmed.status).toBe(303);
-    const verified = new URL(confirmed.headers.get("location")!);
+    // 4. /auth/confirm opens a page; its button confirms the address and carries the plan on
+    // to the "verified" page.
+    const opened = render(
+      await ConfirmEmailPage({
+        searchParams: Promise.resolve(Object.fromEntries(link.searchParams)),
+      }),
+    );
+    const pressed = new FormData();
+    for (const input of opened.container.querySelectorAll("form input")) {
+      pressed.append((input as HTMLInputElement).name, (input as HTMLInputElement).value);
+    }
+    opened.unmount();
+    const landed = await confirmEmailAddress(pressed).then(
+      () => "",
+      (error: unknown) => (error instanceof Error ? error.message : ""),
+    );
+    expect(landed).toMatch(/^NEXT_REDIRECT:\/auth\/confirmed/u);
+    const verified = new URL(landed.slice("NEXT_REDIRECT:".length), "http://localhost");
     expect(verified.pathname).toBe("/auth/confirmed");
     expect(Object.fromEntries(verified.searchParams)).toMatchObject(BUY_LINK);
 

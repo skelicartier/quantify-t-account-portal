@@ -97,7 +97,7 @@ async function collectSnapshot(): Promise<RepositorySnapshot> {
     adminAccess,
     actionOrigin,
   ] = await Promise.all([
-    readKnownFile(resolve(portalRoot, "src/app/auth/confirm/route.ts")),
+    readKnownFile(resolve(portalRoot, "src/app/auth/confirm/actions.ts")),
     readKnownFile(resolve(portalRoot, "src/app/reset-password/actions.ts")),
     readKnownFile(resolve(portalRoot, "src/components/auth/turnstile-field.tsx")),
     readKnownFile(resolve(portalRoot, "src/app/account/security/actions.ts")),

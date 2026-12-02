@@ -62,17 +62,17 @@ vi.mock("@/lib/azure-auth-client", async (importOriginal) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  redirect: () => {
-    throw new Error("NEXT_REDIRECT");
+  redirect: (destination: string) => {
+    throw new Error(`NEXT_REDIRECT:${destination}`);
   },
 }));
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
+vi.mock("next/headers", () => ({ cookies: mocks.cookies, headers: async () => new Headers() }));
 
 import { login } from "@/app/login/actions";
 import { signup } from "@/app/signup/actions";
 import { requestPasswordRecovery } from "@/app/forgot-password/actions";
 import { resetPassword } from "@/app/reset-password/actions";
-import { GET as confirmEmailRoute } from "@/app/auth/confirm/route";
+import { confirmEmailAddress } from "@/app/auth/confirm/actions";
 
 const LIMITED = new AzureAuthError({
   status: 429,
@@ -305,23 +305,34 @@ describe("spending a recovery token", () => {
   });
 });
 
-describe("opening a confirmation link", () => {
-  const url = "https://console.example/auth/confirm?token=abc";
+describe("pressing Confirm my email", () => {
+  function confirmForm(): FormData {
+    const form = new FormData();
+    form.set("token", "abc");
+    return form;
+  }
+
+  async function landing(): Promise<string> {
+    return confirmEmailAddress(confirmForm()).then(
+      () => "",
+      (error: unknown) => (error instanceof Error ? error.message : ""),
+    );
+  }
+
+  beforeEach(() => {
+    mocks.requireSameOrigin.mockResolvedValue(undefined);
+    mocks.cookies.mockResolvedValue({ set: vi.fn() });
+  });
 
   it("does not call a limited attempt a dead link", async () => {
     mocks.confirmEmail.mockRejectedValue(LIMITED);
 
-    const response = await confirmEmailRoute(new Request(url));
-
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location") ?? "").toContain("reason=too-many-attempts");
+    expect(await landing()).toContain("reason=too-many-attempts");
   });
 
   it("still calls a dead link dead", async () => {
     mocks.confirmEmail.mockRejectedValue(new Error("expired"));
 
-    const response = await confirmEmailRoute(new Request(url));
-
-    expect(response.headers.get("location") ?? "").toContain("reason=invalid-confirm-link");
+    expect(await landing()).toContain("reason=invalid-confirm-link");
   });
 });

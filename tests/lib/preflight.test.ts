@@ -37,16 +37,17 @@ CREATE TABLE dbo.usage_events ([event_id] uniqueidentifier NOT NULL);
 `;
 
 const TASK7_CONFIRM_ROUTE = `
-  async function GET(request) {
-    const tokens = new URL(request.url).searchParams.getAll("token");
+  async function confirmEmailAddress(formData) {
+    await requireSameOriginServerAction();
+    const tokens = formData.getAll("token");
     const token = tokens.length === 1 ? tokens[0]?.trim() : "";
-    if (!token || token.length > 4_096) return Response.redirect("/auth/confirmed?reason=invalid-confirm-link");
+    if (!token || token.length > 4_096) redirect("/auth/confirmed?reason=invalid-confirm-link");
     try {
       const config = getAzureAuthConfig();
       await new AzureAuthClient(config.apiUrl).confirmEmail(token);
-      return Response.redirect("/auth/confirmed");
+      redirect("/auth/confirmed");
     } catch {}
-    return Response.redirect("/auth/confirmed?reason=invalid-confirm-link");
+    redirect("/auth/confirmed?reason=invalid-confirm-link");
   }
 `;
 
@@ -435,7 +436,7 @@ describe("preflight audit", () => {
           await clearPortalSupabaseAuthCookies();
           await clearRecoveryAuthorization();
         }
-        async function GET() {
+        async function confirmEmailAddress() {
           const result = await supabase.auth.exchangeCodeForSession(parsed.data.code);
           const destination = parsed.data.flow === "recovery" ? "/reset-password" : "/account";
           await issueRecoveryAuthorization({ userId: result.data.user.id });
@@ -458,7 +459,7 @@ describe("preflight audit", () => {
           await clearPortalSupabaseAuthCookies();
           await clearRecoveryAuthorization();
         }
-        async function GET() {
+        async function confirmEmailAddress() {
           const result = await supabase.auth.exchangeCodeForSession(parsed.data.code);
           const redirectType = "redirectType" in result.data ? result.data.redirectType : undefined;
           const destination = resolveTrustedAuthDestination(parsed.data.flow, redirectType);
