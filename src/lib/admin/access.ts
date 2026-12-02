@@ -1121,11 +1121,13 @@ export const getAdminUserDetailAccess = cache(
     }
 
     try {
-      const detail = await fetchAccountApiAdminUser(accessToken, userId);
-      // The account itself must render even when the counters are unreadable: a usage
-      // outage is not a reason to hide someone's sessions, role and activity. Billing and
-      // the resolved allowances the same: each is read beside them and degrades on its own.
-      const [usage, billing, entitlements, profile, support] = await Promise.all([
+      // Every read is independent, so they travel together; the page used to wait for the
+      // account before it asked for anything else. The account itself must render even when
+      // the counters are unreadable: a usage outage is not a reason to hide someone's
+      // sessions, role and activity. Billing and the resolved allowances the same: each is
+      // read beside them and degrades on its own. Only the account read can fail the page.
+      const [detail, usage, billing, entitlements, profile, support] = await Promise.all([
+        fetchAccountApiAdminUser(accessToken, userId),
         fetchAccountApiAdminUserUsage(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserBilling(accessToken, userId).catch(() => null),
         fetchAccountApiAdminUserEntitlements(accessToken, userId).catch(() => null),
