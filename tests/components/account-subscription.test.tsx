@@ -234,7 +234,9 @@ describe("AccountSubscription", () => {
     const { rerender } = render(<AccountSubscription view={view} now={NOW} />);
 
     const history = screen.getByRole("table", { name: "Changes to your plan" });
-    expect(within(history).getByRole("row", { name: /Allowance changed by Quantify Terminal/iu })).toBeVisible();
+    expect(
+      within(history).getByRole("row", { name: /Allowance changed by Quantify Terminal/iu }),
+    ).toBeVisible();
 
     rerender(
       <AccountSubscription view={{ ...view, history: [], historyUnavailable: true }} now={NOW} />,

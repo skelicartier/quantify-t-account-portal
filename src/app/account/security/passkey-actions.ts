@@ -177,7 +177,10 @@ export async function finishPasskeyRegistration(
     if (!current) return SIGNED_OUT;
     await completeAccountApiPasskeyRegistration(
       current.accessToken,
-      { name: parsedName.data.trim().slice(0, PASSKEY_NAME_MAX), credential: parsedCredential.data },
+      {
+        name: parsedName.data.trim().slice(0, PASSKEY_NAME_MAX),
+        credential: parsedCredential.data,
+      },
       key(),
     );
     refresh();

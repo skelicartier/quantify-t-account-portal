@@ -115,16 +115,44 @@ describe("adding a passkey", () => {
 
 describe("what each refusal says", () => {
   it.each([
-    [refusal(401, "unauthenticated", { reason: "invalid credentials" }), "password", /not correct/u],
+    [
+      refusal(401, "unauthenticated", { reason: "invalid credentials" }),
+      "password",
+      /not correct/u,
+    ],
     [refusal(401, "unauthenticated", { reason: "token expired" }), "signed-out", /sign in again/iu],
-    [refusal(429, "rate_limited", { retry_after_seconds: 60 }), "rate-limited", /too many attempts/iu],
-    [refusal(403, "second_factor_required", { second_factor: "passkey", fresh: true }), "needs-passkey", /already has/u],
-    [refusal(403, "second_factor_required", { second_factor: "enrol" }), "needs-enrolment", /add a passkey/iu],
-    [refusal(400, "malformed_request", { origin: "not a console address" }), "address", /this address/u],
+    [
+      refusal(429, "rate_limited", { retry_after_seconds: 60 }),
+      "rate-limited",
+      /too many attempts/iu,
+    ],
+    [
+      refusal(403, "second_factor_required", { second_factor: "passkey", fresh: true }),
+      "needs-passkey",
+      /already has/u,
+    ],
+    [
+      refusal(403, "second_factor_required", { second_factor: "enrol" }),
+      "needs-enrolment",
+      /add a passkey/iu,
+    ],
+    [
+      refusal(400, "malformed_request", { origin: "not a console address" }),
+      "address",
+      /this address/u,
+    ],
     [refusal(400, "malformed_request", { challenge: "expired" }), "expired", /start again/iu],
-    [refusal(400, "malformed_request", { passkeys: "an account holds at most 10" }), "refused", /remove one first/iu],
+    [
+      refusal(400, "malformed_request", { passkeys: "an account holds at most 10" }),
+      "refused",
+      /remove one first/iu,
+    ],
     [refusal(403, "forbidden", { session: "no session" }), "signed-out", /sign in again/iu],
-    [refusal(403, "forbidden", { passkey: "that passkey did not verify" }), "refused", /not accepted/u],
+    [
+      refusal(403, "forbidden", { passkey: "that passkey did not verify" }),
+      "refused",
+      /not accepted/u,
+    ],
     [refusal(503, "upstream_unavailable"), "unavailable", /temporarily unavailable/u],
     [new Error("socket hang up"), "unavailable", /temporarily unavailable/u],
   ])("%o", async (failure, reason, message) => {
@@ -163,7 +191,10 @@ describe("proving and removing", () => {
   });
 
   it("carries the device's answer back and refreshes what the pages show", async () => {
-    await expect(finishPasskeyVerification(CREDENTIAL)).resolves.toEqual({ status: "ok", value: null });
+    await expect(finishPasskeyVerification(CREDENTIAL)).resolves.toEqual({
+      status: "ok",
+      value: null,
+    });
     expect(mocks.verify.mock.calls[0]![1]).toEqual({ credential: CREDENTIAL });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/passkey");
   });

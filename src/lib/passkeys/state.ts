@@ -22,8 +22,7 @@ export type PasskeyState = {
 
 /** What a passkey step answers: done, or one sentence saying why not. */
 export type PasskeyStepResult<T = null> =
-  | { status: "ok"; value: T }
-  | { status: "error"; message: string; reason: PasskeyRefusal };
+  { status: "ok"; value: T } | { status: "error"; message: string; reason: PasskeyRefusal };
 
 export type PasskeyRefusal =
   | "password"

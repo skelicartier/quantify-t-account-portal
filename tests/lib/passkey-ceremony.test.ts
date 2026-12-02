@@ -51,14 +51,20 @@ describe("proving a passkey", () => {
   });
 
   it("stops at the service's refusal without touching the device", async () => {
-    mocks.beginVerification.mockResolvedValue({ status: "error", reason: "signed-out", message: "Sign in again." });
+    mocks.beginVerification.mockResolvedValue({
+      status: "error",
+      reason: "signed-out",
+      message: "Sign in again.",
+    });
 
     await expect(provePasskey()).resolves.toMatchObject({ reason: "signed-out" });
     expect(mocks.getPasskey).not.toHaveBeenCalled();
   });
 
   it("turns a dismissed prompt into a sentence, not an exception", async () => {
-    mocks.getPasskey.mockRejectedValue(new PasskeyBrowserError("cancelled", "The passkey prompt was dismissed."));
+    mocks.getPasskey.mockRejectedValue(
+      new PasskeyBrowserError("cancelled", "The passkey prompt was dismissed."),
+    );
 
     await expect(provePasskey()).resolves.toEqual({
       status: "error",
@@ -99,9 +105,15 @@ describe("adding a passkey", () => {
 
   it("adds nothing when the existing passkey is not proved", async () => {
     mocks.beginRegistration.mockResolvedValue(NEEDS_PASSKEY);
-    mocks.finishVerification.mockResolvedValue({ status: "error", reason: "refused", message: "Not accepted." });
+    mocks.finishVerification.mockResolvedValue({
+      status: "error",
+      reason: "refused",
+      message: "Not accepted.",
+    });
 
-    await expect(addPasskey({ password: "pw", name: "Phone" })).resolves.toMatchObject({ message: "Not accepted." });
+    await expect(addPasskey({ password: "pw", name: "Phone" })).resolves.toMatchObject({
+      message: "Not accepted.",
+    });
     expect(mocks.createPasskey).not.toHaveBeenCalled();
     expect(mocks.finishRegistration).not.toHaveBeenCalled();
   });
@@ -109,14 +121,22 @@ describe("adding a passkey", () => {
   it("does not loop when the service keeps asking", async () => {
     mocks.beginRegistration.mockResolvedValue(NEEDS_PASSKEY);
 
-    await expect(addPasskey({ password: "pw", name: "Phone" })).resolves.toMatchObject({ reason: "needs-passkey" });
+    await expect(addPasskey({ password: "pw", name: "Phone" })).resolves.toMatchObject({
+      reason: "needs-passkey",
+    });
     expect(mocks.beginRegistration).toHaveBeenCalledTimes(2);
   });
 
   it("reports a wrong password as it stands", async () => {
-    mocks.beginRegistration.mockResolvedValue({ status: "error", reason: "password", message: "That password is not correct." });
+    mocks.beginRegistration.mockResolvedValue({
+      status: "error",
+      reason: "password",
+      message: "That password is not correct.",
+    });
 
-    await expect(addPasskey({ password: "no", name: "" })).resolves.toMatchObject({ reason: "password" });
+    await expect(addPasskey({ password: "no", name: "" })).resolves.toMatchObject({
+      reason: "password",
+    });
     expect(mocks.createPasskey).not.toHaveBeenCalled();
   });
 });

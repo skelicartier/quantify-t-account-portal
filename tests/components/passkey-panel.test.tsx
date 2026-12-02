@@ -15,7 +15,12 @@ vi.mock("@/lib/passkeys/ceremony", () => ({
   provePasskey: mocks.provePasskey,
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace, push: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({
+    refresh: mocks.refresh,
+    replace: mocks.replace,
+    push: vi.fn(),
+    prefetch: vi.fn(),
+  }),
 }));
 
 import { PasskeyPanel } from "@/components/account/passkey-panel";
@@ -72,7 +77,10 @@ describe("PasskeyPanel", () => {
     await user.type(screen.getByLabelText("Current password"), "correct horse");
     await user.click(screen.getByRole("button", { name: "Add a passkey" }));
 
-    expect(mocks.addPasskey).toHaveBeenCalledWith({ password: "correct horse", name: "MacBook Touch ID" });
+    expect(mocks.addPasskey).toHaveBeenCalledWith({
+      password: "correct horse",
+      name: "MacBook Touch ID",
+    });
     expect(await screen.findByRole("status")).toHaveTextContent(/passkey added/i);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Current password")).toHaveValue("");

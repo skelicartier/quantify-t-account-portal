@@ -23,7 +23,10 @@ const credentials = { create: vi.fn(), get: vi.fn() };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.defineProperty(window, "PublicKeyCredential", { value: function () {}, configurable: true });
+  Object.defineProperty(window, "PublicKeyCredential", {
+    value: function () {},
+    configurable: true,
+  });
   Object.defineProperty(navigator, "credentials", { value: credentials, configurable: true });
 });
 
@@ -93,7 +96,11 @@ describe("making and proving a passkey", () => {
       response: { clientDataJSON: bytes(3), attestationObject: bytes(4, 5) },
     });
 
-    const made = await createPasskey({ challenge: "AQID", rp: { id: "console.example.test" }, user: { id: "Bwc" } });
+    const made = await createPasskey({
+      challenge: "AQID",
+      rp: { id: "console.example.test" },
+      user: { id: "Bwc" },
+    });
 
     expect(made).toEqual({
       id: "cred-1",

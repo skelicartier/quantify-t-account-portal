@@ -11,7 +11,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 vi.mock("next/link", () => ({
-  default: ({ prefetch, children, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => {
+  default: ({
+    prefetch,
+    children,
+    ...rest
+  }: Record<string, unknown> & { children?: React.ReactNode }) => {
     nextLink.props.push({ prefetch, ...rest });
     return <a {...(rest as Record<string, string>)}>{children}</a>;
   },
@@ -158,7 +162,10 @@ describe("a pressed link answers at once", () => {
       });
 
       expect(document.querySelector(".page-veil")).toBeNull();
-      expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -192,7 +199,9 @@ describe("where the console's server runs", () => {
   it("is Mumbai, beside the Account API and its database", () => {
     // Every page makes several calls to the Account API. From the default region
     // (Washington) each one crossed the world and back.
-    const config = JSON.parse(readFileSync(join(ROOT, "vercel.json"), "utf8")) as { regions?: string[] };
+    const config = JSON.parse(readFileSync(join(ROOT, "vercel.json"), "utf8")) as {
+      regions?: string[];
+    };
 
     expect(config.regions).toEqual(["bom1"]);
   });
