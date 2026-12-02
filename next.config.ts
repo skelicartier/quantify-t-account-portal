@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { releaseUploadOrigin } from "./src/lib/security/release-upload-origin";
+
 const developmentScriptSource = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
 /**
@@ -18,8 +20,12 @@ const SUBSCRIPTION_PAGE = "/account/subscription";
 /** The first-run page after sign-up, which takes the first payment. */
 const WELCOME_PAGE = "/account/welcome";
 
-function contentSecurityPolicy(razorpay: boolean): string {
+/** The page whose browser uploads an installer straight to the private bucket. */
+const RELEASES_PAGE = "/admin/releases";
+
+function contentSecurityPolicy(razorpay: boolean, uploadOrigin: string | null = null): string {
   const extra = (sources: string) => (razorpay ? ` ${sources}` : "");
+  const upload = uploadOrigin ? ` ${uploadOrigin}` : "";
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -35,7 +41,9 @@ function contentSecurityPolicy(razorpay: boolean): string {
     // Razorpay's checkout), and to nothing else: every call to the Account API is made on the
     // server. A wildcard host here is somewhere a script could send data, and anybody can host
     // a site under a cloud provider's shared domain.
-    `connect-src 'self' https://challenges.cloudflare.com${extra(RAZORPAY_CONNECT)}`,
+    // On Admin > Releases alone, also the bucket's exact origin, where the installer upload
+    // PUTs the file (src/lib/security/release-upload-origin.ts).
+    `connect-src 'self' https://challenges.cloudflare.com${extra(RAZORPAY_CONNECT)}${upload}`,
     "upgrade-insecure-requests",
   ].join("; ");
 }
@@ -88,11 +96,27 @@ const nextConfig: NextConfig = {
     staleTimes: { dynamic: 30, static: 180 },
   },
   async headers() {
+    const uploadOrigin = releaseUploadOrigin();
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
       },
+      // After the rule above, so this page's policy replaces that one. Without the origin set,
+      // there is no rule and the page keeps the ordinary policy.
+      ...(uploadOrigin
+        ? [
+            {
+              source: RELEASES_PAGE,
+              headers: [
+                {
+                  key: "Content-Security-Policy",
+                  value: contentSecurityPolicy(false, uploadOrigin),
+                },
+              ],
+            },
+          ]
+        : []),
       // After the rule above, so its policy replaces that one on this page and nowhere else:
       // of two rules setting one header, the later wins.
       {
