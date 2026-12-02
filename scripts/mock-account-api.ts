@@ -3681,10 +3681,11 @@ const server = createServer(async (request, response) => {
           download: {
             available: true,
             private: true,
-            encrypted: true,
+            // The service writes the export as plain JSON.
+            encrypted: false,
             source_locked: true,
-            content_type: "application/octet-stream",
-            filename: "quantify-account-export-24000000-0000-4000-8000-000000000001.json.enc",
+            content_type: "application/json",
+            filename: "quantify-account-export-24000000-0000-4000-8000-000000000001.json",
             expires_at: new Date(Date.now() + 900_000).toISOString().replace(/\.\d{3}Z$/u, "Z"),
             ttl_seconds: 900,
             byte_count: 48_213,
@@ -3697,6 +3698,50 @@ const server = createServer(async (request, response) => {
         active: activeDeletion(lifecycle.requests),
         requests: lifecycle.requests,
       },
+    });
+  }
+  // A ready export's short-lived signed link, for its owner only; the bytes come from the
+  // private store, never through the console.
+  const exportDownload = route.match(/^account\/exports\/([0-9a-f-]{36})\/download$/u);
+  if (exportDownload && method === "GET") {
+    const exportId = exportDownload[1]!;
+    if (exportId !== "24000000-0000-4000-8000-000000000001") {
+      return fail(response, 404, "not_found", "No such export.");
+    }
+    const expiresAt = new Date(Date.now() + 86_400_000 * 6)
+      .toISOString()
+      .replace(/\.\d{3}Z$/u, "Z");
+    return ok(response, {
+      generated_at: iso(0),
+      export: {
+        id: exportId,
+        format: "json",
+        status: "ready",
+        requested_at: iso(60 * 30),
+        generated_at: iso(60 * 29),
+        expires_at: expiresAt,
+        attempts: 1,
+        max_attempts: 3,
+        next_attempt_at: "",
+        last_error: "",
+        byte_count: 48_213,
+        sections: ["profile", "sessions", "activity"],
+        download: {
+          available: true,
+          private: true,
+          encrypted: false,
+          source_locked: true,
+          content_type: "application/json",
+          filename: `quantify-account-export-${exportId}.json`,
+          expires_at: new Date(Date.now() + 900_000).toISOString().replace(/\.\d{3}Z$/u, "Z"),
+          ttl_seconds: 900,
+          byte_count: 48_213,
+          sha256: "b".repeat(64),
+          url: `https://qt-mock-private.s3.ap-south-1.amazonaws.com/exports/${exportId}.json?X-Amz-Signature=mock`,
+        },
+      },
+      event: { id: randomUUID(), event_type: "account.export_download_requested" },
+      legacy_mirrored: false,
     });
   }
   if (route === "account/exports/request") {

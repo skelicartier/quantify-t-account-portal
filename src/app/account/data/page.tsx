@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import {
   cancelAccountDeletion,
+  downloadAccountExport,
   requestAccountDeletion,
   requestAccountExport,
 } from "@/app/account/data/actions";
@@ -20,6 +21,7 @@ export default async function AccountDataPage() {
       requestExportAction={requestAccountExport}
       requestDeletionAction={requestAccountDeletion}
       cancelDeletionAction={cancelAccountDeletion}
+      downloadExportAction={downloadAccountExport}
       now={requestNow()}
     />
   );

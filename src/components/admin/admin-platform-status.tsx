@@ -111,7 +111,7 @@ export function AdminConfiguration({ access, now }: StatusProps<AdminConfigurati
                       <FeatureRow
                         label="Export worker"
                         enabled={configuration.features.export_worker_enabled}
-                        description="Builds the encrypted copy of their data an account asks for."
+                        description="Builds the private JSON copy of their data an account asks for."
                       />
                     )}
                     <FeatureRow

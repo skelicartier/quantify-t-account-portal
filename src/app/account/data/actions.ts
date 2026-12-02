@@ -3,11 +3,14 @@
 import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import {
   AccountApiRequestError,
   AccountApiUnavailableError,
   cancelAccountApiAccountDeletion,
+  fetchAccountApiAccountExportDownload,
   fetchAccountApiAccountLifecycle,
   requestAccountApiAccountDeletion,
   requestAccountApiAccountExport,
@@ -18,6 +21,7 @@ import {
   ACCOUNT_EXPORT_CONFIRMATION,
   INITIAL_ACCOUNT_LIFECYCLE_STATE,
   exactConfirmation,
+  type AccountExportDownloadState,
   singleFormValue,
   singlePasswordValue,
   type AccountLifecycleActionState,
@@ -270,4 +274,85 @@ export async function cancelAccountDeletion(
     if (error instanceof AccountApiUnavailableError) return SERVICE_ERROR;
     return mapAccountApiError(error);
   }
+}
+
+const downloadFailure = (message: string): AccountExportDownloadState => ({
+  status: "error",
+  message,
+});
+
+const DOWNLOAD_GONE = downloadFailure("That export is no longer available. Reload the page.");
+const DOWNLOAD_FAILED = downloadFailure(
+  "The download could not be started. Try again in a moment.",
+);
+
+/**
+ * The Download button on a ready export. The export must be one of this session's own ready,
+ * downloadable exports as the service lists them now; the service is then asked for its
+ * short-lived signed link (the service checks ownership again and records the download), and
+ * the browser is sent straight there. The file never passes through the console, and no id
+ * from the form can name another account's export: the list it is checked against is this
+ * session's own.
+ */
+export async function downloadAccountExport(
+  _previousState: AccountExportDownloadState,
+  formData: FormData,
+): Promise<AccountExportDownloadState> {
+  let signedUrl: string | null = null;
+  try {
+    await requireSameOriginServerAction();
+    const values = formData.getAll("exportId");
+    const parsed = z
+      .guid()
+      .safeParse(typeof values[0] === "string" && values.length === 1 ? values[0].trim() : "");
+    if (!parsed.success) return DOWNLOAD_GONE;
+    const exportId = parsed.data.toLowerCase();
+
+    const { decision } = await requireMutationAssurance();
+    if (decision === "challenge-required") {
+      return downloadFailure("Confirm with your passkey (reload the page), then try again.");
+    }
+    if (decision !== "satisfied") return DOWNLOAD_FAILED;
+
+    const azure = await createServerAzureClient();
+    const accessToken = azure.getAccessToken();
+    if (!accessToken) return downloadFailure("Sign in again to download.");
+
+    const lifecycle = await fetchAccountApiAccountLifecycle(accessToken);
+    const own = lifecycle.exports.find((item) => item.id.toLowerCase() === exportId);
+    if (!own) return DOWNLOAD_GONE;
+    if (own.status !== "ready" || !own.download.available) {
+      return downloadFailure("That export is not ready yet. It is listed as ready once made.");
+    }
+
+    const answer = await fetchAccountApiAccountExportDownload(accessToken, exportId);
+    const link = answer.export.download.url;
+    if (answer.export.id.toLowerCase() !== exportId || !link) return DOWNLOAD_FAILED;
+    let address: URL;
+    try {
+      address = new URL(link);
+    } catch {
+      return DOWNLOAD_FAILED;
+    }
+    if (address.protocol !== "https:" || address.username || address.password) {
+      return DOWNLOAD_FAILED;
+    }
+    signedUrl = address.toString();
+  } catch (error) {
+    if (error instanceof AccountApiRequestError) {
+      if (error.code === "account_export_expired") {
+        return downloadFailure("That export has expired. Request a new one.");
+      }
+      if (error.code === "account_export_not_ready") {
+        return downloadFailure("That export is not ready yet. It is listed as ready once made.");
+      }
+      if (error.status === 404) return DOWNLOAD_GONE;
+      if (error.status === 401) return downloadFailure("Sign in again to download.");
+    }
+    return DOWNLOAD_FAILED;
+  }
+  // Outside the try: `redirect` signals by throwing. The browser goes to the private store
+  // for the bytes; with scripts on it is a navigation, without them a 303.
+  if (!signedUrl) return DOWNLOAD_FAILED;
+  redirect(signedUrl);
 }

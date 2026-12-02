@@ -33,6 +33,14 @@ export const INITIAL_ACCOUNT_LIFECYCLE_STATE: AccountLifecycleActionState = {
   fieldErrors: { currentPassword: [], confirmation: [] },
 };
 
+/** A download's answer when it does not send the browser to the file: why, in a sentence. */
+export type AccountExportDownloadState = { status: "idle" | "error"; message: string };
+
+export const INITIAL_ACCOUNT_EXPORT_DOWNLOAD_STATE: AccountExportDownloadState = {
+  status: "idle",
+  message: "",
+};
+
 export function singleFormValue(
   formData: FormData,
   field: string,

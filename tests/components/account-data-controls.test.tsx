@@ -5,7 +5,9 @@ import { AccountDataControls } from "@/components/account/account-data-controls"
 import {
   ACCOUNT_DELETION_CANCEL_CONFIRMATION,
   ACCOUNT_EXPORT_CONFIRMATION,
+  INITIAL_ACCOUNT_EXPORT_DOWNLOAD_STATE,
   INITIAL_ACCOUNT_LIFECYCLE_STATE,
+  type AccountExportDownloadState,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
 import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
@@ -76,6 +78,12 @@ const lifecycle: AccountApiAccountLifecycle = {
   },
 };
 
+function downloadAction(state: AccountExportDownloadState, formData: FormData) {
+  void state;
+  void formData;
+  return Promise.resolve(INITIAL_ACCOUNT_EXPORT_DOWNLOAD_STATE);
+}
+
 function successAction(state: AccountLifecycleActionState, formData: FormData) {
   void state;
   void formData;
@@ -93,11 +101,12 @@ it("renders private export and deletion state without URLs", async () => {
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
   expect(screen.getByRole("heading", { name: "Data" })).toBeVisible();
-  expect(screen.getByText("Private descriptor ready")).toBeVisible();
+  expect(screen.queryByText("Private descriptor ready")).not.toBeInTheDocument();
   expect(screen.getByText(/Status pending/u)).toBeVisible();
   expect(screen.queryByText(/https?:\/\//iu)).not.toBeInTheDocument();
 });
@@ -113,6 +122,7 @@ it("submits export and cancellation forms with current revision", async () => {
       requestExportAction={requestExportAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={cancelDeletionAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -165,6 +175,7 @@ it("confirms a deletion request with what the erasure removes and what it keeps"
       requestExportAction={successAction}
       requestDeletionAction={requestDeletionAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -183,6 +194,7 @@ it("confirms a deletion request with what the erasure removes and what it keeps"
       requestExportAction={successAction}
       requestDeletionAction={requestDeletionAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -215,6 +227,7 @@ it("says a due deletion is waiting for the brokers to confirm their cancels, and
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -241,6 +254,7 @@ it("reads the hold from its code, not from the wording of the last error", () =>
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -280,6 +294,7 @@ it("counts only queued, retrying and ready exports against the limit, as the Acc
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
   expect(screen.getByRole("button", { name: /request export/i })).toBeEnabled();
@@ -296,6 +311,7 @@ it("counts only queued, retrying and ready exports against the limit, as the Acc
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
   expect(screen.getByRole("button", { name: /request export/i })).toBeDisabled();
@@ -309,6 +325,7 @@ it("describes the export as a private JSON copy, never as an encrypted file the 
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
   const exportSection = screen.getByRole("heading", { name: "Account export" }).closest("section")!;
@@ -334,6 +351,7 @@ it("says a cancelled deletion is cancelled, and stops saying it was requested", 
     requestExportAction: successAction,
     requestDeletionAction,
     cancelDeletionAction,
+    downloadExportAction: downloadAction,
   };
   const { rerender } = render(<AccountDataControls lifecycle={idle} {...props} />);
 
@@ -381,6 +399,7 @@ it("tells the person who can finish a deletion that has stopped with no further 
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -407,6 +426,7 @@ it("keeps saying a failed deletion is tried again while another attempt is due",
       requestExportAction={successAction}
       requestDeletionAction={successAction}
       cancelDeletionAction={successAction}
+      downloadExportAction={downloadAction}
     />,
   );
 
@@ -414,4 +434,70 @@ it("keeps saying a failed deletion is tried again while another attempt is due",
   expect(callout).toHaveTextContent("It will be tried again.");
   expect(callout).toHaveTextContent("Next check");
   expect(callout).not.toHaveTextContent(/our team/iu);
+});
+
+describe("a ready export", () => {
+  it("can be downloaded from its row: the form names only the export", async () => {
+    const user = userEvent.setup();
+    const download = vi.fn(downloadAction);
+    render(
+      <AccountDataControls
+        lifecycle={lifecycle}
+        requestExportAction={successAction}
+        requestDeletionAction={successAction}
+        cancelDeletionAction={successAction}
+        downloadExportAction={download}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Exports" });
+    const button = within(table).getByRole("button", { name: "Download" });
+    const fields = [...button.closest("form")!.querySelectorAll("input")].map((input) => [
+      input.name,
+      input.value,
+    ]);
+    expect(fields).toEqual([["exportId", "24000000-0000-4000-8000-000000000001"]]);
+
+    await user.click(button);
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+    expect(download.mock.calls[0]![1].get("exportId")).toBe("24000000-0000-4000-8000-000000000001");
+  });
+
+  it("offers no download for an export that is not ready", () => {
+    render(
+      <AccountDataControls
+        lifecycle={{
+          ...lifecycle,
+          exports: [exportRow(1, "queued"), exportRow(2, "failed"), exportRow(3, "expired")],
+        }}
+        requestExportAction={successAction}
+        requestDeletionAction={successAction}
+        cancelDeletionAction={successAction}
+        downloadExportAction={downloadAction}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Exports" });
+    expect(within(table).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+  });
+
+  it("says why a download could not start", async () => {
+    const user = userEvent.setup();
+    render(
+      <AccountDataControls
+        lifecycle={lifecycle}
+        requestExportAction={successAction}
+        requestDeletionAction={successAction}
+        cancelDeletionAction={successAction}
+        downloadExportAction={async () => ({
+          status: "error",
+          message: "That export has expired. Request a new one.",
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Download" }));
+
+    expect(await screen.findByText("That export has expired. Request a new one.")).toBeVisible();
+  });
 });

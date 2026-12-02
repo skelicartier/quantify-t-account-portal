@@ -17,8 +17,10 @@ import {
   ACCOUNT_DELETION_CONFIRMATION,
   ACCOUNT_EXPORT_CONFIRMATION,
   DELETION_BROKER_HOLD_CODE,
+  INITIAL_ACCOUNT_EXPORT_DOWNLOAD_STATE,
   INITIAL_ACCOUNT_LIFECYCLE_STATE,
   type AccountErasureSummary,
+  type AccountExportDownloadState,
   type AccountLifecycleActionState,
 } from "@/lib/account/lifecycle-input";
 import { lifecycleRowsFingerprint } from "@/lib/account/lifecycle-rows";
@@ -30,11 +32,18 @@ type LifecycleAction = (
   data: FormData,
 ) => Promise<AccountLifecycleActionState>;
 
+type DownloadAction = (
+  state: AccountExportDownloadState,
+  data: FormData,
+) => Promise<AccountExportDownloadState>;
+
 type Props = {
   lifecycle: AccountApiAccountLifecycle;
   requestExportAction: LifecycleAction;
   requestDeletionAction: LifecycleAction;
   cancelDeletionAction: LifecycleAction;
+  /** Sends the browser to a ready export's short-lived signed link, or says why not. */
+  downloadExportAction: DownloadAction;
   now?: number | undefined;
 };
 
@@ -244,8 +253,13 @@ export function AccountDataControls({
   requestExportAction,
   requestDeletionAction,
   cancelDeletionAction,
+  downloadExportAction,
   now,
 }: Props) {
+  const [downloadState, downloadFormAction, downloadPending] = useActionState(
+    downloadExportAction,
+    INITIAL_ACCOUNT_EXPORT_DOWNLOAD_STATE,
+  );
   const [exportState, exportFormAction, exportPending] = useActionState(
     requestExportAction,
     INITIAL_ACCOUNT_LIFECYCLE_STATE,
@@ -313,6 +327,11 @@ export function AccountDataControls({
         </Section>
 
         <Section id="account-export-list" title="Exports" eyebrow="History">
+          {downloadState.status === "error" && (
+            <Callout tone="danger" role="alert" compact>
+              {downloadState.message}
+            </Callout>
+          )}
           <DataTable
             columns={EXPORT_COLUMNS}
             caption="Exports"
@@ -336,7 +355,25 @@ export function AccountDataControls({
                 <td>
                   <Timestamp value={item.expires_at} now={now} fallback="Pending" />
                 </td>
-                <td>{item.download.available ? "Private descriptor ready" : "Pending"}</td>
+                <td>
+                  {item.status === "ready" && item.download.available ? (
+                    // The link is asked for when pressed, never put in the page: it is signed
+                    // for a few minutes and is this account's own.
+                    <form action={downloadFormAction}>
+                      <input type="hidden" name="exportId" value={item.id} />
+                      <Button type="submit" size="small" disabled={downloadPending}>
+                        <Download size={14} aria-hidden="true" />
+                        Download
+                      </Button>
+                    </form>
+                  ) : (
+                    <span className="data-table__secondary">
+                      {item.status === "queued" || item.status === "retry"
+                        ? "Being made"
+                        : "Not available"}
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </DataTable>
