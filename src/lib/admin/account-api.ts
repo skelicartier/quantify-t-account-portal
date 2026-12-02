@@ -2681,7 +2681,9 @@ export const accountApiHandoffSchema = z.object({
   ok: z.literal(true),
   correlation_id: correlationSchema,
   status: z.enum(["pending", "approved", "denied", "redeemed", "expired"]),
-  user_code: z.string().min(1).max(16),
+  // Read, never shown or handed to the browser: the visitor types the code the app shows.
+  // Optional so a service that stops sending it to the console still reads.
+  user_code: z.string().min(1).max(16).optional(),
   device_name: z.string().max(120),
   client: z.string().max(16),
   intent: z.enum(["login", "signup"]),
@@ -2717,10 +2719,14 @@ export async function fetchAccountApiHandoff(
 export async function approveAccountApiHandoff(
   accessToken: string,
   handoffId: string,
+  userCode: string,
   options: AccountApiFetchOptions & { idempotencyKey: string },
 ): Promise<AccountApiHandoff> {
   const route = handoffRoute(handoffId, "/approve");
-  const payload = await postAccountApiJson(route, accessToken, {}, options);
+  // The code the visitor typed from their desktop app. The service compares it with the
+  // request's own (ignoring case, spaces and dashes), answers `code_mismatch` for a wrong one
+  // and closes the request (`handoff_closed`) after five.
+  const payload = await postAccountApiJson(route, accessToken, { user_code: userCode }, options);
   return parseAccountApiPayload(accountApiHandoffSchema, payload, route, "POST");
 }
 

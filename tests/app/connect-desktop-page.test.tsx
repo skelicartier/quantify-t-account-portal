@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   logout: vi.fn(),
   getCurrentAccessHold: vi.fn(),
   requireSatisfiedAssurance: vi.fn(),
+  formProps: vi.fn(),
   redirect: vi.fn((destination: string): never => {
     throw new Error(`NEXT_REDIRECT:${destination}`);
   }),
@@ -31,6 +32,20 @@ vi.mock("@/app/connect/desktop/actions", () => ({
 vi.mock("@/app/account/actions", () => ({ logout: mocks.logout }));
 vi.mock("@/lib/dal/access", () => ({ getCurrentAccessHold: mocks.getCurrentAccessHold }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+// The real form, with the props the server hands it recorded: whatever is in them is sent to
+// the browser, rendered or not.
+vi.mock("@/components/auth/connect-desktop-form", async () => {
+  const actual = await vi.importActual<typeof import("@/components/auth/connect-desktop-form")>(
+    "@/components/auth/connect-desktop-form",
+  );
+  return {
+    ...actual,
+    ConnectDesktopForm: (props: Parameters<typeof actual.ConnectDesktopForm>[0]) => {
+      mocks.formProps(props);
+      return actual.ConnectDesktopForm(props);
+    },
+  };
+});
 
 import ConnectDesktopPage from "@/app/connect/desktop/page";
 import { AccountApiRequestError } from "@/lib/admin/account-api";
@@ -147,18 +162,28 @@ describe("ConnectDesktopPage", () => {
     expect(screen.queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
   });
 
-  it("shows the signed-in visitor the request's code and device before they decide", async () => {
+  it("asks the signed-in visitor to type the app's code, and never shows it", async () => {
     render(await page({ handoff: HANDOFF }));
 
     expect(mocks.getDesktopConnectIdentity).toHaveBeenCalledWith(PATH);
     expect(mocks.fetchAccountApiHandoff).toHaveBeenCalledWith("console-token", HANDOFF);
     expect(screen.getByRole("heading", { name: "Connect the desktop app" })).toBeVisible();
-    expect(screen.getByText("K7X4-P2M9")).toBeVisible();
+    // A page that showed the code let a link from somebody else's app be approved with one
+    // press; the code now has to come from the desktop app in front of the visitor.
+    expect(document.body.textContent).not.toContain("K7X4-P2M9");
+    expect(document.body.innerHTML).not.toContain("K7X4");
+    expect(JSON.stringify(mocks.formProps.mock.calls)).not.toContain("K7X4");
     expect(screen.getByText("Aaryan's MacBook Pro")).toBeVisible();
     expect(screen.getByText("owner@example.test")).toBeVisible();
     expect(document.body.textContent).not.toMatch(/127\.0\.0\.1|localhost/u);
 
     const connect = screen.getByRole("button", { name: "Connect" });
+    const code = screen.getByLabelText("Code shown in your desktop app");
+    expect(code).toHaveAttribute("name", "user_code");
+    expect(code).toHaveValue("");
+    expect(code).toBeRequired();
+    expect(code).toHaveAttribute("autocomplete", "off");
+    expect(code.closest("form")).toBe(connect.closest("form"));
     expect(connect.closest("form")?.querySelector('input[name="handoff"]')).toHaveValue(HANDOFF);
     const cancel = screen.getByRole("button", { name: "Cancel request" });
     expect(cancel.closest("form")?.querySelector('input[name="handoff"]')).toHaveValue(HANDOFF);

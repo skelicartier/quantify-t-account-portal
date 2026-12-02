@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { AuthFormAlert } from "@/components/auth/auth-form";
+import { AuthField, AuthFormAlert, AuthInput, describedByIds } from "@/components/auth/auth-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { KeyValue, KeyValueRow } from "@/components/ui/key-value";
@@ -15,20 +15,28 @@ import {
   type DesktopConnectParams,
 } from "@/lib/auth/desktop-connect";
 
+/**
+ * What the browser is given of the request: the device name and when it was made. Never
+ * its code, which the visitor has to type from the app in front of them.
+ */
+export type ConnectDesktopRequestView = Pick<AccountApiHandoff, "device_name" | "created_at">;
+
 type ConnectDesktopFormProps = {
   action: DesktopConnectAction;
   cancelAction: DesktopConnectAction;
   handoff: DesktopConnectParams;
-  request: AccountApiHandoff;
+  request: ConnectDesktopRequestView;
   email: string;
   now?: number | undefined;
 };
 
+const CODE_FIELD_ID = "connect-desktop-code";
+
 /**
  * The one decision on the handoff page: connect the waiting desktop app to this account.
- * The code and the device name come from the request itself so the visitor can check
- * them against what the app is showing; the handoff id travels as a hidden field and is
- * re-validated by the action.
+ * The visitor types the code their desktop app shows; the page never shows it, so a link
+ * that came from somebody else's app cannot be approved by pressing Connect. The handoff id
+ * travels as a hidden field and is re-validated by the action.
  */
 export function ConnectDesktopForm({
   action,
@@ -52,9 +60,18 @@ export function ConnectDesktopForm({
           The app is signing you in on this computer. You can close this tab and return to it.
         </Callout>
         <p className="auth__fine">
-          The app showed code <span className="auth__code-inline">{state.userCode}</span>. If it is
-          still waiting after a moment, choose Sign in with browser again.
+          If it is still waiting after a moment, choose Sign in with browser again.
         </p>
+      </div>
+    );
+  }
+
+  if (state.status === "closed") {
+    return (
+      <div className="auth-form">
+        <Callout tone="danger" role="alert" title="Request closed">
+          {state.message}
+        </Callout>
       </div>
     );
   }
@@ -89,8 +106,9 @@ export function ConnectDesktopForm({
     );
   }
 
+  const codeError = state.status === "error" && state.field === "user_code" ? state.message : null;
   const error =
-    state.status === "error"
+    state.status === "error" && !codeError
       ? state.message
       : cancelState.status === "error"
         ? cancelState.message
@@ -98,13 +116,6 @@ export function ConnectDesktopForm({
 
   return (
     <div className="auth-form">
-      <div className="auth-code">
-        <p className="auth__code-label">Check the app shows this code</p>
-        <p className="auth__code" aria-label={`Confirmation code ${request.user_code}`}>
-          {request.user_code}
-        </p>
-      </div>
-
       <KeyValue>
         <KeyValueRow label="Signed in as">{email}</KeyValueRow>
         <KeyValueRow label="Device">{request.device_name || "Desktop app"}</KeyValueRow>
@@ -115,8 +126,35 @@ export function ConnectDesktopForm({
 
       {error && <AuthFormAlert>{error}</AuthFormAlert>}
 
-      <form action={formAction}>
+      <form action={formAction} className="auth-form">
         <input type="hidden" name="handoff" value={handoff.handoff} />
+        <div className="auth-fields">
+          <AuthField
+            id={CODE_FIELD_ID}
+            label="Code shown in your desktop app"
+            hint="Eight letters and digits, like ABCD-2345. Upper or lower case both work."
+            error={codeError ?? undefined}
+          >
+            <AuthInput
+              id={CODE_FIELD_ID}
+              name="user_code"
+              type="text"
+              required
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={32}
+              className="auth-input--code"
+              disabled={busy}
+              aria-invalid={codeError ? true : undefined}
+              aria-describedby={describedByIds(CODE_FIELD_ID, {
+                error: Boolean(codeError),
+                hint: true,
+              })}
+            />
+          </AuthField>
+        </div>
         <Button type="submit" variant="primary" block disabled={busy} aria-busy={isPending}>
           {isPending ? "Connecting…" : "Connect"}
         </Button>
@@ -130,7 +168,7 @@ export function ConnectDesktopForm({
       </form>
 
       <p className="auth__fine">
-        Only connect if you just chose Sign in with browser in the app and the codes match. The app
+        Only connect if you just chose Sign in with browser in the app on this computer. The app
         signs in by itself; nothing is sent to this computer.
       </p>
     </div>

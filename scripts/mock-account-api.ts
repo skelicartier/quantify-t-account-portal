@@ -1671,8 +1671,17 @@ type MockHandoff = {
   createdAt: string;
   expiresAt: string;
   approvedAt: string | null;
+  /** Wrong codes typed so far; the fifth closes the request, as the service does. */
+  wrongCodes: number;
 };
 const handoffs = new Map<string, MockHandoff>();
+const HANDOFF_WRONG_CODE_LIMIT = 5;
+
+/** The service's comparison: case, spaces and dashes do not count. */
+function sameUserCode(typed: unknown, expected: string): boolean {
+  const normal = (value: string) => value.replace(/[\s-]/gu, "").toUpperCase();
+  return typeof typed === "string" && normal(typed) === normal(expected);
+}
 
 function handoffDto(entry: MockHandoff) {
   return {
@@ -2870,6 +2879,7 @@ const server = createServer(async (request, response) => {
       createdAt: iso(0),
       expiresAt: iso(intent === "signup" ? -30 : -10),
       approvedAt: null,
+      wrongCodes: 0,
     });
     const entry = handoffs.get(id)!;
     return ok(response, {
@@ -2939,6 +2949,16 @@ const server = createServer(async (request, response) => {
       });
     // `access.require_admitted`: an account not yet admitted cannot approve a desktop sign-in.
     if (decision === "approve" && refuseUnadmitted(response, me.access)) return;
+    // The visitor types the code their desktop app shows; a wrong one is refused and the
+    // fifth closes the request.
+    if (decision === "approve" && !sameUserCode(json.user_code, entry.userCode)) {
+      entry.wrongCodes += 1;
+      if (entry.wrongCodes >= HANDOFF_WRONG_CODE_LIMIT) {
+        entry.status = "denied";
+        return fail(response, 409, "handoff_closed", "Too many wrong codes.");
+      }
+      return fail(response, 403, "code_mismatch", "That code does not match.");
+    }
     if (decision === "approve") {
       entry.status = "approved";
       entry.userId = userId;

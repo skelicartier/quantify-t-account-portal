@@ -166,7 +166,8 @@ export default async function ConnectDesktopPage({ searchParams }: ConnectDeskto
         action={connectDesktop}
         cancelAction={cancelDesktopConnect}
         handoff={handoff}
-        request={request}
+        // Only what the visitor needs to judge the request; its code stays on the server.
+        request={{ device_name: request.device_name, created_at: request.created_at }}
         email={me.user.email}
         now={requestNow()}
       />

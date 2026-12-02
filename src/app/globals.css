@@ -4056,6 +4056,15 @@
     appearance: none;
   }
 
+  /* The desktop app's code, typed: the same mono figures the app shows it in. */
+  .auth-input--code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-h2, var(--fs-body));
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
   .auth-input::placeholder {
     color: var(--quiet);
     opacity: 0.75;

@@ -762,7 +762,7 @@ describe("Account API client", () => {
       jsonResponse({ ...handoffAnswer, status: "approved", approved_at: "2026-09-12T00:00:30Z" }),
     );
 
-    const approved = await approveAccountApiHandoff("bearer-token", HANDOFF, {
+    const approved = await approveAccountApiHandoff("bearer-token", HANDOFF, "k7x4 p2m9", {
       environment: { QT_ACCOUNT_API_URL: ACCOUNT_API_URL },
       fetcher,
       idempotencyKey: "portal-handoff-1",
@@ -771,7 +771,9 @@ describe("Account API client", () => {
     const [url, init] = firstFetchCall(fetcher);
     expect(url.toString()).toBe(`${ACCOUNT_API_URL}/auth/handoff/${HANDOFF}/approve`);
     expect(init.method).toBe("POST");
-    expect(init.body).toBe("{}");
+    // The code the visitor typed, as typed: the service compares it, ignoring case, spaces
+    // and dashes, against the one the desktop app shows.
+    expect(JSON.parse(String(init.body))).toEqual({ user_code: "k7x4 p2m9" });
     expect(init.headers).toMatchObject({
       Authorization: "Bearer bearer-token",
       "Idempotency-Key": "portal-handoff-1",

@@ -2,9 +2,11 @@
  * The browser handoff behind the desktop app's "Sign in with browser".
  *
  * The app asks the Account API to begin a handoff (a PKCE challenge in, an opaque id and
- * a short user code out), opens `/connect/desktop?handoff=<id>` and polls the API with
- * the id and its verifier. Here the signed-in visitor sees the code and the requesting
- * device and approves (or cancels) the request; the app's next poll then signs it in.
+ * a short user code out), shows the code, opens `/connect/desktop?handoff=<id>` and polls
+ * the API with the id and its verifier. Here the signed-in visitor types the code their app
+ * shows and approves (or cancels) the request; the app's next poll then signs it in. The
+ * page never shows the code: a link opened from somebody else's app cannot be approved by
+ * pressing a button, because only the app in front of the visitor knows its code.
  * The browser is never redirected anywhere, nothing listens on the visitor's computer,
  * and the verifier never leaves the app.
  */
@@ -24,12 +26,33 @@ export type DesktopConnectParams = {
 
 export type DesktopConnectActionState =
   | { status: "idle"; message: null }
-  | { status: "error"; message: string }
+  // `field` names the code box when the sentence is about the code that was typed.
+  | { status: "error"; message: string; field?: "user_code" }
   // The account has not been admitted: the service's own sentence, said as the account's state
   // rather than as a failure to retry.
   | { status: "access"; message: string; access: "pending" | "declined" }
-  | { status: "connected"; message: null; userCode: string }
+  // Too many wrong codes: the service has closed the request, so nothing more can be typed.
+  | { status: "closed"; message: string }
+  | { status: "connected"; message: null }
   | { status: "cancelled"; message: null };
+
+/** The longest code box value worth sending: the app's code is 9 characters (`K7X4-P2M9`). */
+const USER_CODE_MAX_LENGTH = 32;
+const USER_CODE_PATTERN = /^[A-Za-z0-9 -]+$/u;
+
+/**
+ * The code the visitor typed, trimmed, or null when it cannot be a code: empty, only spaces
+ * and dashes, too long, or holding anything but letters, digits, spaces and dashes. It is
+ * sent as typed otherwise; the Account API compares it with the app's code, ignoring case,
+ * spaces and dashes.
+ */
+export function parseDesktopConnectCode(source: ParamSource): string | null {
+  const typed = single(source, "user_code")?.trim() ?? "";
+  if (typed.length === 0 || typed.length > USER_CODE_MAX_LENGTH) return null;
+  if (!USER_CODE_PATTERN.test(typed)) return null;
+  if (typed.replace(/[\s-]/gu, "").length === 0) return null;
+  return typed;
+}
 
 export const INITIAL_DESKTOP_CONNECT_STATE: DesktopConnectActionState = {
   status: "idle",

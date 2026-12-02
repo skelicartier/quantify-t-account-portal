@@ -13,6 +13,7 @@ import {
 import {
   desktopConnectPath,
   loginPathForDesktopConnect,
+  parseDesktopConnectCode,
   parseDesktopConnectParams,
   type DesktopConnectActionState,
 } from "@/lib/auth/desktop-connect";
@@ -42,6 +43,24 @@ const SERVICE_STATE: DesktopConnectActionState = {
   message: "The connection could not be completed. Please try again.",
 };
 
+const CODE_MISSING_STATE: DesktopConnectActionState = {
+  status: "error",
+  field: "user_code",
+  message: "Type the code your desktop app shows.",
+};
+
+const CODE_MISMATCH_STATE: DesktopConnectActionState = {
+  status: "error",
+  field: "user_code",
+  message: "That code does not match the one your desktop app shows. Check it and type it again.",
+};
+
+const CLOSED_STATE: DesktopConnectActionState = {
+  status: "closed",
+  message:
+    "Too many wrong codes, so this request is closed and nothing was connected. Return to the desktop app and choose Sign in with browser again.",
+};
+
 type Decision = "approve" | "deny";
 
 /**
@@ -51,15 +70,19 @@ type Decision = "approve" | "deny";
  * in place so the visitor can retry. Nothing is ever redirected to the app: it learns the
  * outcome by polling.
  *
- * Approving is asked the same question as every account write, because it signs a
- * computer in as this account: the Account API approves on any session today, so this is
- * the only place a password alone is stopped from doing it. Cancelling signs nothing in
- * and is left open.
+ * Both answers are asked the same question as every account write first: approving signs a
+ * computer in as this account, and the Account API refuses approve and deny alike while the
+ * session still owes its passkey, so a session that owes it goes through the door instead
+ * of pressing a button that can only fail. Approving also carries the code the visitor typed
+ * from their desktop app; the service checks it, so a link sent from somebody else's app
+ * cannot be approved with one press.
  */
 async function decide(formData: FormData, decision: Decision): Promise<DesktopConnectActionState> {
   const handoff = parseDesktopConnectParams(formData);
   if (!handoff) return INCOMPLETE_STATE;
   const nextPath = desktopConnectPath(handoff);
+  const userCode = decision === "approve" ? parseDesktopConnectCode(formData) : null;
+  if (decision === "approve" && userCode === null) return CODE_MISSING_STATE;
 
   let result: AccountApiHandoff | null = null;
   let signedOut = false;
@@ -70,19 +93,32 @@ async function decide(formData: FormData, decision: Decision): Promise<DesktopCo
     const options = { idempotencyKey: randomUUID() };
     if (!accessToken) {
       signedOut = true;
-    } else if (decision === "deny") {
-      result = await denyAccountApiHandoff(accessToken, handoff.handoff, options);
     } else {
       const assurance = (await requireMutationAssurance()).decision;
       if (assurance === "challenge-required") {
         owesPasskey = true;
       } else if (assurance !== "satisfied") {
         return SERVICE_STATE;
+      } else if (decision === "deny") {
+        result = await denyAccountApiHandoff(accessToken, handoff.handoff, options);
       } else {
-        result = await approveAccountApiHandoff(accessToken, handoff.handoff, options);
+        result = await approveAccountApiHandoff(
+          accessToken,
+          handoff.handoff,
+          userCode as string,
+          options,
+        );
       }
     }
   } catch (error) {
+    // The two answers about the typed code, read by code before any status: the service may
+    // close the request with more than one status, and either is a plain sentence here.
+    if (error instanceof AccountApiRequestError && error.code === "handoff_closed") {
+      return CLOSED_STATE;
+    }
+    if (error instanceof AccountApiRequestError && error.code === "code_mismatch") {
+      return CODE_MISMATCH_STATE;
+    }
     // Access is by application: approving a desktop sign-in calls the service's admission
     // check, and its refusal is the sentence this page shows as it stands. Read by code, so
     // no other refusal's message can reach the page.
@@ -105,9 +141,7 @@ async function decide(formData: FormData, decision: Decision): Promise<DesktopCo
   // Outside the try: `redirect` signals by throwing, and the catch above would swallow it.
   if (owesPasskey) redirect(passkeyChallengePath(nextPath));
   if (signedOut || result === null) redirect(loginPathForDesktopConnect(nextPath));
-  if (decision === "approve") {
-    return { status: "connected", message: null, userCode: result.user_code };
-  }
+  if (decision === "approve") return { status: "connected", message: null };
   return { status: "cancelled", message: null };
 }
 

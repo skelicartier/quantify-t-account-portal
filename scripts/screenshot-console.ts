@@ -178,17 +178,30 @@ async function main() {
       problems += result.serious + (result.overflow > 1 ? 1 : 0);
       console.log("  ✓ /admin/users live search");
 
-      // The desktop handoff end to end: begin, the connect page showing the code and
-      // device, Connect, and the app's poll answered with a session — no loopback.
+      // The desktop handoff end to end: begin, the connect page asking for the code the app
+      // shows (never showing it), a wrong code refused in place, the right one typed in lower
+      // case, Connect, and the app's poll answered with a session — no loopback.
       const begun = await beginHandoff();
       await page.goto(`${BASE}/connect/desktop?handoff=${begun.handoff_id}`, {
         waitUntil: "networkidle",
       });
       await page.getByRole("button", { name: "Connect" }).waitFor();
-      await page.getByText(begun.user_code).waitFor();
+      if ((await page.getByText(begun.user_code).count()) > 0) {
+        console.warn("  ! /connect/desktop shows the app's code");
+        problems += 1;
+      }
       await page.screenshot({ path: join(OUT, "connect-desktop-desktop.png"), fullPage: true });
       const connectResult = await check(page, "/connect/desktop @desktop");
       problems += connectResult.serious + (connectResult.overflow > 1 ? 1 : 0);
+      const codeBox = page.getByLabel("Code shown in your desktop app");
+      await codeBox.fill("AAAA-AAAA");
+      await page.getByRole("button", { name: "Connect" }).click();
+      await page.getByText(/does not match the one your desktop app shows/iu).waitFor();
+      await page.screenshot({
+        path: join(OUT, "connect-desktop-wrong-code-desktop.png"),
+        fullPage: true,
+      });
+      await codeBox.fill(begun.user_code.toLowerCase().replace("-", " "));
       await page.getByRole("button", { name: "Connect" }).click();
       await page.getByText(/signing you in on this computer/iu).waitFor();
       await page.screenshot({

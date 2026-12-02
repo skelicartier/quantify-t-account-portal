@@ -36,10 +36,20 @@ const HANDOFF = "c2VjcmV0LWhhbmRvZmYtaWQtZnJvbS10aGUtYXBw";
 const PATH = `/connect/desktop?handoff=${HANDOFF}`;
 const LOGIN = `/login?next=${encodeURIComponent(PATH)}`;
 
-function handoffForm(handoff = HANDOFF): FormData {
+function handoffForm(handoff = HANDOFF, userCode: string | null = "k7x4 p2m9"): FormData {
   const formData = new FormData();
   formData.set("handoff", handoff);
+  if (userCode !== null) formData.set("user_code", userCode);
   return formData;
+}
+
+function coded(status: number, code: string): AccountApiRequestError {
+  return new AccountApiRequestError({
+    status,
+    code,
+    message: "provider detail",
+    correlationId: null,
+  });
 }
 
 function apiError(status: number, message = "provider detail"): AccountApiRequestError {
@@ -90,29 +100,78 @@ describe("connectDesktop", () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
-  it("still lets a session that owes its passkey cancel a request, which signs nothing in", async () => {
+  it("sends a session that owes its passkey to the door before it cancels, too", async () => {
+    // The Account API refuses approve and deny alike without a passkey proved in the
+    // session, so the console asks first instead of offering a press that can only fail.
     mocks.requireMutationAssurance.mockResolvedValue({ decision: "challenge-required" });
     mocks.denyAccountApiHandoff.mockResolvedValue({ ...approved, status: "denied" });
 
-    const result = await cancelDesktopConnect(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
-
-    expect(result).toEqual({ status: "cancelled", message: null });
-    expect(mocks.denyAccountApiHandoff).toHaveBeenCalled();
+    await expect(
+      cancelDesktopConnect(INITIAL_DESKTOP_CONNECT_STATE, handoffForm()),
+    ).rejects.toThrow(`NEXT_REDIRECT:/passkey?next=${encodeURIComponent(PATH)}`);
+    expect(mocks.denyAccountApiHandoff).not.toHaveBeenCalled();
   });
 
-  it("approves the request on the Account API and reports the code, never redirecting", async () => {
+  it("approves with the code the visitor typed, and never echoes the app's code back", async () => {
     mocks.approveAccountApiHandoff.mockResolvedValue(approved);
 
     const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
 
-    expect(result).toEqual({ status: "connected", message: null, userCode: "K7X4-P2M9" });
+    expect(result).toEqual({ status: "connected", message: null });
     expect(mocks.approveAccountApiHandoff).toHaveBeenCalledWith(
       "console-token",
       HANDOFF,
+      "k7x4 p2m9",
       expect.objectContaining({ idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/u) }),
     );
+    expect(JSON.stringify(result)).not.toContain("K7X4");
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["missing", null],
+    ["empty", "   "],
+    ["only dashes", "- -"],
+    ["too long", "A".repeat(40)],
+    ["not a code", "<script>"],
+  ])("asks for the code and approves nothing when it is %s", async (_label, typed) => {
+    const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm(HANDOFF, typed));
+
+    expect(result).toEqual({
+      status: "error",
+      field: "user_code",
+      message: "Type the code your desktop app shows.",
+    });
+    expect(mocks.approveAccountApiHandoff).not.toHaveBeenCalled();
+  });
+
+  it("says plainly when the typed code does not match the app's", async () => {
+    mocks.approveAccountApiHandoff.mockRejectedValue(coded(403, "code_mismatch"));
+
+    const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
+
+    expect(result).toEqual({
+      status: "error",
+      field: "user_code",
+      message:
+        "That code does not match the one your desktop app shows. Check it and type it again.",
+    });
+  });
+
+  it.each([403, 409, 410, 429])(
+    "says the request is closed after too many wrong codes (%s)",
+    async (status) => {
+      mocks.approveAccountApiHandoff.mockRejectedValue(coded(status, "handoff_closed"));
+
+      const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
+
+      expect(result).toEqual({
+        status: "closed",
+        message:
+          "Too many wrong codes, so this request is closed and nothing was connected. Return to the desktop app and choose Sign in with browser again.",
+      });
+    },
+  );
 
   it("cancels the request through the deny route", async () => {
     mocks.denyAccountApiHandoff.mockResolvedValue({ ...approved, status: "denied" });
