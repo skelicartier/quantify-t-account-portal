@@ -145,6 +145,36 @@ describe("connectDesktop", () => {
     expect(mocks.approveAccountApiHandoff).not.toHaveBeenCalled();
   });
 
+  it("sends the session to the passkey door when the service asks for a proof in this session", async () => {
+    // The service refuses approve and deny without a passkey proved in this session when the
+    // account has one; the console's own read can be a moment behind it.
+    mocks.approveAccountApiHandoff.mockRejectedValue(coded(403, "second_factor_required"));
+
+    await expect(connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm())).rejects.toThrow(
+      `NEXT_REDIRECT:/passkey?next=${encodeURIComponent(PATH)}`,
+    );
+  });
+
+  it("asks for the code again when the service says none arrived", async () => {
+    mocks.approveAccountApiHandoff.mockRejectedValue(
+      new AccountApiRequestError({
+        status: 400,
+        code: "malformed_request",
+        message: "provider detail",
+        correlationId: null,
+        details: { user_code: "required" },
+      }),
+    );
+
+    const result = await connectDesktop(INITIAL_DESKTOP_CONNECT_STATE, handoffForm());
+
+    expect(result).toEqual({
+      status: "error",
+      field: "user_code",
+      message: "Type the code your desktop app shows.",
+    });
+  });
+
   it("says plainly when the typed code does not match the app's", async () => {
     mocks.approveAccountApiHandoff.mockRejectedValue(coded(403, "code_mismatch"));
 

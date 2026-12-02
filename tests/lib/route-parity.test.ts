@@ -134,16 +134,29 @@ function patternGuards(mock: string): Array<{ name: string; pattern: RegExp; met
 }
 
 /** The string literals in one Python `frozenset({...})` assignment, comments dropped. */
-function pythonStringSet(source: string, name: string): string[] {
-  const start = source.indexOf(`${name}: frozenset[str] = frozenset(`);
-  if (start === -1) return [];
-  const end = source.indexOf("\n)", start);
+function pythonStringSet(source: string, name: string, depth = 0): string[] {
+  const head = `${name}: frozenset[str] = `;
+  const start = source.indexOf(head);
+  if (start === -1 || depth > 4) return [];
+  // The service may build one set from others (`OPEN_ROUTES = SAFETY_ROUTES | frozenset(...)`):
+  // each set named before the literal is read the same way and joined.
+  const literal = source.indexOf("frozenset(", start + head.length);
+  if (literal === -1) return [];
+  const named = source
+    .slice(start + head.length, literal)
+    .split("|")
+    .map((part) => part.trim())
+    .filter((part) => /^[A-Z_][A-Z0-9_]*$/u.test(part));
+  const end = source.indexOf("\n)", literal);
   const block = source
-    .slice(start, end)
+    .slice(literal, end)
     .split("\n")
     .filter((line) => !line.trim().startsWith("#"))
     .join("\n");
-  return [...block.matchAll(/"([^"]+)"/gu)].map((match) => match[1]!);
+  return [
+    ...named.flatMap((other) => pythonStringSet(source, other, depth + 1)),
+    ...[...block.matchAll(/"([^"]+)"/gu)].map((match) => match[1]!),
+  ];
 }
 
 /** Turn `me/brokers/{connection_id}/test` into a matcher for a concrete path. */

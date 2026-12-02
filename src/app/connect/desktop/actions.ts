@@ -119,12 +119,23 @@ async function decide(formData: FormData, decision: Decision): Promise<DesktopCo
     if (error instanceof AccountApiRequestError && error.code === "code_mismatch") {
       return CODE_MISMATCH_STATE;
     }
+    if (
+      error instanceof AccountApiRequestError &&
+      error.code === "malformed_request" &&
+      "user_code" in error.details
+    ) {
+      return CODE_MISSING_STATE;
+    }
     // Access is by application: approving a desktop sign-in calls the service's admission
     // check, and its refusal is the sentence this page shows as it stands. Read by code, so
     // no other refusal's message can reach the page.
     const hold = accessRefusal(error);
     if (hold) return { status: "access", message: ACCESS_MESSAGES[hold], access: hold };
-    if (error instanceof AccountApiRequestError && error.status === 401) {
+    if (error instanceof AccountApiRequestError && error.code === "second_factor_required") {
+      // The service asks for a passkey proved in this session when the account has one; the
+      // console's own read of that can be a moment behind it, so the door is offered here too.
+      owesPasskey = true;
+    } else if (error instanceof AccountApiRequestError && error.status === 401) {
       signedOut = true;
     } else if (error instanceof AccountApiRequestError && error.status === 403) {
       return REFUSED_STATE;
