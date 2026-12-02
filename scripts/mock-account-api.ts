@@ -2951,11 +2951,19 @@ const server = createServer(async (request, response) => {
     if (decision === "approve" && refuseUnadmitted(response, me.access)) return;
     // The visitor types the code their desktop app shows; a wrong one is refused and the
     // fifth closes the request.
+    if (
+      decision === "approve" &&
+      (typeof json.user_code !== "string" || !json.user_code.replace(/[\s-]/gu, ""))
+    ) {
+      return fail(response, 400, "malformed_request", "A code is required.", {
+        user_code: "required",
+      });
+    }
     if (decision === "approve" && !sameUserCode(json.user_code, entry.userCode)) {
       entry.wrongCodes += 1;
       if (entry.wrongCodes >= HANDOFF_WRONG_CODE_LIMIT) {
         entry.status = "denied";
-        return fail(response, 409, "handoff_closed", "Too many wrong codes.");
+        return fail(response, 403, "handoff_closed", "Too many wrong codes.");
       }
       return fail(response, 403, "code_mismatch", "That code does not match.");
     }
