@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
  */
 import { ConnectDesktopForm } from "@/components/auth/connect-desktop-form";
 import type { AccountApiHandoff } from "@/lib/admin/account-api";
-import type { DesktopConnectActionState } from "@/lib/auth/desktop-connect";
+import type { DesktopConnectAction, DesktopConnectActionState } from "@/lib/auth/desktop-connect";
 
 const HANDOFF = "c2VjcmV0LWhhbmRvZmYtaWQtZnJvbS10aGUtYXBw";
 
@@ -25,7 +25,7 @@ const request: AccountApiHandoff = {
 };
 
 function answering(state: DesktopConnectActionState) {
-  return vi.fn(async (_previous: DesktopConnectActionState, _formData: FormData) => state);
+  return vi.fn<DesktopConnectAction>(async () => state);
 }
 
 function renderForm(action: ReturnType<typeof answering>) {
