@@ -49,9 +49,10 @@ type Props = {
 
 const EXPORT_COLUMNS = [
   { key: "status", label: "Status" },
+  // Second, so a phone shows the Download button without the table being swiped sideways.
+  { key: "delivery", label: "Delivery" },
   { key: "requested", label: "Requested" },
   { key: "expires", label: "Expires" },
-  { key: "delivery", label: "Delivery" },
 ] as const;
 
 type ExportStatus = AccountApiAccountLifecycle["exports"][number]["status"];
@@ -350,12 +351,6 @@ export function AccountDataControls({
                   <StatusPill value={item.status} />
                 </td>
                 <td>
-                  <Timestamp value={item.requested_at} now={now} fallback="Pending" />
-                </td>
-                <td>
-                  <Timestamp value={item.expires_at} now={now} fallback="Pending" />
-                </td>
-                <td>
                   {item.status === "ready" && item.download.available ? (
                     // The link is asked for when pressed, never put in the page: it is signed
                     // for a few minutes and is this account's own.
@@ -373,6 +368,12 @@ export function AccountDataControls({
                         : "Not available"}
                     </span>
                   )}
+                </td>
+                <td>
+                  <Timestamp value={item.requested_at} now={now} fallback="Pending" />
+                </td>
+                <td>
+                  <Timestamp value={item.expires_at} now={now} fallback="Pending" />
                 </td>
               </tr>
             ))}
