@@ -482,11 +482,11 @@ const overrideFailure = (
 /**
  * Move an account to a plan.
  *
- * The write is a compare-and-swap on the target's profile version. The console cannot
- * read that version — no administrative route publishes it — so the first attempt
- * compares against the version the form is holding and a conflict hands back the real
- * one for the operator to confirm against. Retrying automatically would defeat the
- * check the API is making.
+ * The write is a compare-and-swap on the target's profile version. The page reads that
+ * version with the account's resolved entitlements and the form sends it, so the first
+ * attempt compares against the version the operator was looking at; a genuine race
+ * answers with a conflict that hands back the real one for the operator to confirm
+ * against. Retrying automatically would defeat the check the API is making.
  */
 export async function updateAdminUserSubscription(
   previousState: AdminSubscriptionPlanState,
