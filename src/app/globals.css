@@ -136,6 +136,9 @@
     --attention: #b45309;
     --attention-ring: rgba(180, 83, 9, 0.18);
     --info: #0369a1;
+    /* Restated for the same reason as the chart series: declared on :root, the ring keeps
+       the dark theme's amber here. */
+    --focus-ring: 0 0 0 3px var(--accent-ring);
     --lift-shadow: 0 16px 40px rgba(11, 14, 23, 0.08);
   }
 
@@ -174,6 +177,7 @@
     --attention: #b45309;
     --attention-ring: rgba(180, 83, 9, 0.18);
     --info: #0369a1;
+    --focus-ring: 0 0 0 3px var(--accent-ring);
     color: var(--text);
     background: var(--bg);
   }
@@ -1550,8 +1554,8 @@
     transform: rotate(45deg) scale(1);
   }
 
+  /* The global focus outline stays: the ring alone is about 1.4:1 on the dark panels. */
   .checkbox input[type="checkbox"]:focus-visible {
-    outline: none;
     box-shadow: var(--focus-ring);
   }
 
@@ -2485,7 +2489,6 @@
   .chip__remove:hover,
   .chip__remove:focus-visible {
     color: var(--danger);
-    outline: none;
     box-shadow: var(--focus-ring);
   }
 
@@ -2557,7 +2560,6 @@
   .recipients__result:hover,
   .recipients__result:focus-visible {
     background: var(--panel-soft);
-    outline: none;
   }
 
   .recipients__result[aria-pressed="true"] {
@@ -3193,7 +3195,6 @@
 
   .disclosure > summary:focus-visible {
     box-shadow: var(--focus-ring);
-    outline: none;
   }
 
   .disclosure[open] > summary {
